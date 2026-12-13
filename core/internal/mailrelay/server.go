@@ -1,7 +1,7 @@
 // Package mailrelay is the Lemma mail relay (ADR-0013). Installations send a
 // message type with data; the relay checks the sender's key, the links and
 // the limits, renders the letter from its own template and hands it to
-// RuSender. It never stores addresses in clear or letter content, and it
+// the selected provider. It never stores addresses in clear or letter content, and it
 // never logs keys, addresses or links.
 package mailrelay
 
@@ -29,6 +29,7 @@ import (
 	"github.com/comamessenger/comamessenger/core/internal/mailtemplate"
 	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
+	svix "github.com/svix/svix-webhooks/go"
 	"golang.org/x/time/rate"
 )
 
@@ -54,6 +55,7 @@ type Options struct {
 	Limits        Limits
 	HashSecret    []byte
 	WebhookSecret string
+	ResendWebhook *svix.Webhook
 	FromAddress   string
 	// AllowInsecureOrigins accepts http:// and private hosts; tests only.
 	AllowInsecureOrigins bool
@@ -97,6 +99,7 @@ func (s *Server) Handler() http.Handler {
 	router.Get("/v1/quota", s.quota)
 	router.Post("/v1/messages", s.send)
 	router.Post("/v1/webhooks/rusender/{secret}", s.webhook)
+	router.Post("/v1/webhooks/resend", s.resendWebhook)
 	return router
 }
 
@@ -405,7 +408,7 @@ func (s *Server) send(w http.ResponseWriter, r *http.Request) {
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(r.Context()), 25*time.Second)
 	defer cancel()
 	result, err := s.options.Provider.Send(ctx, Envelope{
-		// Stable across retries of the same request, so RuSender itself drops
+		// Stable across retries of the same request, so the provider drops
 		// a duplicate when an earlier answer was lost on the way back.
 		IdempotencyKey: uuid.NewSHA1(providerKeyNamespace, []byte(installation.ID+"\x00"+idempotencyKey)).String(), FromAddress: s.options.FromAddress, FromName: rendered.FromName, To: message.To,
 		Subject: rendered.Subject, Preview: rendered.Preview, Text: rendered.Text, HTML: rendered.HTML,
