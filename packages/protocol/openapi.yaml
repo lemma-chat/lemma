@@ -1,6 +1,6 @@
 openapi: 3.1.0
 info:
-  title: ComaMessenger API
+  title: Lemma API
   version: 0.2.0
 servers:
   - url: http://localhost:8080
@@ -591,7 +591,7 @@ paths:
     get:
       operationId: getMailRelayChallenge
       description: >-
-        Public. The Coma mail relay reads it to confirm that this server
+        Public. The Lemma mail relay reads it to confirm that this server
         answers at PUBLIC_APP_URL (ADR-0013). Holds no secret.
       responses:
         "200":
@@ -8418,7 +8418,7 @@ components:
         used:
           type: integer
           minimum: 0
-          description: Letters sent through Coma mail in the last 24 hours.
+          description: Letters sent through Lemma mail in the last 24 hours.
         daily_limit: { type: integer, minimum: 0 }
         per_recipient_limit: { type: integer, minimum: 0 }
     MailSettings:

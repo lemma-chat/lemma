@@ -96,14 +96,14 @@ const (
 	MailDeliveryOff  = "off"
 )
 
-// MailView is how letters leave the workspace and, for Coma mail, the
+// MailView is how letters leave the workspace and, for Lemma mail, the
 // relay's state and the daily spend.
 type MailView struct {
 	Delivery string          `json:"delivery"`
 	Coma     *ComaMailStatus `json:"coma,omitempty"`
 }
 
-// ComaMailStatus is the installation's standing with the Coma mail relay.
+// ComaMailStatus is the installation's standing with the Lemma mail relay.
 type ComaMailStatus struct {
 	// State is unavailable (relay off or no public HTTPS address),
 	// registering, active, revoked or error.
@@ -145,7 +145,7 @@ type UpdateInfrastructureInput struct {
 	ExpectedVersion int64           `json:"expected_version"`
 	S3              S3UpdateInput   `json:"s3"`
 	SMTP            SMTPUpdateInput `json:"smtp"`
-	// MailDelivery switches between Coma mail, own SMTP and no email; nil
+	// MailDelivery switches between Lemma mail, own SMTP and no email; nil
 	// keeps the current choice.
 	MailDelivery *string `json:"mail_delivery"`
 }

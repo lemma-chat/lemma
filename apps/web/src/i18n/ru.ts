@@ -2,12 +2,12 @@
 export const ru = {
   loading: "Запускаем пространство…",
   applicationError: "Ошибка приложения",
-  errorTitle: "Не удалось открыть Coma",
+  errorTitle: "Не удалось открыть Lemma",
   errorHelp:
     "Обновите страницу. Если ошибка повторится, обратитесь к администратору.",
   online: "В сети",
   directChat: "Личный чат",
-  loginTitle: "Вход в Coma",
+  loginTitle: "Вход в Lemma",
   loginLead: "Введите данные рабочего аккаунта",
   email: "Почта",
   password: "Пароль",
@@ -166,20 +166,20 @@ export const ru = {
   appearanceHint: "Тема и язык интерфейса применяются сразу на всех экранах.",
   accountActions: "Аккаунт",
   notificationSettings: "Настройки уведомлений",
-  inAppNotifications: "Уведомления внутри Coma",
+  inAppNotifications: "Уведомления внутри Lemma",
   inAppNotificationsHint:
-    "Показывайте компактные уведомления поверх интерфейса, пока Coma открыта.",
+    "Показывайте компактные уведомления поверх интерфейса, пока Lemma открыта.",
   inAppNotificationsEnabled: "Показывать уведомления в приложении",
   inAppNotificationsEnabledHint:
     "Можно отключить отдельно, не выключая браузерные push-уведомления.",
-  inAppSoundHint: "Звук воспроизводится вместе с уведомлением внутри Coma.",
+  inAppSoundHint: "Звук воспроизводится вместе с уведомлением внутри Lemma.",
   inAppNewMessage: "Новое сообщение · {chat}",
   inAppNewReaction: "Новая реакция · {chat}",
   inAppChatEvent: "Событие в чате · {chat}",
   inAppOpenChat: "Открыть чат",
   browserNotifications: "Браузерные уведомления",
   browserNotificationsHint:
-    "Получайте новые сообщения, когда вкладка Coma неактивна.",
+    "Получайте новые сообщения, когда вкладка Lemma неактивна.",
   notificationsEnabled: "Уведомления включены",
   notificationsDisabled: "Уведомления выключены",
   browserPermissionGranted: "Браузер разрешил показывать уведомления",
@@ -444,7 +444,7 @@ export const ru = {
   scheduleMessage: "Отложить отправку",
   composerHint: "Enter — отправить, Shift+Enter — новая строка",
   composerHintReverse: "Shift+Enter — отправить, Enter — новая строка",
-  installHint: "Coma работает как приложение — добавьте сайт на главный экран.",
+  installHint: "Lemma работает как приложение — добавьте сайт на главный экран.",
   profile: "Профиль",
   save: "Сохранить",
   error: "Что-то пошло не так",
@@ -452,10 +452,10 @@ export const ru = {
   deleteConfirm: "Удалить это сообщение?",
   directNeedsMember: "Для личного чата выберите собеседника",
   memberIds: "Участники",
-  inviteTitle: "Присоединиться к Coma",
+  inviteTitle: "Присоединиться к Lemma",
   accept: "Принять приглашение",
   passwordHint: "Не менее 10 символов",
-  notifyPrompt: "Получайте сообщения, когда Coma закрыта",
+  notifyPrompt: "Получайте сообщения, когда Lemma закрыта",
   notifyAction: "Разрешить уведомления",
   skip: "Не сейчас",
   you: "Вы",
@@ -580,32 +580,32 @@ export const ru = {
   mailDelivery: "Почта",
   mailDeliveryHint:
     "Приглашения, сброс пароля, подтверждение почты и дайджесты.",
-  mailDeliveryComa: "Почта Coma",
+  mailDeliveryComa: "Почта Lemma",
   mailDeliverySMTP: "Свой SMTP",
   mailDeliveryOff: "Не отправлять",
   mailDeliveryComaHint:
     "Письма уходят с адреса no-reply@coma-chat.com от имени пространства. Настраивать ничего не нужно.",
   mailDeliverySMTPHint:
-    "Письма уходят с вашего сервера и домена, без лимитов Coma.",
+    "Письма уходят с вашего сервера и домена, без лимитов Lemma.",
   mailDeliveryOffHint:
     "Письма не уходят. Пароль сбрасывает администратор, ссылку-приглашение копируют вручную.",
   comaMailStateActive: "Подключена",
   comaMailStateRegistering:
-    "Подключается: сервис Coma проверяет адрес пространства",
+    "Подключается: сервис Lemma проверяет адрес пространства",
   comaMailStateError:
-    "Не подключена: сервис Coma не смог проверить адрес пространства. Повторим сами.",
+    "Не подключена: сервис Lemma не смог проверить адрес пространства. Повторим сами.",
   comaMailStateRevoked:
-    "Отключена сервисом Coma из-за жалоб на письма. Подключите свой SMTP.",
+    "Отключена сервисом Lemma из-за жалоб на письма. Подключите свой SMTP.",
   comaMailStateNeedsHttps:
     "Недоступна: пространству нужен публичный адрес https://",
-  comaMailStateDisabled: "Недоступна: почта Coma выключена на этом сервере",
+  comaMailStateDisabled: "Недоступна: почта Lemma выключена на этом сервере",
   comaMailStateUnavailable: "Недоступна",
   comaMailUsage: "За сутки отправлено: {used} из {limit}",
   comaMailPerRecipient: "Одному получателю: не больше {count} писем в сутки.",
   comaMailExhausted:
     "Суточный лимит исчерпан. Новые письма уйдут через несколько часов, без лимита работает свой SMTP.",
   comaMailPrivacy:
-    "В дайджестах через почту Coma только счётчики и ссылки, без текста сообщений.",
+    "В дайджестах через почту Lemma только счётчики и ссылки, без текста сообщений.",
   smtpHostRequired: "Для своего SMTP укажите сервер.",
   smtpDelivery: "SMTP-почта",
   smtpDeliveryHint:

@@ -66,7 +66,7 @@ type Dependencies struct {
 	UserState     *userstate.Service
 	Push          *push.Service
 	Workspace     *workspace.Service
-	// Mail answers the Coma mail relay's address check (ADR-0013).
+	// Mail answers the Lemma mail relay's address check (ADR-0013).
 	Mail                  MailChallenger
 	Files                 *files.Service
 	Search                *search.Service
@@ -83,7 +83,7 @@ type Dependencies struct {
 	RevokeRealtimeSession func(string)
 }
 
-// MailChallenger publishes the registration challenge of the Coma mail relay.
+// MailChallenger publishes the registration challenge of the Lemma mail relay.
 type MailChallenger interface {
 	Challenge(ctx context.Context) (installationID, challenge string, ok bool)
 }
@@ -1313,13 +1313,13 @@ func secureTokenEqual(expected, actual string) bool {
 	return subtle.ConstantTimeCompare(expectedHash[:], actualHash[:]) == 1
 }
 
-// mailRelayChallenge lets the Coma mail relay confirm that this server
+// mailRelayChallenge lets the Lemma mail relay confirm that this server
 // answers at PUBLIC_APP_URL. It reveals only the installation id and the
 // one-time challenge, never the relay key.
 func (h *identityHandlers) mailRelayChallenge(w standardhttp.ResponseWriter, r *standardhttp.Request) {
 	installationID, challenge, ok := h.mail.Challenge(r.Context())
 	if !ok {
-		h.writeError(w, r, standardhttp.StatusNotFound, "not_found", "No Coma mail registration is pending.")
+		h.writeError(w, r, standardhttp.StatusNotFound, "not_found", "No Lemma mail registration is pending.")
 		return
 	}
 	w.Header().Set("Cache-Control", "no-store")

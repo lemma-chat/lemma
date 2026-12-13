@@ -8,6 +8,7 @@ import {
 } from "@comamessenger/core";
 import { spacing } from "@comamessenger/tokens";
 import { MonitorSmartphone } from "lucide-react-native";
+import { appName } from "@/lib/branding";
 import { messageOf } from "@/lib/errors";
 import { useSignedIn } from "@/session/SessionProvider";
 import { useTheme } from "@/lib/theme";
@@ -65,7 +66,7 @@ export function SessionsScreen() {
         <View style={styles.grow}>
           <Text size={16} weight="medium">
             {sessionLabel(session.user_agent, t("unknownDevice"), {
-              nativeApp: "Coma",
+              nativeApp: appName,
             })}
           </Text>
           <Text tone="muted" size={14}>

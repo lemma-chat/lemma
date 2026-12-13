@@ -8,7 +8,7 @@ export const ru = {
   // Server
   serverTitle: "Подключение",
   serverLead:
-    "Укажите адрес пространства Coma — его выдаёт администратор. Можно вставить ссылку-приглашение целиком.",
+    "Укажите адрес пространства Lemma — его выдаёт администратор. Можно вставить ссылку-приглашение целиком.",
   serverAddress: "Адрес сервера",
   serverPlaceholder: "chat.company.ru",
   serverInvalid: "Проверьте адрес: нужен вид chat.company.ru или https://…",
@@ -22,7 +22,7 @@ export const ru = {
 
   // Sign in
   signIn: "Вход",
-  workspaceLead: "{workspace} · рабочее пространство Coma",
+  workspaceLead: "{workspace} · рабочее пространство Lemma",
   loginLead: "Введите данные рабочего аккаунта",
   email: "Email",
   password: "Пароль",
@@ -393,7 +393,7 @@ export const ru = {
   signOut: "Выйти",
   signOutConfirm: "Выйти из аккаунта на этом устройстве?",
   cancel: "Отмена",
-  appVersion: "Coma {version}",
+  appVersion: "Lemma {version}",
 
   // Agent cards
   acActionPressed: "Вы ответили",
@@ -752,7 +752,7 @@ export const ru = {
   voiceLoadRetry: "Загрузить ещё раз",
   voiceMicDeniedTitle: "Нет доступа к микрофону",
   voiceMicDenied:
-    "Разрешите Coma использовать микрофон в настройках телефона, чтобы записывать голосовые.",
+    "Разрешите Lemma использовать микрофон в настройках телефона, чтобы записывать голосовые.",
   voiceOutboxLabel: "Исходящее голосовое, {duration}",
   voiceOutboxSending: "Отправляется",
   voiceOutboxOffline: "Не отправлено: нет связи",
@@ -909,11 +909,11 @@ export const ru = {
   fromName: "Имя отправителя",
   hexColor: "HEX-значение",
   host: "Хост",
-  inAppNotifications: "Уведомления внутри Coma",
+  inAppNotifications: "Уведомления внутри Lemma",
   inAppNotificationsEnabled: "Показывать уведомления в приложении",
   inAppNotificationsHint:
-    "Показывайте компактные уведомления поверх интерфейса, пока Coma открыта.",
-  inAppSoundHint: "Звук воспроизводится вместе с уведомлением внутри Coma.",
+    "Показывайте компактные уведомления поверх интерфейса, пока приложение Lemma открыто.",
+  inAppSoundHint: "Звук воспроизводится вместе с уведомлением внутри Lemma.",
   invitationActionsHint: "Новая ссылка или отзыв приглашения",
   invitationCreated: "Приглашение создано",
   invitationCreatedAndSent: "Приглашение создано и отправлено на почту",
@@ -925,7 +925,7 @@ export const ru = {
   invitationPolicyHint: "Роль и срок действия для новых приглашений.",
   invitationRotated: "Новая ссылка создана — скопируйте её сейчас",
   invitationRotatedAndSent: "Новая ссылка создана и отправлена по email",
-  invitationShareText: "Приглашение в пространство {workspace} в Coma: {url}",
+  invitationShareText: "Приглашение в пространство {workspace} в Lemma: {url}",
   invitationTTL: "Срок приглашения, часов",
   invitations: "Приглашения",
   inviteEmail: "Почта участника",
@@ -1017,7 +1017,7 @@ export const ru = {
   previousPage: "Назад",
   pushDiagnostics: "Диагностика push",
   pushDiagnosticsHint:
-    "Браузеры, в которых включены уведомления Coma. Тест уходит в них.",
+    "Браузеры, в которых включены уведомления Lemma. Тест уходит в них.",
   pushServer: "Push в браузере",
   pushServerReady: "Push-сервер настроен",
   pushServerUnavailable: "Push-сервер не настроен",
@@ -1069,32 +1069,32 @@ export const ru = {
   mailDelivery: "Почта",
   mailDeliveryHint:
     "Приглашения, сброс пароля, подтверждение почты и дайджесты.",
-  mailDeliveryComa: "Почта Coma",
+  mailDeliveryComa: "Почта Lemma",
   mailDeliverySMTP: "Свой SMTP",
   mailDeliveryOff: "Не отправлять",
   mailDeliveryComaHint:
     "Письма уходят с адреса no-reply@coma-chat.com от имени пространства. Настраивать ничего не нужно.",
   mailDeliverySMTPHint:
-    "Письма уходят с вашего сервера и домена, без лимитов Coma.",
+    "Письма уходят с вашего сервера и домена, без лимитов Lemma.",
   mailDeliveryOffHint:
     "Письма не уходят. Пароль сбрасывает администратор, ссылку-приглашение копируют вручную.",
   comaMailStateActive: "Подключена",
   comaMailStateRegistering:
-    "Подключается: сервис Coma проверяет адрес пространства",
+    "Подключается: сервис Lemma проверяет адрес пространства",
   comaMailStateError:
-    "Не подключена: сервис Coma не смог проверить адрес пространства. Повторим сами.",
+    "Не подключена: сервис Lemma не смог проверить адрес пространства. Повторим сами.",
   comaMailStateRevoked:
-    "Отключена сервисом Coma из-за жалоб на письма. Подключите свой SMTP.",
+    "Отключена сервисом Lemma из-за жалоб на письма. Подключите свой SMTP.",
   comaMailStateNeedsHttps:
     "Недоступна: пространству нужен публичный адрес https://",
-  comaMailStateDisabled: "Недоступна: почта Coma выключена на этом сервере",
+  comaMailStateDisabled: "Недоступна: почта Lemma выключена на этом сервере",
   comaMailStateUnavailable: "Недоступна",
   comaMailUsage: "За сутки отправлено: {used} из {limit}",
   comaMailPerRecipient: "Одному получателю: не больше {count} писем в сутки.",
   comaMailExhausted:
     "Суточный лимит исчерпан. Новые письма уйдут через несколько часов, без лимита работает свой SMTP.",
   comaMailPrivacy:
-    "В дайджестах через почту Coma только счётчики и ссылки, без текста сообщений.",
+    "В дайджестах через почту Lemma только счётчики и ссылки, без текста сообщений.",
   smtpHostRequired: "Для своего SMTP укажите сервер.",
   smtpDelivery: "SMTP-почта",
   smtpDeliveryHint:
@@ -1586,7 +1586,7 @@ export const ru = {
   kbFormatsHint: "Подходят {formats}. Сканы без текста пока не распознаются.",
   kbDocumentsEmpty: "В коллекции пока нет документов",
   kbDocumentsEmptyManage:
-    "Загрузите файлы или напишите страницу. Coma извлечёт текст, нарежет его на фрагменты и сделает доступным для поиска.",
+    "Загрузите файлы или напишите страницу. Lemma извлечёт текст, нарежет его на фрагменты и сделает доступным для поиска.",
   kbDocumentsEmptyRead:
     "Когда сюда добавят документы, они появятся в этом списке.",
   kbDocumentsLoadFailed: "Не удалось загрузить документы",
@@ -1655,9 +1655,9 @@ export const ru = {
   kbEmbeddingTitle: "Поиск по смыслу",
   kbEmbeddingNone: "Только поиск по словам",
   kbEmbeddingNoneHint:
-    "Тексты документов остаются на сервере Coma. Поиск находит совпадения слов.",
+    "Тексты документов остаются на сервере Lemma. Поиск находит совпадения слов.",
   kbEmbeddingWarning:
-    "Чтобы искать по смыслу, Coma отправит тексты всех документов коллекции в модель «{model}» через подключение «{name}». Включайте, только если документы можно передавать этому поставщику.",
+    "Чтобы искать по смыслу, Lemma отправит тексты всех документов коллекции в модель «{model}» через подключение «{name}». Включайте, только если документы можно передавать этому поставщику.",
   kbEmbeddingNotApproved:
     "У подключения «{name}» не разрешена передача текстов документов. Пока это не включат в настройках подключения, будет работать только поиск по словам.",
   kbEmbeddingDisabled:

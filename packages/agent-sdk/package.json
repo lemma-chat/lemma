@@ -1,7 +1,7 @@
 {
   "name": "@comamessenger/agent-sdk",
   "version": "0.1.0",
-  "description": "Runtime SDK for ComaMessenger agents",
+  "description": "Runtime SDK for Lemma agents",
   "type": "module",
   "exports": {
     ".": "./dist/index.js"

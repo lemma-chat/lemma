@@ -244,7 +244,7 @@ func TestSendRendersOwnTemplate(t *testing.T) {
 	}
 	data := h.provider.requests[0]["data"].(map[string]any)
 	from := data["from"].(map[string]any)
-	if from["email"] != "no-reply@coma-chat.com" || from["name"] != "Ромашка через Coma" {
+	if from["email"] != "no-reply@coma-chat.com" || from["name"] != "Ромашка через Lemma" {
 		t.Fatalf("from: %v", from)
 	}
 	if data["to"].(map[string]any)["email"] != "anna@example.com" || data["keyId"].(float64) != 12345 {

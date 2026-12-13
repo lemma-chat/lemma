@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { AppState, StyleSheet, View } from "react-native";
+import { appName } from "@/lib/branding";
 import { useTheme } from "@/lib/theme";
 import { WorkspaceMark } from "./WorkspaceMark";
 
@@ -27,7 +28,7 @@ export function PrivacyCover() {
         { backgroundColor: theme.canvas },
       ]}
     >
-      <WorkspaceMark name="Coma" size={64} />
+      <WorkspaceMark name={appName} size={64} />
     </View>
   );
 }

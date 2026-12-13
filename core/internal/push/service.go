@@ -11,6 +11,7 @@ import (
 	"time"
 
 	webpush "github.com/SherClockHolmes/webpush-go"
+	"github.com/comamessenger/comamessenger/core/internal/branding"
 	"github.com/comamessenger/comamessenger/core/internal/config"
 	"github.com/comamessenger/comamessenger/core/internal/id"
 	"github.com/comamessenger/comamessenger/core/internal/identity"
@@ -227,7 +228,7 @@ func (s *Service) Test(ctx context.Context, user identity.User) (TestResult, err
 		return TestResult{}, ErrInvalid
 	}
 	payload, _ := json.Marshal(map[string]any{
-		"title": "Coma", "body": "Test notification", "url": "/settings/notifications",
+		"title": branding.Name, "body": "Test notification", "url": "/settings/notifications",
 	})
 	result := TestResult{}
 	for _, item := range targets {
@@ -618,7 +619,7 @@ func (s *Service) ListChatOverrides(ctx context.Context, user identity.User) ([]
 type ActiveCheck func(orgID, actorID, chatID string) bool
 
 // EmailSender delivers digests. Through the workspace's own SMTP the
-// detailed subject and body are sent; through Coma mail only the counters
+// detailed subject and body are sent; through Lemma mail only the counters
 // (ADR-0013), and DigestThroughComa tells the worker to ration them.
 type EmailSender interface {
 	EmailConfigured(context.Context, string) (bool, error)
@@ -626,7 +627,7 @@ type EmailSender interface {
 	DigestThroughComa(ctx context.Context, orgID string) (bool, error)
 }
 
-// comaDigestInterval is how often a person gets a digest through Coma mail.
+// comaDigestInterval is how often a person gets a digest through Lemma mail.
 const comaDigestInterval = 12 * time.Hour
 
 type Worker struct {
@@ -641,7 +642,7 @@ type Worker struct {
 	appURL string
 }
 
-// SetAppURL sets the public address used in Coma mail digest links.
+// SetAppURL sets the public address used in Lemma mail digest links.
 func (w *Worker) SetAppURL(value string) { w.appURL = strings.TrimRight(value, "/") }
 
 func NewWorker(logger *slog.Logger, pool *pgxpool.Pool, cfg config.PushConfig, active ActiveCheck, emailSenders ...EmailSender) *Worker {
@@ -1002,7 +1003,7 @@ func (w *Worker) deliverDigests(ctx context.Context) error {
 			continue
 		}
 		if throughComa {
-			// Coma mail allows two digests a day per person; send at most one
+			// Lemma mail allows two digests a day per person; send at most one
 			// every 12 hours and let the rest wait for the next window.
 			var last *time.Time
 			if err := w.pool.QueryRow(ctx, `SELECT max(sent_at) FROM email_digest_items WHERE org_id=$1 AND actor_id=$2 AND last_error IS NULL AND sent_at IS NOT NULL`, group[0].orgID, group[0].actorID).Scan(&last); err != nil {
@@ -1042,7 +1043,7 @@ func digestFailure(err error) string {
 	return "rejected"
 }
 
-// digestCounters is the Coma mail digest: numbers and links only, never
+// digestCounters is the Lemma mail digest: numbers and links only, never
 // message text, chat names or authors.
 func digestCounters(items []digestItem, appURL string) mailtemplate.Message {
 	chats := map[string]struct{}{}
@@ -1068,10 +1069,10 @@ func digestCounters(items []digestItem, appURL string) mailtemplate.Message {
 
 func digestMessage(items []digestItem) (string, string) {
 	english := items[0].locale == "en"
-	subject := fmt.Sprintf("ComaMessenger — %d notifications", len(items))
+	subject := fmt.Sprintf("%s — %d notifications", branding.Name, len(items))
 	heading := "Notifications you missed:"
 	if !english {
-		subject = fmt.Sprintf("ComaMessenger — %d уведомлений", len(items))
+		subject = fmt.Sprintf("%s — %d уведомлений", branding.Name, len(items))
 		heading = "Пропущенные уведомления:"
 	}
 	var body strings.Builder

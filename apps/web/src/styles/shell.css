@@ -44,7 +44,7 @@
   height: 100%;
   object-fit: cover;
 }
-/* Coma mascot when the workspace has no logo of its own: white plate in the
+/* Lem when the workspace has no logo of its own: white plate in the
    light theme, dark plate in the dark one, so the mark reads on any surface. */
 .brand-mark--mascot {
   background: var(--coma-mascot-plate);
@@ -67,8 +67,8 @@
 .coma-mascot__feet {
   fill: var(--coma-mascot-feet);
 }
-/* Loading screen: hop and blink like the mobile splash. */
-.coma-mascot--animated .coma-mascot__figure {
+/* Keep the legs attached throughout the loading hop. */
+.coma-mascot--animated {
   transform-box: fill-box;
   transform-origin: 50% 100%;
   animation: coma-mascot-hop 1.1s infinite;
@@ -111,7 +111,7 @@
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .coma-mascot--animated .coma-mascot__figure,
+  .coma-mascot--animated,
   .coma-mascot--animated .coma-mascot__eyes {
     animation: none;
   }

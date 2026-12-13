@@ -1,5 +1,5 @@
 # Opens a screen of the agent builder by its link (the agents tab of package A
-# links here too), confirming the system «Open in Coma?» prompt.
+# links here too), confirming the system «Open in Lemma?» prompt.
 # Use: runFlow: { file: agent-link.yaml, env: { LINK: coma://agents/new } }
 appId: com.comamessenger.app
 ---

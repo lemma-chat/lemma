@@ -39,6 +39,13 @@ server {
         try_files $uri =404;
     }
 
+    location = /manifest.webmanifest {
+        default_type application/manifest+json;
+        include /etc/nginx/coma-security-headers.conf;
+        add_header Cache-Control "no-cache" always;
+        try_files $uri =404;
+    }
+
     # Client-side routes fall back to the application shell.
     location / {
         include /etc/nginx/coma-security-headers.conf;

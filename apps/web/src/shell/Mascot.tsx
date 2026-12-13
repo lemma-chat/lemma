@@ -16,7 +16,7 @@ export function mascotFeet(height: number): MascotFeet {
 }
 
 /**
- * The Coma mascot. Colours come from the --coma-mascot-* theme tokens, so it
+ * Lem, the Lemma mascot. Colours come from the --coma-mascot-* theme tokens, so it
  * follows the theme the user picked rather than the system one. `animated`
  * makes it hop and blink (disabled under prefers-reduced-motion).
  */

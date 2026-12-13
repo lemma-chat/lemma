@@ -4,12 +4,12 @@ import type { ru } from "./ru";
 export const en: Record<keyof typeof ru, string> = {
   loading: "Starting your workspace…",
   applicationError: "Application error",
-  errorTitle: "Could not open Coma",
+  errorTitle: "Could not open Lemma",
   errorHelp:
     "Refresh the page. If the error happens again, contact your administrator.",
   online: "Online",
   directChat: "Direct chat",
-  loginTitle: "Sign in to Coma",
+  loginTitle: "Sign in to Lemma",
   loginLead: "Enter your workspace account",
   email: "Email",
   password: "Password",
@@ -169,7 +169,7 @@ export const en: Record<keyof typeof ru, string> = {
   notificationSettings: "Notification settings",
   inAppNotifications: "In-app notifications",
   inAppNotificationsHint:
-    "Show compact notifications over the interface while Coma is open.",
+    "Show compact notifications over the interface while Lemma is open.",
   inAppNotificationsEnabled: "Show in-app notifications",
   inAppNotificationsEnabledHint:
     "You can disable these without turning off browser push notifications.",
@@ -180,7 +180,7 @@ export const en: Record<keyof typeof ru, string> = {
   inAppOpenChat: "Open chat",
   browserNotifications: "Browser notifications",
   browserNotificationsHint:
-    "Receive new messages while the Coma tab is inactive.",
+    "Receive new messages while the Lemma tab is inactive.",
   notificationsEnabled: "Notifications enabled",
   notificationsDisabled: "Notifications disabled",
   browserPermissionGranted: "The browser allows notifications",
@@ -443,7 +443,7 @@ export const en: Record<keyof typeof ru, string> = {
   scheduleMessage: "Schedule message",
   composerHint: "Enter to send, Shift+Enter for a new line",
   composerHintReverse: "Shift+Enter to send, Enter for a new line",
-  installHint: "Coma works like an app — add it to your home screen.",
+  installHint: "Lemma works like an app — add it to your home screen.",
   profile: "Profile",
   save: "Save",
   error: "Something went wrong",
@@ -451,10 +451,10 @@ export const en: Record<keyof typeof ru, string> = {
   deleteConfirm: "Delete this message?",
   directNeedsMember: "Select the other member for a direct chat",
   memberIds: "Members",
-  inviteTitle: "Join Coma",
+  inviteTitle: "Join Lemma",
   accept: "Accept invitation",
   passwordHint: "At least 10 characters",
-  notifyPrompt: "Get messages when Coma is closed",
+  notifyPrompt: "Get messages when Lemma is closed",
   notifyAction: "Allow notifications",
   skip: "Not now",
   you: "You",
@@ -580,33 +580,33 @@ export const en: Record<keyof typeof ru, string> = {
   mailDelivery: "Email",
   mailDeliveryHint:
     "Invitations, password resets, email confirmation and digests.",
-  mailDeliveryComa: "Coma mail",
+  mailDeliveryComa: "Lemma mail",
   mailDeliverySMTP: "Own SMTP",
   mailDeliveryOff: "Don't send",
   mailDeliveryComaHint:
     "Emails go from no-reply@coma-chat.com on behalf of the workspace. Nothing to set up.",
   mailDeliverySMTPHint:
-    "Emails go from your own server and domain, without Coma limits.",
+    "Emails go from your own server and domain, without Lemma limits.",
   mailDeliveryOffHint:
     "No emails are sent. An administrator resets passwords and invitation links are copied by hand.",
   comaMailStateActive: "Connected",
   comaMailStateRegistering:
-    "Connecting: the Coma service is checking the workspace address",
+    "Connecting: the Lemma service is checking the workspace address",
   comaMailStateError:
-    "Not connected: the Coma service could not check the workspace address. We will retry.",
+    "Not connected: the Lemma service could not check the workspace address. We will retry.",
   comaMailStateRevoked:
-    "Disabled by the Coma service after complaints about emails. Connect your own SMTP.",
+    "Disabled by the Lemma service after complaints about emails. Connect your own SMTP.",
   comaMailStateNeedsHttps:
     "Unavailable: the workspace needs a public https:// address",
   comaMailStateDisabled:
-    "Unavailable: Coma mail is switched off on this server",
+    "Unavailable: Lemma mail is switched off on this server",
   comaMailStateUnavailable: "Unavailable",
   comaMailUsage: "Sent in the last 24 hours: {used} of {limit}",
   comaMailPerRecipient: "Per recipient: at most {count} emails a day.",
   comaMailExhausted:
     "The daily limit is used up. New emails go out in a few hours; own SMTP has no limit.",
   comaMailPrivacy:
-    "Digests through Coma mail hold counters and links only, never message text.",
+    "Digests through Lemma mail hold counters and links only, never message text.",
   smtpHostRequired: "Enter a server for own SMTP.",
   smtpDelivery: "SMTP email",
   smtpDeliveryHint: "Invitations, system notifications, and access recovery.",

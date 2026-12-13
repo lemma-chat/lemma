@@ -6702,7 +6702,7 @@ type ComaMailStatus struct {
 	Reason *string             `json:"reason,omitempty"`
 	State  ComaMailStatusState `json:"state"`
 
-	// Used Letters sent through Coma mail in the last 24 hours.
+	// Used Letters sent through Lemma mail in the last 24 hours.
 	Used *int `json:"used,omitempty"`
 }
 

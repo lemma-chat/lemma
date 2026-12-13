@@ -31,7 +31,7 @@ export default function ServerScreen() {
   }
 
   return (
-    <AuthScreen title={t("serverTitle")} lead={t("serverLead")} markName="Coma">
+    <AuthScreen title={t("serverTitle")} lead={t("serverLead")}>
       <TextField
         testID="server-address"
         label={t("serverAddress")}

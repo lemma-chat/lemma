@@ -1,14 +1,7 @@
 import { mascot } from "@comamessenger/tokens";
 
-/**
- * Frame logic of the animated splash: the mascot walks in place like a kinesin
- * motor protein — feet hand over hand on a moving track, a message bubble in
- * tow. Everything here is a pure worklet so AnimatedSplash can run it on the UI
- * thread and tests can run it in Node. Units are those of the mascot source.
- *
- * The prototype the owner picked: design/prototypes/splash/index.html
- * (variant 1 «Идёт», «На месте»).
- */
+/** Lem walks on four legs that overlap in pairs at rest. The UI thread
+ * renders the same worklets that the frame tests exercise in Node. */
 
 export type SplashFinale = "quick" | "delivered";
 
@@ -32,22 +25,19 @@ const [EYE_LEFT, EYE_RIGHT] = mascot.eyes;
 const GROUND = FOOT_LEFT[1];
 const FOOT_W = FOOT_LEFT[2];
 const FOOT_H = FOOT_LEFT[3];
-const EYE = EYE_LEFT[2];
-/** The body advances by the gap between the feet on every step. */
-export const STRIDE = FOOT_RIGHT[0] - FOOT_LEFT[0];
-/** How high the body stands on its legs while walking. */
-const STANCE = 36;
+const EYE_W = EYE_LEFT[2];
+const EYE_H = EYE_LEFT[3];
+export const STRIDE = 84;
+const STANCE = 12;
 
-/**
- * One step: the rear foot lifts, swings over the planted one and lands a
- * double stride ahead while the body advances one stride. `swing` is the rear
- * foot's offset from where it started; `y` is the body offset.
- */
+// Distance travelled by the track, separation from each pair's centre,
+// and lift of the swinging leg. The two pairs move in opposite phases.
 export const STEP_FRAMES = [
-  { ms: 130, advance: 0, y: -STANCE, swingX: 0, swingY: GROUND }, // both feet down
-  { ms: 85, advance: 22, y: -STANCE, swingX: 56, swingY: 480 }, // rear foot lifts
-  { ms: 100, advance: 44, y: -42, swingX: STRIDE, swingY: 462 }, // right over the planted one
-  { ms: 85, advance: 66, y: -STANCE, swingX: 140, swingY: 482 }, // reaching down ahead
+  { ms: 75, advance: 0, spread: 0, lift: 0, y: -STANCE },
+  { ms: 75, advance: 16, spread: 18, lift: 24, y: -STANCE },
+  { ms: 80, advance: 32, spread: 36, lift: 12, y: -STANCE - 6 },
+  { ms: 80, advance: 50, spread: 42, lift: 0, y: -STANCE - 6 },
+  { ms: 90, advance: 68, spread: 18, lift: 0, y: -STANCE },
 ] as const;
 export const STEP_MS = STEP_FRAMES.reduce((sum, f) => sum + f.ms, 0);
 
@@ -60,7 +50,7 @@ const BLINK_MS = 100;
 export interface SplashPose {
   bodyX: number;
   bodyY: number;
-  /** Rear and front foot, top-left corners. */
+  /** One leg per pair. The second mirrors it around the resting centre. */
   feet: [number, number, number, number];
   eyeDx: number;
   eyeDy: number;
@@ -93,7 +83,7 @@ export const REST_POSE: SplashPose = {
   feet: REST_FEET,
   eyeDx: 0,
   eyeDy: 0,
-  eyeH: EYE,
+  eyeH: EYE_H,
   cargo: 0,
   cargoX: 0,
   cargoY: 0,
@@ -149,13 +139,11 @@ function walkAt(t: number) {
     i++;
   }
   const frame = STEP_FRAMES[i]!;
-  const base = step * STRIDE;
   return {
-    base,
-    x: base + frame.advance,
+    x: step * STRIDE + frame.advance,
     y: frame.y,
-    rear: [base + FOOT_LEFT[0] + frame.swingX, frame.swingY] as const,
-    front: [base + FOOT_RIGHT[0], GROUND] as const,
+    spread: frame.spread,
+    lift: frame.lift,
   };
 }
 
@@ -183,14 +171,14 @@ function walking(t: number): SplashPose {
     bodyX: 0,
     bodyY: walk.y,
     feet: [
-      walk.rear[0] - cam,
-      walk.rear[1],
-      walk.front[0] - cam,
-      walk.front[1],
+      FOOT_LEFT[0] + walk.spread,
+      GROUND - walk.lift,
+      FOOT_RIGHT[0] - walk.spread,
+      GROUND - walk.lift,
     ],
     eyeDx: 6,
     eyeDy: 0,
-    eyeH: blink ? 6 : EYE,
+    eyeH: blink ? 12 : EYE_H,
     cargo: 2,
     cargoX: lag.x - cam,
     cargoY: lag.y,
@@ -232,7 +220,7 @@ export function splashPose(
     feet: REST_FEET,
     eyeDx: looking ? -6 : 6,
     eyeDy: looking ? -6 : 0,
-    eyeH: blink ? 6 : EYE,
+    eyeH: blink ? 12 : EYE_H,
     cargo: 2,
     cargoX: 0,
     cargoY: looking ? -12 : 0,
@@ -287,9 +275,9 @@ export function relativeOutline(d: string): {
 }
 
 const OUTLINE = relativeOutline(mascot.body);
-const BUBBLE = { x: 150, y: 20, w: 180, h: 102 };
-const TETHER_BODY = { x: 352, y: 199 };
-const TETHER_BUBBLE_X = 300;
+const BUBBLE = { x: -54, y: -156, w: 180, h: 102 };
+const TETHER_BODY = { x: 84, y: 12 };
+const TETHER_BUBBLE_X = 84;
 
 function tetherPath(p: SplashPose): string {
   "worklet";
@@ -336,8 +324,8 @@ export function eyesPath(p: SplashPose): string {
   "worklet";
   let d = "";
   for (const [x, y] of [EYE_LEFT, EYE_RIGHT]) {
-    const top = y + (EYE - p.eyeH) / 2;
-    d += rect(x + p.bodyX + p.eyeDx, top + p.bodyY + p.eyeDy, EYE, p.eyeH);
+    const top = y + (EYE_H - p.eyeH) / 2;
+    d += rect(x + p.bodyX + p.eyeDx, top + p.bodyY + p.eyeDy, EYE_W, p.eyeH);
   }
   if (p.cargo === 2) {
     const cx = p.cargoX + BUBBLE.x + BUBBLE.w / 2;
@@ -359,16 +347,21 @@ export function eyesPath(p: SplashPose): string {
 export function feetPath(p: SplashPose): string {
   "worklet";
   const bottom = GROUND + p.bodyY;
-  const left = OUTLINE.x - 14 + p.bodyX; // the body's narrowest bottom row: 284..374
   let d = "";
   for (let i = 0; i < 4; i += 2) {
-    const x = p.feet[i]!;
-    const y = p.feet[i + 1]!;
-    if (y > bottom) {
-      const legX = Math.min(Math.max(x + 18, left), left + 78);
-      d += rect(legX, bottom, 12, y - bottom);
+    const centre = REST_FEET[i]!;
+    const offset = p.feet[i]! - centre;
+    if (offset === 0) {
+      d += rect(centre, bottom, FOOT_W, GROUND + FOOT_H - bottom);
+      continue;
     }
-    d += rect(x, y, FOOT_W, FOOT_H);
+    for (const side of [-1, 1]) {
+      const x = centre + side * offset;
+      const sole = (side === 1 ? p.feet[i + 1]! : GROUND) + FOOT_H;
+      // Step the knee inwards to keep both legs joined to the belly.
+      d += rect(centre + (side * offset) / 2, bottom, FOOT_W, 24);
+      d += rect(x, bottom + 24, FOOT_W, sole - bottom - 24);
+    }
   }
   return d;
 }
@@ -377,12 +370,12 @@ export function feetPath(p: SplashPose): string {
 export function trackPath(p: SplashPose, tone: 0 | 1, half: number): string {
   "worklet";
   if (p.track <= 0) return EMPTY;
-  const centre = OUTLINE.x + 52; // the middle of the mascot's box
+  const centre = mascot.viewBox.regular.x + mascot.viewBox.regular.width / 2;
   const reach = Math.round(half * p.track);
   const from = centre - reach;
   const to = centre + reach;
-  const start = tone === 0 ? 0 : 44;
-  const width = tone === 0 ? 42 : 43;
+  const start = tone === 0 ? 0 : STRIDE / 2;
+  const width = STRIDE / 2 - 2;
   let d = "";
   // World positions: the pattern moves left as the camera moves right.
   let k = Math.floor((from + p.trackShift) / STRIDE) - 1;

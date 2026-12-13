@@ -88,7 +88,7 @@ func main() {
 	}
 
 	logger := slog.New(slog.NewJSONHandler(os.Stdout, nil))
-	logger.Info("starting Coma Core", "version", version, "commit", commit, "env", cfg.AppEnv, "storage", cfg.Storage.Driver)
+	logger.Info("starting Lemma Core", "version", version, "commit", commit, "env", cfg.AppEnv, "storage", cfg.Storage.Driver)
 	if warning := cfg.PublicURLWarning(); warning != "" {
 		logger.Warn(warning)
 	}

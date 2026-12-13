@@ -139,7 +139,7 @@ type Config struct {
 	HTTPAddr     string
 	DatabaseURL  string
 	PublicAppURL string
-	// MailRelayURL is the Coma mail relay (ADR-0013); empty disables it.
+	// MailRelayURL is the Lemma mail relay (ADR-0013); empty disables it.
 	MailRelayURL             string
 	BootstrapToken           string
 	IntegrationEncryptionKey string
@@ -687,7 +687,7 @@ func validatePublicAppURL(value string, cookieSecure bool) error {
 		return fmt.Errorf("PUBLIC_APP_URL must be the address people open, like https://chat.example.com (got %q)", value)
 	}
 	if parsed.Scheme == "http" && cookieSecure {
-		return fmt.Errorf("PUBLIC_APP_URL uses http:// but AUTH_COOKIE_SECURE=true: browsers drop secure cookies over plain HTTP; serve Coma over https:// or set AUTH_COOKIE_SECURE=false for a trial")
+		return fmt.Errorf("PUBLIC_APP_URL uses http:// but AUTH_COOKIE_SECURE=true: browsers drop secure cookies over plain HTTP; serve Lemma over https:// or set AUTH_COOKIE_SECURE=false for a trial")
 	}
 	return nil
 }
@@ -698,7 +698,7 @@ func (c Config) PublicURLWarning() string {
 	if c.AppEnv == "development" || strings.HasPrefix(c.PublicAppURL, "https://") {
 		return ""
 	}
-	return "PUBLIC_APP_URL is not https: the mobile app, Coma mail and Web Push need an HTTPS address"
+	return "PUBLIC_APP_URL is not https: the mobile app, Lemma mail and Web Push need an HTTPS address"
 }
 
 // pushRelayURL reads PUSH_RELAY_URL; "off" and empty both disable mobile push.
@@ -710,11 +710,11 @@ func pushRelayURL() string {
 	return value
 }
 
-// DefaultMailRelayURL is the relay run by the Coma project (ADR-0013).
+// DefaultMailRelayURL is the relay run by the Lemma project (ADR-0013).
 const DefaultMailRelayURL = "https://mail.coma-chat.com"
 
 // mailRelayURL reads MAIL_RELAY_URL; unset means the project relay, "off"
-// disables Coma mail (workspaces then use their own SMTP or no email).
+// disables Lemma mail (workspaces then use their own SMTP or no email).
 func mailRelayURL() string {
 	raw, set := os.LookupEnv("MAIL_RELAY_URL")
 	value := strings.TrimRight(strings.TrimSpace(raw), "/")

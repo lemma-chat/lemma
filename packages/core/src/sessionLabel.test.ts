@@ -19,17 +19,23 @@ describe("sessionLabel", () => {
 });
 
 describe("sessionLabel for the phone app", () => {
-  it("names the iOS app by its networking stack", () => {
+  it("recognizes the iOS networking stack", () => {
     expect(
       sessionLabel("Coma/57 CFNetwork/3826.500.62 Darwin/25.0.0", "?", {
-        nativeApp: "Coma",
+        nativeApp: "Lemma",
       }),
-    ).toBe("Coma · iOS");
+    ).toBe("Lemma · iOS");
+  });
+
+  it.each(["Coma", "Lemma"])("recognizes the %s product token", (name) => {
+    expect(
+      sessionLabel(`${name}/57 Darwin/25.0.0`, "?", { nativeApp: "Lemma" }),
+    ).toBe("Lemma · iOS");
   });
 
   it("names the Android app by okhttp", () => {
-    expect(sessionLabel("okhttp/4.12.0", "?", { nativeApp: "Coma" })).toBe(
-      "Coma · Android",
+    expect(sessionLabel("okhttp/4.12.0", "?", { nativeApp: "Lemma" })).toBe(
+      "Lemma · Android",
     );
   });
 

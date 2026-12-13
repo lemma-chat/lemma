@@ -531,7 +531,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** @description Public. The Coma mail relay reads it to confirm that this server answers at PUBLIC_APP_URL (ADR-0013). Holds no secret. */
+        /** @description Public. The Lemma mail relay reads it to confirm that this server answers at PUBLIC_APP_URL (ADR-0013). Holds no secret. */
         get: operations["getMailRelayChallenge"];
         put?: never;
         post?: never;
@@ -5595,7 +5595,7 @@ export interface components {
             state: "unavailable" | "registering" | "active" | "revoked" | "error";
             /** @description relay_disabled, public_https_required or the relay's last error. */
             reason?: string;
-            /** @description Letters sent through Coma mail in the last 24 hours. */
+            /** @description Letters sent through Lemma mail in the last 24 hours. */
             used?: number;
             daily_limit?: number;
             per_recipient_limit: number;

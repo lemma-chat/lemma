@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 import { APIError, type AcceptInvitationRequest } from "@comamessenger/core";
 import { Button, Field, InlineError, PasswordField } from "../ui";
 import { messageOf } from "../errors";
+import { productName } from "../lib/branding";
 import { formValue } from "../lib/forms";
 import { Logo } from "../shell/Logo";
 import { AuthLayout } from "./AuthLayout";
@@ -85,7 +86,7 @@ export function InviteScreen({
     );
 
   return (
-    <AuthLayout title={t("joinTitle")} lead={workspaceName || "Coma"}>
+    <AuthLayout title={t("joinTitle")} lead={workspaceName || productName}>
       <form className="auth-form" onSubmit={submit} aria-busy={pending}>
         <Field
           label={t("displayName")}

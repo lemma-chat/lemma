@@ -1,6 +1,7 @@
 import { Platform } from "react-native";
 import * as Notifications from "expo-notifications";
 import * as TaskManager from "expo-task-manager";
+import { appName } from "@/lib/branding";
 import { openNotification } from "./keys";
 import { reminderCategory } from "@/reminders/actionQueue";
 import { handleReminderResponse } from "@/reminders/pushActions";
@@ -65,7 +66,7 @@ if (Platform.OS === "android")
           content?.title ??
           field(data.data, "fallback_title") ??
           field(data.data, "title") ??
-          "Coma",
+          appName,
         body:
           content?.body ??
           field(data.data, "fallback_body") ??

@@ -32,13 +32,12 @@ export const agentBuilderPaths = {
     `/agents/${encodeURIComponent(agentID)}/edit` as const,
   step: (agentID: string, step: AgentBuilderStep) =>
     `/agents/${encodeURIComponent(agentID)}/edit/${step}` as const,
-  rule: (agentID: string) =>
-    `/agents/${encodeURIComponent(agentID)}/edit/rule` as const,
+  rule: "/agents/[agentId]/edit/rule",
   advanced: (agentID: string) =>
     `/agents/${encodeURIComponent(agentID)}/edit/advanced` as const,
   editArchitect: (agentID: string) =>
     `/agents/${encodeURIComponent(agentID)}/edit/architect` as const,
-};
+} as const;
 
 export function useTimezone(): string {
   const { user } = useSignedIn();

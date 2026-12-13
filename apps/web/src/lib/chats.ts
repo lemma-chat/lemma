@@ -1,5 +1,6 @@
 import type { Chat, ChatFilter, ChatMember } from "@comamessenger/core";
 import i18n from "../i18n";
+import { productName } from "./branding";
 
 export {
   canManageChat,
@@ -12,7 +13,7 @@ export {
 } from "@comamessenger/core";
 
 export function titleOf(chat?: Chat, members: ChatMember[] = [], ownID = "") {
-  if (!chat) return "Coma";
+  if (!chat) return productName;
   return (
     chat.display_name ||
     chat.name ||

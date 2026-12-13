@@ -2,6 +2,7 @@ import { useState } from "react";
 import { router } from "expo-router";
 import { useTranslation } from "react-i18next";
 import { useSession } from "@/session/SessionProvider";
+import { publicWorkspaceName } from "@/lib/branding";
 import { isNetworkError, messageOf } from "@/lib/errors";
 import { AuthScreen } from "@/ui/AuthScreen";
 import { Button } from "@/ui/Button";
@@ -16,7 +17,7 @@ export default function ForgotPasswordScreen() {
   const [sent, setSent] = useState(false);
   const [failure, setFailure] = useState<unknown>(null);
   const available = branding?.password_recovery_available ?? false;
-  const markName = branding?.workspace_name || "Coma";
+  const markName = publicWorkspaceName(branding);
 
   async function submit() {
     if (!api || !email.trim()) return;

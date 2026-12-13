@@ -76,20 +76,19 @@ describe("splash walk frames", () => {
     expect(first.bodyY).toBeLessThan(0);
   });
 
-  it("swings the rear foot over the planted one, hand over hand", () => {
-    const [, lift, over, reach] = STEP_FRAMES.map((_, i) =>
-      splashPose(frameStarts(1)[i]!, LOADING, "quick", false),
+  it("opens each pair on a step without crossing the other pair", () => {
+    const poses = frameStarts(1).map((t) =>
+      splashPose(t, LOADING, "quick", false),
     );
-    for (const pose of [lift!, over!, reach!]) {
-      expect(pose.feet[1]).toBeLessThan(GROUND); // rear foot in the air
-      expect(pose.feet[3]).toBe(GROUND); // front foot planted
+    const [left, , right] = REST_POSE.feet;
+    for (const { feet } of poses) {
+      expect(feet[0] - left).toBe(right - feet[2]);
+      expect(feet[0] + mascot.feet.regular[0][2]).toBeLessThan(feet[2]);
     }
-    // Mid-swing the lifted foot is right above the planted one.
-    expect(over!.feet[0]).toBe(over!.feet[2]);
-    // It moves forward frame by frame, the planted one slides back with the track.
-    expect(lift!.feet[0]).toBeLessThan(over!.feet[0]);
-    expect(over!.feet[0]).toBeLessThan(reach!.feet[0]);
-    expect(lift!.feet[2]).toBeGreaterThan(reach!.feet[2]);
+    expect(poses.some((p) => p.feet[1] < GROUND)).toBe(true);
+    expect(
+      poses.some((p) => p.feet[0] - left > mascot.feet.regular[0][2] / 2),
+    ).toBe(true);
   });
 
   it("barely bobs the body and moves only in whole frames", () => {
@@ -108,12 +107,20 @@ describe("splash walk frames", () => {
     }
   });
 
-  it("draws legs only while the body stands up on them", () => {
-    const legs = (path: string) => (path.match(/M/g) ?? []).length - 2;
-    expect(legs(feetPath(REST_POSE))).toBe(0);
-    expect(legs(feetPath(splashPose(RISE_MS, LOADING, "quick", false)))).toBe(
-      2,
-    );
+  it("draws two overlapping pairs at rest and four separate soles at full stride", () => {
+    expect(feetPath(REST_POSE).match(/M/g)).toHaveLength(2);
+    const step = splashPose(frameStarts(1)[3]!, LOADING, "quick", false);
+    const soleY = GROUND + step.bodyY + 24;
+    const soles = [...feetPath(step).matchAll(/M(-?\d+) (-?\d+)/g)]
+      .filter((m) => Number(m[2]) === soleY)
+      .map((m) => Number(m[1]))
+      .sort((a, b) => a - b);
+    expect(soles).toHaveLength(4);
+    for (let i = 1; i < soles.length; i++) {
+      expect(soles[i]! - soles[i - 1]!).toBeGreaterThan(
+        mascot.feet.regular[0][2],
+      );
+    }
   });
 
   it("scrolls the track under the feet", () => {

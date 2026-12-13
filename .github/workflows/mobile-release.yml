@@ -1,6 +1,6 @@
 name: Mobile store builds
 
-# Compiles the mobile app in the cloud WITHOUT store credentials: an iOS
+# Compiles the Lemma mobile app in the cloud WITHOUT store credentials: an iOS
 # archive signed ad hoc and an Android bundle with the debug signature. The
 # owner's Mac then signs them with its own certificate and keystore and uploads
 # them (apps/mobile/scripts/store-release.sh). Compiling on the laptop loads it

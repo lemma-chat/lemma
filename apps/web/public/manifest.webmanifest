@@ -1,0 +1,12 @@
+{
+  "name": "Lemma",
+  "short_name": "Lemma",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#f6f6f7",
+  "theme_color": "#f6f6f7",
+  "icons": [
+    { "src": "/notification-icon.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/favicon.svg", "sizes": "any", "type": "image/svg+xml" }
+  ]
+}

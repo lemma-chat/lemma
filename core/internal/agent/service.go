@@ -18,6 +18,7 @@ import (
 
 	"github.com/comamessenger/comamessenger/core/internal/access"
 	"github.com/comamessenger/comamessenger/core/internal/agentauthz"
+	"github.com/comamessenger/comamessenger/core/internal/branding"
 	"github.com/comamessenger/comamessenger/core/internal/id"
 	"github.com/comamessenger/comamessenger/core/internal/identity"
 	"github.com/google/uuid"
@@ -372,6 +373,7 @@ func (service *Service) EnsureRuntimeWorker(ctx context.Context, secret string) 
 		return false, fmt.Errorf("resolve runtime worker owner: %w", err)
 	}
 
+	const workerDisplayName = branding.Name + " runtime"
 	var workerID string
 	err = tx.QueryRow(ctx, `SELECT actor_id FROM agents WHERE org_id=$1 AND system_role='runtime_worker' AND deleted_at IS NULL FOR UPDATE`, orgID).Scan(&workerID)
 	if errors.Is(err, pgx.ErrNoRows) {
@@ -381,7 +383,7 @@ func (service *Service) EnsureRuntimeWorker(ctx context.Context, secret string) 
 		}
 		if _, err := tx.Exec(ctx, `
 			INSERT INTO actors(id,org_id,type,org_role,display_name,handle,status)
-			VALUES($1,$2,'agent','member','Coma runtime','coma_runtime_worker','active')`, workerID, orgID); err != nil {
+			VALUES($1,$2,'agent','member',$3,'coma_runtime_worker','active')`, workerID, orgID, workerDisplayName); err != nil {
 			return false, fmt.Errorf("insert runtime worker actor: %w", err)
 		}
 		if _, err := tx.Exec(ctx, `
@@ -393,7 +395,10 @@ func (service *Service) EnsureRuntimeWorker(ctx context.Context, secret string) 
 	} else if err != nil {
 		return false, fmt.Errorf("find runtime worker: %w", err)
 	} else {
-		if _, err := tx.Exec(ctx, `UPDATE actors SET status='active',deleted_at=NULL WHERE org_id=$1 AND id=$2`, orgID, workerID); err != nil {
+		if _, err := tx.Exec(ctx, `
+			UPDATE actors SET status='active',deleted_at=NULL,
+				display_name=CASE WHEN display_name='Coma runtime' THEN $3 ELSE display_name END
+			WHERE org_id=$1 AND id=$2`, orgID, workerID, workerDisplayName); err != nil {
 			return false, fmt.Errorf("activate runtime worker actor: %w", err)
 		}
 		if _, err := tx.Exec(ctx, `

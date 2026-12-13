@@ -1,4 +1,4 @@
-// Package mailtemplate holds the only email bodies Coma sends: the mail relay
+// Package mailtemplate holds the only email bodies Lemma sends: the mail relay
 // (ADR-0013) and the workspace SMTP transport build every letter from a
 // typed Message here. Installations never supply a subject, HTML or text.
 package mailtemplate
@@ -59,12 +59,12 @@ type Data struct {
 var (
 	// ErrNotConfigured: the workspace has no usable transport.
 	ErrNotConfigured = errors.New("email delivery is not configured")
-	// ErrLimit: the Coma mail daily limit for the recipient or the
+	// ErrLimit: the Lemma mail daily limit for the recipient or the
 	// installation is reached; retrying before the window rolls is useless.
-	ErrLimit = errors.New("coma mail limit reached")
+	ErrLimit = errors.New("Lemma mail limit reached")
 	// ErrRejected: the relay refused this letter for good (suppressed
 	// recipient, invalid data, revoked installation).
-	ErrRejected = errors.New("coma mail rejected the letter")
+	ErrRejected = errors.New("Lemma mail rejected the letter")
 )
 
 // ErrInvalid marks a message the relay must reject with 400.

@@ -1,5 +1,6 @@
 import { useTranslation } from "react-i18next";
 import { useSession } from "@/session/SessionProvider";
+import { publicWorkspaceName } from "@/lib/branding";
 import { displayServer } from "@/lib/server";
 import { AuthScreen } from "@/ui/AuthScreen";
 import { Button } from "@/ui/Button";
@@ -12,7 +13,7 @@ export default function OfflineScreen() {
     <AuthScreen
       title={t("offlineTitle")}
       lead={t("offlineText", { server })}
-      markName={branding?.workspace_name || "Coma"}
+      markName={publicWorkspaceName(branding)}
     >
       <Button label={t("retry")} onPress={retry} />
       <Button

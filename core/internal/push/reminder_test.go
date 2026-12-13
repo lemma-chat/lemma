@@ -80,7 +80,7 @@ func (w *reminderPushWorld) deliverOne(t *testing.T) mobilePayload {
 	}
 	sent := w.relay.messages[0]
 	w.relay.messages = nil
-	if sent.FallbackTitle != "Coma" || strings.Contains(sent.FallbackBody, w.secretBody) {
+	if sent.FallbackTitle != "Lemma" || strings.Contains(sent.FallbackBody, w.secretBody) {
 		t.Fatalf("relay sees %+v", sent)
 	}
 	return openPayload(t, w.authorKey, sent.Ciphertext)

@@ -91,11 +91,11 @@ func (m *Mailer) Run(ctx context.Context) {
 	for {
 		if m.relayUsable() == "" {
 			if err := m.ensureRegistration(ctx); err != nil && ctx.Err() == nil {
-				m.logger.Warn("coma mail registration", "error", err)
+				m.logger.Warn("Lemma mail registration", "error", err)
 			}
 		}
 		if err := m.processOutbox(ctx); err != nil && ctx.Err() == nil {
-			m.logger.Warn("coma mail outbox", "error", err)
+			m.logger.Warn("Lemma mail outbox", "error", err)
 		}
 		select {
 		case <-ctx.Done():
@@ -176,7 +176,7 @@ func (m *Mailer) ensureRegistration(ctx context.Context) error {
 	case status == http.StatusOK:
 		_, err := m.pool.Exec(ctx, `UPDATE mail_relay_state SET status='active',last_error='',attempts=0,updated_at=now()`)
 		m.forgetState()
-		m.logger.Info("coma mail is active")
+		m.logger.Info("Lemma mail is active")
 		return err
 	case status == http.StatusUnauthorized:
 		m.resetRegistration(ctx, "invalid_key")
@@ -342,7 +342,7 @@ func (m *Mailer) processOutbox(ctx context.Context) error {
 			continue
 		}
 		if err != nil {
-			m.logger.Warn("coma mail letter dropped", "kind", letter.Message.Kind, "error", err)
+			m.logger.Warn("Lemma mail letter dropped", "kind", letter.Message.Kind, "error", err)
 		}
 		_, _ = m.pool.Exec(ctx, `DELETE FROM mail_outbox WHERE id=$1`, item.id)
 	}

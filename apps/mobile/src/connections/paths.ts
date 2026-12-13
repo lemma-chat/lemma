@@ -11,4 +11,4 @@ export const connectionsPaths = {
   newWebhook: "/settings/connections/integrations/webhooks/new",
   webhook: (id: string) =>
     `/settings/connections/integrations/webhooks/${encodeURIComponent(id)}` as const,
-};
+} as const;

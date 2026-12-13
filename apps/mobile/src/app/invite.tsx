@@ -4,6 +4,7 @@ import { getCalendars } from "expo-localization";
 import { useTranslation } from "react-i18next";
 import { APIError } from "@comamessenger/core";
 import { useSession } from "@/session/SessionProvider";
+import { appName, publicWorkspaceName } from "@/lib/branding";
 import { messageOf } from "@/lib/errors";
 import { AuthScreen } from "@/ui/AuthScreen";
 import { Button } from "@/ui/Button";
@@ -23,7 +24,7 @@ export default function InviteScreen() {
   const [invalid, setInvalid] = useState(!token);
   const [handleTaken, setHandleTaken] = useState(false);
   const [failure, setFailure] = useState("");
-  const workspace = branding?.workspace_name || "Coma";
+  const workspace = publicWorkspaceName(branding) || appName;
 
   function toLogin() {
     dismissInvite();

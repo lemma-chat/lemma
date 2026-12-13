@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://comamessenger.dev/schemas/realtime/v1.schema.json",
-  "title": "Coma realtime protocol v1",
+  "title": "Lemma realtime protocol v1",
   "oneOf": [
     { "$ref": "#/$defs/ClientFrame" },
     { "$ref": "#/$defs/ServerFrame" }

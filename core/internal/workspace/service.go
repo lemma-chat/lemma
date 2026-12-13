@@ -39,11 +39,11 @@ type Service struct {
 	aead       cipher.AEAD
 	tester     ConnectionTester
 	now        func() time.Time
-	// mail reports Coma mail state and availability; set by the mailer.
+	// mail reports Lemma mail state and availability; set by the mailer.
 	mail MailStatusSource
 }
 
-// MailStatusSource is the Coma mail relay client as the workspace sees it.
+// MailStatusSource is the Lemma mail relay client as the workspace sees it.
 type MailStatusSource interface {
 	ComaStatus(ctx context.Context) ComaMailStatus
 	EmailConfigured(ctx context.Context, orgID string) (bool, error)
@@ -264,7 +264,7 @@ func (s *Service) MailSettings(ctx context.Context, orgID string) (MailSettings,
 }
 
 // effectiveMailDelivery keeps workspaces that already configured SMTP on it;
-// everyone else starts on Coma mail.
+// everyone else starts on Lemma mail.
 func effectiveMailDelivery(value integrationSecrets) string {
 	if value.MailDelivery != "" {
 		return value.MailDelivery
@@ -337,7 +337,7 @@ func (s *Service) UpdateInfrastructure(ctx context.Context, current identity.Use
 	}
 	if next.MailDelivery == "" {
 		// Pin the default the administrator saw, so filling in SMTP later
-		// does not silently move the workspace off Coma mail.
+		// does not silently move the workspace off Lemma mail.
 		next.MailDelivery = effectiveMailDelivery(currentSecrets)
 	}
 	if input.MailDelivery != nil {

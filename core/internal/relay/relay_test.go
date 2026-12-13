@@ -47,7 +47,7 @@ func TestAPNsSignsRequestsAndMapsUnregisteredTokens(t *testing.T) {
 	}))
 	defer server.Close()
 	apns := NewAPNs(server.Client(), server.URL, "KEY123", "TEAM123", "app.coma", key)
-	notification := Notification{Ciphertext: "sealed", FallbackTitle: "Coma", FallbackBody: "New message", CollapseID: "chat"}
+	notification := Notification{Ciphertext: "sealed", FallbackTitle: "Lemma", FallbackBody: "New message", CollapseID: "chat"}
 	if err := apns.Send(context.Background(), "device-token", notification); err != nil {
 		t.Fatal(err)
 	}
@@ -103,14 +103,14 @@ func TestFCMExchangesTokenAndSendsDataMessages(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	notification := Notification{Ciphertext: "sealed", FallbackTitle: "Coma", FallbackBody: "New message"}
+	notification := Notification{Ciphertext: "sealed", FallbackTitle: "Lemma", FallbackBody: "New message"}
 	for range 2 {
 		if err := fcm.Send(context.Background(), "fcm-token", notification); err != nil {
 			t.Fatal(err)
 		}
 	}
 	data := message["message"].(map[string]any)["data"].(map[string]any)
-	if tokenRequests != 1 || data["c"] != "sealed" || data["fallback_title"] != "Coma" || data["fallback_body"] != "New message" {
+	if tokenRequests != 1 || data["c"] != "sealed" || data["fallback_title"] != "Lemma" || data["fallback_body"] != "New message" {
 		t.Fatalf("token requests = %d, data = %v", tokenRequests, data)
 	}
 	for _, shown := range []string{"title", "message", "body"} {
@@ -170,7 +170,7 @@ func TestServerRegistersSendsAndForgetsDevices(t *testing.T) {
 	if response := call(http.MethodPut, "/v1/devices/"+created.Handle, map[string]string{"token": "rotated-token"}); response.StatusCode != http.StatusNoContent {
 		t.Fatalf("rotate status = %d", response.StatusCode)
 	}
-	send := map[string]string{"handle": created.Handle, "ciphertext": "sealed", "fallback_title": "Coma", "fallback_body": "New message"}
+	send := map[string]string{"handle": created.Handle, "ciphertext": "sealed", "fallback_title": "Lemma", "fallback_body": "New message"}
 	if response := call(http.MethodPost, "/v1/send", send); response.StatusCode != http.StatusAccepted || ios.tokens[0] != "rotated-token" {
 		t.Fatalf("send = %d %v", response.StatusCode, ios.tokens)
 	}

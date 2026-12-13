@@ -1,4 +1,4 @@
-// Package mailrelay is the Coma mail relay (ADR-0013). Installations send a
+// Package mailrelay is the Lemma mail relay (ADR-0013). Installations send a
 // message type with data; the relay checks the sender's key, the links and
 // the limits, renders the letter from its own template and hands it to
 // RuSender. It never stores addresses in clear or letter content, and it
@@ -196,7 +196,7 @@ func (s *Server) createInstallation(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if blocked {
-		writeError(w, http.StatusForbidden, "installation_revoked", "Coma mail is disabled for this address.")
+		writeError(w, http.StatusForbidden, "installation_revoked", "Lemma mail is disabled for this address.")
 		return
 	}
 	// Unverified registrations cost nothing; count them per address and
@@ -283,7 +283,7 @@ func (s *Server) verifyInstallation(w http.ResponseWriter, r *http.Request) {
 		s.internal(w, "check host", err)
 		return
 	} else if blocked {
-		writeError(w, http.StatusForbidden, "installation_revoked", "Coma mail is disabled for this address.")
+		writeError(w, http.StatusForbidden, "installation_revoked", "Lemma mail is disabled for this address.")
 		return
 	}
 	if err := s.options.Store.Activate(ctx, installation.ID, installation.AppURL, installation.AppSite); err != nil {
@@ -429,7 +429,7 @@ func (s *Server) send(w http.ResponseWriter, r *http.Request) {
 			writeError(w, http.StatusTooManyRequests, "rate_limited", "Delivery provider is busy, retry later.")
 		case "quota":
 			w.Header().Set("Retry-After", "3600")
-			writeError(w, http.StatusServiceUnavailable, "provider_quota", "Coma mail is temporarily over its monthly volume.")
+			writeError(w, http.StatusServiceUnavailable, "provider_quota", "Lemma mail is temporarily over its monthly volume.")
 		default:
 			writeError(w, http.StatusBadGateway, "provider_unavailable", "Delivery provider is unavailable, retry later.")
 		}
@@ -547,13 +547,13 @@ func (s *Server) siteAge(ctx context.Context, installation *Installation) error 
 }
 
 // writeRevoked tells a reinstalled server to register again and everyone
-// else that Coma mail is off for them.
+// else that Lemma mail is off for them.
 func (s *Server) writeRevoked(w http.ResponseWriter, installation Installation) {
 	if installation.Status == "revoked" && installation.Reason == "replaced" {
 		writeError(w, http.StatusForbidden, "installation_replaced", "A newer registration of this address replaced this key.")
 		return
 	}
-	writeError(w, http.StatusForbidden, "installation_revoked", "Coma mail is disabled for this installation.")
+	writeError(w, http.StatusForbidden, "installation_revoked", "Lemma mail is disabled for this installation.")
 }
 
 func (s *Server) internal(w http.ResponseWriter, action string, err error) {

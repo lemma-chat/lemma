@@ -11,7 +11,7 @@ export function sessionLabel(
 ): string {
   if (!userAgent.trim()) return fallback;
   const app =
-    options.nativeApp && /CFNetwork|okhttp|Coma\//.test(userAgent)
+    options.nativeApp && /CFNetwork|okhttp|(?:Coma|Lemma)\//.test(userAgent)
       ? options.nativeApp
       : "";
   const browser = app || browserName(userAgent);

@@ -33,6 +33,19 @@ function loadWorker() {
 }
 
 describe("service worker notifications", () => {
+  it("uses Lemma for the default title and test pushes from earlier servers", () => {
+    const worker = loadWorker();
+    worker.push({});
+    worker.push({ title: "Coma", url: "/settings/notifications" });
+    worker.push({ title: "Coma", chat_id: "c1" });
+    expect(worker.shown.map((item) => item.title)).toEqual([
+      "Lemma",
+      "Lemma",
+      "Coma",
+    ]);
+    expect(worker.shown[0]!.options.tag).toBe("coma");
+  });
+
   it("passes the quiet flag and the server's tag", () => {
     const worker = loadWorker();
     worker.push({ title: "Anna", body: "psst", chat_id: "c1", silent: true });
@@ -72,9 +85,9 @@ describe("service worker addresses", () => {
     });
     worker.push({ title: "Напоминание", kind: "reminder", url: "/important?tab=reminders" });
     worker.push({ title: "Напоминание", kind: "reminder" });
-    worker.push({ title: "Coma", url: "https://evil.example/" });
-    worker.push({ title: "Coma", chat_id: chat, url: "//evil.example/chat" });
-    worker.push({ title: "Coma", url: "/settings/notifications" });
+    worker.push({ title: "Lemma", url: "https://evil.example/" });
+    worker.push({ title: "Lemma", chat_id: chat, url: "//evil.example/chat" });
+    worker.push({ title: "Lemma", url: "/settings/notifications" });
     expect(worker.shown.map((item) => item.options.data)).toEqual([
       { url: `/chat/${chat}?message=${message}` },
       { url: `/chat/${chat}?message=${message}&reminder=${reminder}` },
@@ -90,8 +103,8 @@ describe("service worker addresses", () => {
     const worker = loadWorker();
     const person = "0198a7c2-1c55-7c3e-9c1e-2b1d0d6a1c04";
     worker.push({ title: "Вы замещаете Анну", url: `/people/${person}` });
-    worker.push({ title: "Coma", url: `/people/${person}/../../settings` });
-    worker.push({ title: "Coma", url: "/people/evil.example" });
+    worker.push({ title: "Lemma", url: `/people/${person}/../../settings` });
+    worker.push({ title: "Lemma", url: "/people/evil.example" });
     expect(worker.shown.map((item) => item.options.data)).toEqual([
       { url: `/members/${person}` },
       { url: "/chats" },

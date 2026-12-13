@@ -9,6 +9,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/comamessenger/comamessenger/core/internal/branding"
 	"github.com/comamessenger/comamessenger/core/internal/database"
 )
 
@@ -27,7 +28,7 @@ func explainStartupFailure(w io.Writer, stage string, err error) {
 	message := err.Error()
 	switch {
 	case errors.Is(err, database.ErrSchemaNewer):
-		hint = "The database was migrated by a newer Coma version. Start that version again, or restore the backup made before the update (docs/upgrade.md)."
+		hint = "The database was migrated by a newer Lemma version. Start that version again, or restore the backup made before the update (docs/upgrade.md)."
 	case strings.Contains(message, "password authentication failed"):
 		hint = "PostgreSQL rejected the password from DATABASE_URL. POSTGRES_PASSWORD is applied only when the database volume is created: keep the .env that created the installation, or restore it from a backup."
 	case strings.Contains(message, "no such host"), strings.Contains(message, "connection refused"), strings.Contains(message, "i/o timeout"):
@@ -35,7 +36,7 @@ func explainStartupFailure(w io.Writer, stage string, err error) {
 	case strings.Contains(message, "outside development"), strings.Contains(message, "at least 32 bytes"):
 		hint = "Generate secrets with ./generate-env.sh instead of editing them by hand."
 	}
-	fmt.Fprintf(w, "\nComa %s cannot start: %s failed.\n  %s\n", version, stage, message)
+	fmt.Fprintf(w, "\n%s %s cannot start: %s failed.\n  %s\n", branding.Name, version, stage, message)
 	if hint != "" {
 		fmt.Fprintf(w, "  %s\n", hint)
 	}
