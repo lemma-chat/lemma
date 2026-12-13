@@ -64,16 +64,22 @@ jobs:
         run: |
           set -o pipefail
           workspace=$(ls -d *.xcworkspace | head -1)
-          # Signed ad hoc so the archive keeps its entitlements (App Group,
-          # push); the owner's Mac re-signs it for the App Store on export.
+          # Device SDKs reject an ad hoc identity during archive. Sign the
+          # finished bundles inside out, retaining Expo's generated entitlements.
           xcodebuild archive \
             -workspace "$workspace" -scheme "${workspace%.xcworkspace}" \
             -configuration Release -destination 'generic/platform=iOS' \
             -archivePath "$RUNNER_TEMP/Coma.xcarchive" \
-            CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY=- CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO \
             PROVISIONING_PROFILE_SPECIFIER= PROVISIONING_PROFILE= \
-            | tee "$RUNNER_TEMP/archive.log" | grep -E "error:|warning: .*entitlement|ARCHIVE (SUCCEEDED|FAILED)" || true
-          test -d "$RUNNER_TEMP/Coma.xcarchive/Products/Applications"
+            2>&1 | tee "$RUNNER_TEMP/archive.log" | awk '/error:|warning: .*entitlement|ARCHIVE (SUCCEEDED|FAILED)/'
+          app="$RUNNER_TEMP/Coma.xcarchive/Products/Applications/${workspace%.xcworkspace}.app"
+          for framework in "$app"/Frameworks/*.{framework,dylib}; do
+            if [[ -e "$framework" ]]; then codesign --force --sign - "$framework"; fi
+          done
+          codesign --force --sign - --entitlements .targets/NotificationService/generated.entitlements "$app"/PlugIns/*.appex
+          codesign --force --sign - --entitlements "${workspace%.xcworkspace}/${workspace%.xcworkspace}.entitlements" "$app"
+          codesign --verify --deep "$app"
           ditto -c -k --keepParent "$RUNNER_TEMP/Coma.xcarchive" "$RUNNER_TEMP/Coma.xcarchive.zip"
       - uses: actions/upload-artifact@v5
         with:
