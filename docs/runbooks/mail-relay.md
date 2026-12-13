@@ -28,7 +28,7 @@
 | `RUSENDER_API_URL`                  | Необязательно, по умолчанию `https://api.rusender.ru`.                                                                                                                                                     |
 | `MAIL_RELAY_HASH_SECRET_FILE`       | 32+ случайных символа: HMAC адресов. Смена обнуляет лимиты и список отписок.                                                                                                                               |
 | `MAIL_RELAY_WEBHOOK_SECRET_FILE`    | 24+ случайных символа: секрет в пути вебхука RuSender. Пусто — вебхуки выключены.                                                                                                                          |
-| `MAIL_RELAY_FROM_ADDRESS`           | По умолчанию `no-reply@lemma.chat` для Resend, `no-reply@coma-chat.com` для RuSender.                                                                                                                                                        |
+| `MAIL_RELAY_FROM_ADDRESS`           | По умолчанию `no-reply@lemma.chat` для Resend, `no-reply@coma-chat.com` для RuSender.                                                                                                                      |
 | `MAIL_RELAY_ALLOW_INSECURE_ORIGINS` | Только для локальной проверки: принимает `http://` и внутренние адреса установок.                                                                                                                          |
 
 Вместо `*_FILE` можно передать значение в переменной без суффикса (`RUSENDER_API_KEY`),

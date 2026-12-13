@@ -63,7 +63,9 @@ jobs:
         working-directory: apps/mobile/ios
         run: |
           set -o pipefail
-          workspace=$(ls -d *.xcworkspace | head -1)
+          workspaces=(*.xcworkspace)
+          workspace=${workspaces[0]}
+          test -d "$workspace"
           # Device SDKs reject an ad hoc identity during archive. Sign the
           # finished bundles inside out, retaining Expo's generated entitlements.
           xcodebuild archive \

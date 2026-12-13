@@ -1,26 +1,21 @@
-# Coma brand assets
+# Lemma brand assets
 
-The Coma mascot is a pixel-art comma with eyes and feet.
+Lem is the pixelated L in the first pose of [the motion study](lemma-concepts/lem-look.html). His four legs overlap in pairs at rest. The body and feet always share one colour. His two white eyes are taller than they are wide.
 
-- `coma-mascot-source.svg` is the drawn source.
-- `generate.mjs` holds the geometry and the palette and is the only place they live. Everything else is generated from it:
-  - `packages/tokens/src/mascot.ts`: the geometry, per-theme colours and the feet threshold. The web `Mascot` component and the mobile `WorkspaceMark` and `AnimatedSplash` draw from it;
-  - `apps/web/public/favicon.svg`: the browser tab icon. It follows the browser colour scheme through its own media query;
-  - `apps/web/public/*.png`: the iOS touch icon and the web push icon and badge;
-  - `apps/mobile/assets/*.png`: app icons, splash images and the Android notification icon.
+## Sources
 
-## Rules
-
-- The body uses the product colour, `#174586` on light and `#86AFF0` on dark. It never takes the workspace accent.
-- Light theme: white background, white eyes, `#242831` feet. Dark theme: `#151517` background, white eyes and feet.
-- Below 48 px of mascot height the feet are drawn bold (`FEET.bold`); otherwise they use the drawn size (`FEET.regular`).
-- On the web the colours come from the `--coma-mascot-*` tokens in `packages/tokens/src/theme.css`, so the mark follows the theme picked in the app.
+- `generate.mjs` defines the production silhouette, feet, eyes and palette. The old `coma-mascot-source.svg` remains a historical reference.
+- `packages/tokens/src/mascot.ts` carries the generated geometry to the web and native clients. A source pixel equals 12 drawing units. The regular stance is 34 × 33 pixels. Feet widen by one pixel below 48 px.
+- `apps/mobile/src/ui/splashWalk.ts` separates each pair during a step. The native splash and animated overlay share the resting pose.
+- `apps/web/public/favicon.svg` follows the browser colour scheme. The web client uses `--coma-mascot-*` from `packages/tokens/src/theme.css`. Lem is #174586 in light mode and #86AFF0 in dark mode.
+- The generated PNGs cover native icons and splash screens, the Android notification mask, web notifications and the Apple touch icon.
+- [Landing prototype](../prototypes/lemma/index.html) contains the interactive demo. The original landing remains available for the existing deployment.
 
 ## Rebuilding
 
 ```sh
-node design/brand/generate.mjs           # everything, PNGs included
-node design/brand/generate.mjs sources   # text outputs only, same as `pnpm generate`
+node design/brand/generate.mjs
+node design/brand/generate.mjs sources
 ```
 
-Do not edit the generated files by hand. CI runs `pnpm generate && git diff --exit-code`.
+The first command builds every asset. The second generates only text outputs and also runs as part of `pnpm generate`. Commit the regenerated assets together with changes to the generator.

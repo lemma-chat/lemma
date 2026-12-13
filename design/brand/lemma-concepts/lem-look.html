@@ -1,0 +1,435 @@
+<!doctype html>
+<html lang="ru">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lemma · Лем · Взгляд и шаг</title>
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:light dark;--text:var(--foreground,#202c41);--sub:var(--muted-foreground,#64738a);--edge:var(--border,#d9dfea);--chip:var(--secondary,#e9eef6)}
+body{margin:0;color:var(--text);font:14px/1.4 var(--font-sans,system-ui,sans-serif)}
+main{max-width:960px;margin:auto;--paper:#f1f5fb;--fur:#174586;--eyes:#fff;--ghost:#c6d5ea;--hint:#556e90}
+main[data-bg=night]{--paper:#101c31;--fur:#94bcff;--eyes:#101c31;--ghost:#304569;--hint:#a8bfdf}
+main[data-bg=ink]{--paper:#174586;--fur:#fff;--eyes:#174586;--ghost:#416ba5;--hint:#d3e5ff}
+button{color:inherit;font:inherit;cursor:pointer;background:none;border:0;padding:0}
+button:focus-visible,input:focus-visible{outline:3px solid #649afa;outline-offset:2px}
+svg{display:block}
+svg.sprite{color:var(--fur);pointer-events:none}
+.shelf{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.option{display:block;text-align:left;border-radius:13px}
+.portrait{background:var(--paper);border-radius:13px;position:relative;display:grid;place-items:center;overflow:hidden;padding:7px}
+.portrait .sprite{width:80%;max-width:208px}
+.option[aria-pressed=true] .portrait{box-shadow:inset 0 0 0 2px var(--fur)}
+.option:hover:not([aria-pressed=true]) .portrait{box-shadow:inset 0 0 0 1px var(--hint)}
+.tick{display:none;position:absolute;top:9px;right:9px;color:var(--paper);background:var(--fur);padding:4px;border-radius:50%}
+.option[aria-pressed=true] .tick{display:block}
+.legend{display:flex;align-items:center;gap:9px;margin:8px 2px 0;font-size:13px;font-weight:550}
+.num{font:11px var(--font-mono,monospace);color:var(--sub)}
+.tools,.modes,.colors,.transport,.stage-label,.grip,.footer,.signature{display:flex;align-items:center}
+.tools{justify-content:space-between;margin:19px 0 11px;gap:7px}
+.modes{gap:2px;border-radius:10px;padding:3px;border:1px solid var(--edge)}
+.modes button{padding:7px 13px;border-radius:7px;font-weight:520;font-size:12px;white-space:nowrap}
+.modes button[aria-pressed=true],.modes button:hover,.play:hover{background:var(--chip)}
+.modes button[aria-pressed=true]{box-shadow:0 1px 2px #13294818}
+.colors{gap:4px}
+.colors button{padding:3px;border:1px solid transparent;border-radius:50%}
+.colors button[aria-pressed=true]{border-color:currentColor}
+.colors i{display:block;border-radius:50%;width:20px;height:20px;box-shadow:inset 0 0 0 1px #8b9bb542}
+.stage{position:relative;isolation:isolate;overflow:hidden;border-radius:16px;background:var(--paper);color:var(--fur);height:clamp(270px,46vw,362px);user-select:none;-webkit-user-select:none}
+.stage-label{position:absolute;left:18px;top:15px;font-size:12px;color:var(--hint);gap:6px;z-index:1}
+.stage-label b{font-weight:650;color:var(--fur)}
+#scene{position:absolute;inset:0;width:100%;height:100%}
+.ground{position:absolute;height:1px;background:var(--ghost);left:10%;right:10%}
+.grip{position:absolute;justify-content:center;width:44px;height:44px;touch-action:none;cursor:grab;transform:translate(-50%,-50%);border-radius:50%;z-index:3}
+.grip svg{background:var(--paper);border:1px solid var(--ghost);border-radius:50%;box-shadow:0 2px 6px #0c274212;padding:5px;transition:scale .16s}
+.grip:hover svg,.grip:active svg{scale:1.13;background:var(--fur);color:var(--paper)}
+#stage.dragging,#stage.dragging .grip{cursor:grabbing}
+#guide{position:absolute;border-top:1px dashed var(--hint);opacity:.5}
+.hint{position:absolute;bottom:12px;left:0;right:0;text-align:center;color:var(--hint);font-size:12px;pointer-events:none}
+.transport{gap:13px;margin:9px 0 12px}
+.play{display:grid;place-items:center;width:34px;height:34px;border:1px solid var(--edge);border-radius:50%;flex-shrink:0}
+.play:disabled,.transport input:disabled{opacity:.36;cursor:default}
+.transport input{appearance:none;flex:auto;cursor:pointer;min-width:0;height:24px;background:transparent;margin:0;--val:0%;--track:linear-gradient(90deg,var(--sub) var(--val),var(--edge) var(--val))}
+input::-webkit-slider-runnable-track{height:4px;border-radius:6px;background:var(--track)}
+input::-moz-range-track{height:4px;border-radius:6px;background:var(--track)}
+input::-webkit-slider-thumb{appearance:none;width:12px;height:12px;border-radius:50%;background:var(--text);margin-top:-4px}
+input::-moz-range-thumb{width:12px;height:12px;border:0;border-radius:50%;background:var(--text)}
+#speed{font-size:12px;font-weight:550;font-variant-numeric:tabular-nums;padding:4px 8px;border:1px solid var(--edge);border-radius:7px;min-width:48px}
+.footer{gap:18px;justify-content:space-between;padding-top:13px;border-top:1px solid var(--edge)}
+.signature{font:650 32px/1 'Helvetica Neue',Arial,sans-serif;letter-spacing:-.065em;gap:5px}
+.signature svg{width:54px}main[data-bg=ink] .signature .sprite{--fur:#174586;--eyes:#fff}
+#description{font-size:13px;line-height:1.5;max-width:430px;color:var(--sub);margin:0}
+#avatar{display:grid;place-items:center;width:46px;height:46px;flex-shrink:0;border-radius:50%;background:var(--fur)}
+#avatar .sprite{width:38px;--fur:var(--paper);--eyes:var(--ink-avatar,#174586)}
+main[data-bg=ink] #avatar .sprite{--ink-avatar:white}
+main[data-bg=night] #avatar .sprite{--ink-avatar:#94bcff}
+@media(max-width:590px){
+ .tools{margin:15px 0 9px;flex-wrap:wrap}.modes{gap:0;padding:2px}.modes button{font-size:11px;padding:7px 8px}.colors{gap:1px}.colors i{width:16px;height:16px}
+ .shelf{gap:6px}.portrait{padding:5px 0;border-radius:10px}.portrait .sprite{width:95%}.legend{gap:5px;font-size:11px;margin:7px 0 0 2px}.num{font-size:10px}.tick{top:5px;right:5px;padding:2px}.tick svg{width:9px;height:9px}
+ .footer{display:grid;grid-template-columns:1fr auto;gap:6px 10px}#description{grid-row:2;grid-column:span 2;min-height:3em}.signature{font-size:29px}
+ .stage-label{font-size:11px;top:12px;left:13px}.hint{font-size:11px}.stage{height:260px}.transport{margin:7px 0}
+}
+@media(max-width:520px){.modes{width:100%}.modes button{flex:1;padding:7px 4px}.colors{position:absolute;top:9px;right:10px;z-index:2;color:var(--hint)}.tools{position:relative}.legend{gap:4px}.footer{padding-top:8px}}
+@media(max-width:365px){.modes{display:grid;grid-template-columns:repeat(3,1fr)}.modes button{padding:6px 0}}
+@media(prefers-color-scheme:dark){:root{--text:var(--foreground,#f1f5ff);--sub:var(--muted-foreground,#adc1db);--edge:var(--border,#424d61);--chip:var(--secondary,#303b50)}}
+</style>
+<main data-bg="day">
+<div class="shelf" role="group" aria-label="Силуэт Лема"></div>
+<div class="tools">
+ <div class="modes" role="group" aria-label="Движение">
+  <button data-motion="idle">Покой</button><button data-motion="look">Взгляд</button><button data-motion="nod">Кивок</button><button data-motion="walk">Шаг</button><button data-motion="wave">Волна</button><button data-motion="reach">Потягушки</button>
+ </div>
+ <div class="colors" role="group" aria-label="Фон">
+  <button aria-label="Светлый" title="Светлый" data-color="day" aria-pressed="true"><i style="background:#f1f5fb"></i></button>
+  <button aria-label="Тёмный" title="Тёмный" data-color="night"><i style="background:#101c31"></i></button>
+  <button aria-label="Синий" title="Синий" data-color="ink"><i style="background:#174586"></i></button>
+ </div>
+</div>
+<div class="stage" id="stage">
+ <div class="stage-label"><b id="name"></b><span aria-hidden="true">·</span><span id="action"></span></div>
+ <div class="ground"></div>
+ <div id="scene"></div>
+ <div id="guide"></div>
+ <button class="grip" aria-label="Потянуть туловище Лема вправо. Нажмите для растяжки" title="Тяните вправо">
+  <svg width="28" height="28" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M1 8h14M5 4 1 8l4 4M11 4l4 4-4 4"/></svg>
+ </button>
+ <div class="hint">Потяните за ↔ и отпустите</div>
+</div>
+<div class="transport">
+ <button class="play" aria-label="Пауза"></button>
+ <input aria-label="Кадр анимации" type="range" min="0" max="1000" value="0">
+ <button id="speed" aria-label="Скорость воспроизведения">1×</button>
+</div>
+<div class="footer">
+ <div class="signature"><div id="lockup"></div>Lemma</div>
+ <p id="description"></p><div id="avatar"></div>
+</div>
+</main>
+<script>
+// Pixel coordinates. Four independently posed legs, an elastic spine and a
+// rigid head on a neck joint. A nod changes only the face layer.
+const designs=[
+ {name:'Классик',width:34,neck:15,back:18,belly:29,feet:[6,7,25,26],paw:4,pivot:[7,11],eyes:[5,6,6],desc:'В покое видны две лапки. Включите «Шаг», чтобы увидеть, как двигаются все четыре.',
+  head:[[1,3,13],[2,1,15],[3,0,16],[11,0,16],[12,1,15],[13,3,13],[14]]},
+ {name:'Пони',width:35,neck:13,back:18,belly:28,feet:[5,6,24,25],paw:4,pivot:[7,11],eyes:[5,6,6],desc:'Два ушка и короткий хвост. На шаге ушки покачиваются вместе с головой, а хвост слегка отстаёт.',
+  head:[[-1,2,5,10,13],[0,2,6,9,13],[1,2,13],[2,1,15],[3,0,16],[9,0,17],[12,1,16],[13,3,15],[14]]},
+ {name:'Тянучка',width:39,neck:14,back:19,belly:29,feet:[6,7,29,30],paw:4,pivot:[8,11],eyes:[6,6,6],desc:'Спина длиннее, переход от шеи к спине плавнее. При растяжке середина становится тоньше, а при отпускании пружинит.',
+  head:[[1,4,13],[2,2,15],[3,1,16],[4,0,17],[11,0,16],[12,1,15],[13,3,14],[14]]}
+];
+const $=q=>document.querySelector(q);
+const all=q=>[...document.querySelectorAll(q)];
+const tau=Math.PI*2,sin=Math.sin,cos=Math.cos,round=Math.round;
+const clamp=(v,a=0,b=1)=>Math.max(a,Math.min(b,v));
+function smooth(x){x=clamp(x);return x*x*(3-2*x)}
+function curve(t,keys){
+ let n=1;while(n<keys.length&&t>keys[n][0])n++;
+ if(n===keys.length)return keys[n-1][1];
+ const [a,from]=keys[n-1],[b,to]=keys[n];
+ return from+(to-from)*smooth((t-a)/(b-a))
+}
+const pulse=(x,a,m,b)=>smooth((x-a)/(m-a))-smooth((x-m)/(b-m));
+const durations={idle:0,look:4.75,nod:2.85,walk:1.5,wave:3.2,reach:3.8};
+const quiet=matchMedia('(prefers-reduced-motion:reduce)').matches;
+let variant=0,motion=quiet?'idle':'look',playing=!quiet,elapsed=0,speed=1,grab=null,bounce=null;
+const labels={idle:'В покое',look:'Смотрит по сторонам',nod:'Кивок',walk:'Шаг',wave:'Волна',reach:'Потягушки'};
+const N=128,H=64,X=48,Y=16;
+function renderLem(index,mode,t,drag=0){
+ const d=designs[index],w=d.width;
+ const body=new Uint8Array(N*H),face=new Uint8Array(N*H),eyes=new Uint8Array(N*H);
+ const at=(x,y)=>(y+Y)*N+x+X;
+ function rect(layer,x,y,width,height){
+  if(width<=0||height<=0)return;
+  for(let r=y;r<y+height;r++)layer.fill(1,at(x,r),at(x+width,r));
+ }
+ let pitch=0,blink=false,front=0,rear=0,up=0,rise=0,ripple=0,flex=0,phase=0;
+ let turn=0,gaze=0,glanceY=0;
+ if(mode==='look'){
+  // Eyes lead the turn. The head settles a few frames later, with the
+  // base of the neck held still. The final hold also closes the loop.
+  gaze=curve(t,[[0,0],[.36,0],[.55,-1],[1.65,-1],[1.91,1],[3.44,1],[3.68,0]]);
+  turn=curve(t,[[0,0],[.48,0],[.83,-2],[1.76,-2],[2.18,2],[3.57,2],[3.99,0]]);
+  glanceY=curve(t,[[0,0],[2.49,0],[2.66,-1],[3.33,-1],[3.55,0]]);
+  blink=(t>1.72&&t<1.83)||(t>3.55&&t<3.65);
+ }else if(mode==='nod'){
+  // Head pitch in degrees around the fixed neck pin. The trunk and legs
+  // are generated from exactly the same parameters as the resting pose.
+  pitch=curve(t,[[0,0],[.29,0],[.48,-7],[.77,29],[.89,27],[1.19,-4],[1.38,1],[1.59,0],[2.85,0]]);
+  blink=t>.72&&t<.85;
+ }else if(mode==='walk'){
+  phase=t/durations.walk;
+  up=-.65+.78*cos((phase-.04)*2*tau);rise=-.65+.78*cos((phase-.14)*2*tau);
+  pitch=4*sin(phase*tau*2-.95);ripple=.4*sin(phase*tau*2);
+ }else if(mode==='wave'){
+  // The bend travels from the shoulders to the haunches. Paws stay put.
+  phase=t/durations.wave;
+  flex=sin(Math.PI*phase)**2;
+  up=-1.8*flex*sin(phase*tau*1.6);
+  rise=1.5*flex*sin(phase*tau*1.6);
+ }else if(mode==='reach'){
+  const reach=curve(t,[[0,0],[.23,-.11],[.88,1],[1.45,.96],[1.86,1],[2.38,-.15],[2.68,.07],[3.04,-.025],[3.4,0],[3.8,0]]);
+  front=-10*reach;rear=10*reach;up=2.1*reach;rise=-1.8*reach;
+  pitch=6*reach;blink=t>1.04&&t<1.55;
+ }else if(mode==='pull'){
+  rear=drag;rise=-drag*.058;
+ }
+ const extra=rear-front, shoulder=round(front),hip=round(rear);
+ const floor=34;
+ const x0=shoulder,x1=w+hip;
+ const spine=(x)=>{
+  const u=clamp((x-x0-d.neck*.45)/(x1-x0-d.neck*.82));
+  const middle=sin(Math.PI*u);
+  const free=smooth((x-x0-d.neck)/(x1-x0-d.neck)*2.65);
+  const wire=mode==='wave'?flex*5.15*sin(tau*(u*.86-phase*2.08+.25))*free:0;
+  const travel=mode==='walk'?.5*sin(tau*(phase*2-u*.7))*free:0;
+  const y=up+(rise-up)*smooth(u)+(wire+travel+ripple*.4+extra*.048)*middle;
+  const squash=clamp(extra/21,-.5,1.2)*(index===2?2.4:1.85)*middle;
+  return [round(d.back+y+squash),Math.min(31,round(d.belly+y-squash))];
+ };
+ // A blocky L, with a gentler inside elbow on the long-bodied variant.
+ for(let x=x0;x<x1;x++){
+  const left=x-x0,right=x1-1-x;
+  const [upper,lower]=spine(x);
+  const curveIn=index===2?[5,3,2,1,1]:index===1?[3,1,1]:[1];
+  const end=index===0?[3,1,1]:[4,2,1,1];
+  const chin=index===2?[4,2,1,1]:[3,1,1];
+  const a=left<d.neck?10+round(up):upper-(curveIn[left-d.neck]||0)+(end[right]||0);
+  const b=lower-(chin[left]||0)-(end[right]||0);
+  rect(body,x,a,1,b-a)
+ }
+ // Each pair overlaps by three pixels at rest, sharing a single sole.
+ // The legs separate in opposite phases, with the hind pair following.
+ for(let k=0;k<4;k++){
+  const back=k>=2, distant=k%2===1;
+  const stepPhase=(phase+[0,.5,.9,.4][k])%1;
+  let advance=0,lift=0;
+  if(mode==='walk'){
+   const p=stepPhase;
+   const stride=8,stance=.56;
+   if(p<stance)advance=stride*(p/stance-.5);
+   else{
+    const s=(p-stance)/(1-stance);
+    advance=stride*(.5-smooth(s));
+    lift=2.45*sin(Math.PI*s)**1.5
+   }
+  }else if(mode==='reach'){
+   lift=2.1*(pulse(t,.25,.49,.88)+pulse(t,1.87,2.15,2.5))*(distant?.65:1);
+  }
+  const root=d.feet[k]+(back?hip:shoulder);
+  const foot=round(root+advance+(mode==='walk'?(distant?-.5:.5):0)),sole=floor-round(lift);
+  const start=spine(root)[1]-4;
+  for(let y=start;y<sole;y++){
+   const u=(y-start)/(sole-start);
+   const knee=round((foot-root)*smooth(u*1.1)+sin(Math.PI*u)*lift*(back?.2:-.2));
+   const width=d.paw;
+   rect(body,root+knee-width/2,y,width,1)
+  }
+  rect(body,foot-d.paw/2,sole-2,d.paw,2)
+ }
+ if(index===1){
+  const y=spine(x1-3)[0]+1;
+  const wave=mode==='walk'?round(sin(phase*tau)*1.7):mode==='wave'?round(flex*2*sin(phase*tau*2)):0;
+  rect(body,x1-3,y,5,3);rect(body,x1+1,y-1+Math.min(0,wave),2,3+Math.abs(wave));
+  rect(body,x1+2,y-3+wave,2,4)
+ }
+ // Project the top of each moving paw into the torso. This keeps a
+ // one-pixel gap from appearing above the knee during weight transfer.
+ for(let x=x0+1;x<x1-1;x++){
+  const y=spine(x)[1]-3;
+  for(let foot=y+3;foot<=y+5;foot++){
+   if(body[at(x,foot)])rect(body,x,y,1,foot-y);
+  }
+ }
+ // Inverse-sample just the head from its own pixel drawing, about its
+ // anatomical hinge. No part of the neck is transformed by the nod.
+ const [px,py]=d.pivot,angle=pitch*Math.PI/180,c=cos(angle),s=sin(angle);
+ const [ex,ey,gap]=d.eyes;
+ const headX=shoulder+round(turn);
+ const eyeX=ex+round(gaze*(gaze<0?ex-2:7-ex));
+ const eyeGap=gap-round(Math.abs(gaze));
+ for(let y=-6;y<21;y++)for(let x=-7;x<25;x++){
+  const dx=x+.5-px,dy=y+.5-py;
+  const u=Math.floor(px+c*dx+s*dy),v=Math.floor(py-s*dx+c*dy);
+  let row=0;while(row+1<d.head.length&&v>=d.head[row+1][0])row++;
+  const a=d.head[row];if(v<a[0])continue;
+  const pos=at(x+headX,y+round(up));
+  if((u>=a[1]&&u<a[2])||(u>=a[3]&&u<a[4]))face[pos]=1;
+ }
+ // Remove single-pixel spurs at oblique angles without changing the
+ // original resting outline. Keep the lower back of the skull at the neck.
+ if(Math.abs(pitch)>1){
+  const source=face.slice();
+  for(let y=-5;y<18;y++)for(let x=-5;x<24;x++){
+   const p=at(x+shoulder,y+round(up));
+   const votes=source[p-N-1]+source[p-N]+source[p-N+1]+source[p-1]+
+     2*source[p]+source[p+1]+source[p+N-1]+source[p+N]+source[p+N+1];
+   if(votes<5||source[p-N]+source[p+N]+source[p-1]+source[p+1]<2)face[p]=0;
+   if(votes>5)face[p]=1;
+  }
+  for(let x=0;x<d.neck;x++){
+   let y=10;
+   while(y>5&&!face[at(x+shoulder,y+round(up))])y--;
+   if(y>5)rect(face,x+shoulder,y+round(up),1,11-y);
+  }
+ }
+ // Blend the cheek into the stationary neck during the turn.
+ if(turn>0)rect(face,shoulder+round(turn/2),9,3,1);
+ // Fill the tiny corner under the cheek where it meets the neck.
+ for(let y=10;y<14;y++){
+  const p=at(d.neck+shoulder,y+round(up));
+  if(!face[p]&&face[p+1])face[p]=1
+ }
+ // Keep the two eyes on the pixel grid, with their centres following
+ // the rotation. Their height changes only when the character blinks.
+ for(const xx of [eyeX,eyeX+eyeGap]){
+  const u=xx+1.5-px,v=ey+round(glanceY)+2-py;
+  const x=round(px+u*c-v*s-1.5)+headX;
+  const y=round(py+u*s+v*c-2)+round(up);
+  rect(eyes,x,y+(blink?2:0),3,blink?1:4)
+ }
+ return {body,face,eyes,x1:x1+(index===1?4:0),gripY:round((spine(x1-4)[0]+spine(x1-4)[1])/2)}
+}
+// Draw contiguous rows as single paths without hairlines between pixels.
+function outline(pixels){
+ let p='';
+ for(let y=0;y<H;y++){
+  for(let x=0;x<N;){
+   if(!pixels[y*N+x]){x++;continue}
+   const start=x++;
+   while(x<N&&pixels[y*N+x])x++;
+   p+='M'+(start-X)+' '+(y-Y)+'h'+(x-start)+'v1h'+(start-x)+'Z'
+  }
+ }
+ return p
+}
+const parts=['body','face','eyes'];
+function svgMarkup(data,view){
+ return '<svg class="sprite" aria-hidden="true" shape-rendering="crispEdges" viewBox="'+view+'">'+
+ parts.map(key=>'<path fill="'+(key==='eyes'?'var(--eyes)':'currentColor')+'" d="'+outline(data[key])+'"/>').join('')+'</svg>';
+}
+const stills=designs.map((_,i)=>renderLem(i,'idle',0));
+const preview=i=>svgMarkup(stills[i],(stills[i].x1/2-24)+' -4 48 42');
+$('.shelf').innerHTML=designs.map((d,i)=>'<button class="option" data-index="'+i+'"><div class="portrait">'+preview(i)+'<span class="tick"><svg width="10" height="10" viewBox="0 0 10 10"><path d="M1 5 4 8 9 2" fill="none" stroke="currentColor" stroke-width="1.5"/></svg></span></div><span class="legend"><span class="num">0'+(i+1)+'</span>'+d.name+'</span></button>').join('');
+const stage=$('#stage'),scene=$('#scene'),grip=$('.grip'),guide=$('#guide'),slider=$('input'),play=$('.play');
+scene.innerHTML=svgMarkup(stills[0],'-32 -8 100 48');
+const big=scene.querySelector('svg'),layers=[...big.children];
+big.style.width=big.style.height='100%';
+let scale=6,cx,cy,viewWidth,viewHeight,previous=null;
+const mobile=matchMedia('(max-width:520px)');
+function resize(){
+ (mobile.matches?stage:$('.tools')).append($('.colors'));
+ viewWidth=stage.clientWidth;viewHeight=stage.clientHeight;
+ scale=Math.min(viewWidth/(stills[variant].x1+37),viewHeight/48);
+ cx=Math.round(viewWidth/2-scale*stills[variant].x1/2);
+ cy=Math.round(viewHeight/2-scale*16.5);
+ $('.ground').style.top=round(cy+34*scale)+'px';
+ big.setAttribute('viewBox','0 0 '+viewWidth+' '+viewHeight);
+ drawFrame(true)
+}
+function drawFrame(force=false){
+ const offset=grab?.x??bounce?.x??0;
+ const action=grab||bounce?'pull':motion;
+ const now=round(elapsed*24)/24;
+ const token=[variant,action,now,round(offset*4)].join('/');
+ if(!force&&token===previous)return;
+ previous=token;
+ const data=renderLem(variant,action,now,offset);
+ const pan=round(cx-scale*offset*.38);
+ const avatar=$('#avatar svg');
+ const width=Math.max(48,2*data.x1-stills[variant].x1+6-offset);
+ avatar.setAttribute('viewBox', ((stills[variant].x1+offset-width)/2)+' '+(17-width/2)+' '+width+' '+width);
+ layers.forEach((path,n)=>{
+  const d=outline(data[parts[n]]);
+  if(force||d!==path.getAttribute('d')){
+   path.setAttribute('d',d);
+   avatar.children[n].setAttribute('d',d)
+  }
+  if(force||action==='pull'||path.dataset.x!==String(pan)){
+   path.setAttribute('transform','translate('+pan+' '+cy+') scale('+scale+')');
+   path.dataset.x=String(pan)
+  }
+ });
+ const handleY=cy+data.gripY*scale;
+ const edge=pan+(data.x1+.7)*scale;
+ const handleX=Math.min(viewWidth-22,edge+Math.max(29,6*scale));
+ grip.style.left=handleX+'px';grip.style.top=handleY+'px';
+ guide.style.left=edge+'px';guide.style.top=handleY+'px';guide.style.width=Math.max(0,handleX-edge-15)+'px';
+ const f=elapsed/(durations[motion]||1);
+ slider.value=round(1000*f);slider.style.setProperty('--val',100*f+'%')
+}
+function controls(){
+ all('[data-index]').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.index===variant));
+ all('[data-motion]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.motion===motion));
+ const d=designs[variant];
+ $('#name').textContent=d.name;
+ $('#action').textContent=grab?'Тянется':bounce?'Пружинит':labels[motion];
+ play.disabled=slider.disabled=motion==='idle'||!!grab||!!bounce;
+ play.setAttribute('aria-label',playing?'Пауза':'Воспроизвести');
+ play.innerHTML='<svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor"><path d="'+(playing?'M3.5 2h3.2v12H3.5zM9.3 2h3.2v12H9.3z':'M4 2L14 8L4 14Z')+'"/></svg>';
+}
+function choose(i){
+ variant=i;
+ $('#description').textContent=designs[i].desc;
+ $('#lockup').innerHTML=$('#avatar').innerHTML=preview(i);
+ controls();resize()
+}
+function select(next){
+ grab=bounce=null;motion=next;elapsed=0;playing=!!durations[next];
+ controls();drawFrame(true);schedule()
+}
+let request=0,stamp=0;
+function schedule(){if(!request&&(playing||bounce)){stamp=performance.now();request=requestAnimationFrame(advance)}}
+function advance(now){
+ request=0;
+ const dt=clamp((now-stamp)*.001,0,.05);stamp=now;
+ if(bounce){
+  // Integrate the damped return at a fixed maximum step, independent of fps.
+  let left=dt;
+  while(left>0){
+   const h=Math.min(1/150,left);
+   bounce.v+=(-160*bounce.x-13*bounce.v)*h;
+   bounce.x+=bounce.v*h;left-=h
+  }
+  if(Math.abs(bounce.x)<.05&&Math.abs(bounce.v)<.55){bounce=null;controls()}
+ }else if(playing)elapsed=(elapsed+dt*speed)%durations[motion];
+ drawFrame();
+ if(playing||bounce)request=requestAnimationFrame(advance)
+}
+all('[data-index]').forEach(b=>b.onclick=()=>choose(+b.dataset.index));
+all('[data-motion]').forEach(b=>b.onclick=()=>select(b.dataset.motion));
+all('[data-color]').forEach(b=>b.onclick=()=>{
+ $('main').dataset.bg=b.dataset.color;
+ all('[data-color]').forEach(c=>c.setAttribute('aria-pressed',c===b));
+});
+play.onclick=()=>{playing=!playing;controls();schedule()};
+slider.oninput=()=>{playing=false;elapsed=Number(slider.value)/1000*durations[motion];controls();drawFrame(true)};
+$('#speed').onclick=()=>{speed=speed===1?.5:speed===.5?.25:1;$('#speed').textContent=String(speed).replace('.',',')+'×'};
+grip.onpointerdown=e=>{
+ if(e.button!==0||grab)return;
+ grip.setPointerCapture(e.pointerId);
+ const x=bounce?.x??0;
+ bounce=null;playing=false;motion='idle';elapsed=0;
+ grab={x,initial:x,start:e.clientX,id:e.pointerId,moved:false};
+ stage.classList.add('dragging');controls();drawFrame(true);
+};
+grip.onpointermove=e=>{
+ if(!grab||grab.id!==e.pointerId)return;
+ const dx=e.clientX-grab.start;
+ if(Math.abs(dx)>3)grab.moved=true;
+ const maxPull=Math.min(31,((viewWidth-22-cx)/scale-stills[variant].x1-.9)/.62);
+ grab.x=clamp(grab.initial+dx/(scale*.62),-4,maxPull);
+ drawFrame()
+};
+function release(e){
+ if(!grab||grab.id!==e.pointerId)return;
+ const {moved,x}=grab;grab=null;
+ stage.classList.remove('dragging');
+ if(!moved&&e.type==='pointerup'){select('reach');return}
+ if(!quiet)bounce={x,v:0};
+ controls();drawFrame(true);schedule()
+}
+grip.onpointerup=grip.onpointercancel=grip.onlostpointercapture=release;
+grip.onclick=e=>{if(e.detail===0)select('reach')};
+window.addEventListener('resize',resize);
+new ResizeObserver(resize).observe(stage);
+choose(0);schedule();
+</script>
+</html>
