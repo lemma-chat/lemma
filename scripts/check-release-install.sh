@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Installs Coma from a release bundle the way docs/install.md describes, with
+# Installs Lemma from a release bundle the way docs/install.md describes, with
 # no source tree around, and checks it end to end:
 #   generate-env → up → first owner (bootstrap token) → invitation → message
 #   with a file → backup → restore into a second, empty installation → the
@@ -80,7 +80,7 @@ owner_token=$(jq -r .access_token "$work/owner.json")
 
 say "push defaults"
 push=$(json GET /api/v1/push/config "$owner_token")
-[ "$(printf '%s' "$push" | jq -r .mobile_relay_url)" = https://push.coma-chat.com ] || fail "mobile push relay is not the Coma relay: $push"
+[ "$(printf '%s' "$push" | jq -r .mobile_relay_url)" = https://push.coma-chat.com ] || fail "mobile push relay is not the Lemma relay: $push"
 [ "$(printf '%s' "$push" | jq -r .enabled)" = true ] || fail "Web Push keys were not generated: $push"
 
 say "invitation"
@@ -94,7 +94,7 @@ member_id=$(printf '%s' "$member" | jq -r .user.id)
 say "message with a file"
 chat=$(json POST /api/v1/chats "$owner_token" "{\"kind\":\"group\",\"visibility\":\"private\",\"name\":\"Release check\",\"member_ids\":[\"$member_id\"]}")
 chat_id=$(printf '%s' "$chat" | jq -r .id)
-printf 'Coma release check %s\n' "$(date -u)" > "$work/note.txt"
+printf 'Lemma release check %s\n' "$(date -u)" > "$work/note.txt"
 size=$(wc -c < "$work/note.txt" | tr -d ' ')
 upload=$(json POST /api/v1/files/uploads "$owner_token" "{\"name\":\"note.txt\",\"mime\":\"text/plain\",\"size\":$size}")
 [ "$code" = 201 ] || fail "upload reservation returned $code: $upload"

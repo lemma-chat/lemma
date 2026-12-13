@@ -1,5 +1,6 @@
 {
   "name": "comamessenger",
+  "description": "Lemma, an open-source self-hosted corporate messenger",
   "private": true,
   "packageManager": "pnpm@10.32.1",
   "engines": {

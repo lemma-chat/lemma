@@ -1,8 +1,8 @@
 name: Release
 
-# A tag v* publishes the images a self-hosted installation runs and the
+# A tag v* publishes Lemma images for self-hosted installations and the
 # installation files that reference them (docs/install.md):
-#   ghcr.io/comamessenger/coma-{core,web,agent-runtime}:<version>
+#   ghcr.io/lemma-chat/coma-{core,web,agent-runtime}:<version>
 #   for linux/amd64 and linux/arm64, with SBOM and provenance attestations,
 #   signed with cosign (keyless, GitHub OIDC);
 #   a GitHub release with coma-deploy-<version>.tar.gz and SHA256SUMS.
@@ -21,7 +21,7 @@ concurrency:
   cancel-in-progress: false
 
 env:
-  REGISTRY: ghcr.io/comamessenger
+  REGISTRY: ghcr.io/lemma-chat
 
 jobs:
   version:
@@ -55,13 +55,13 @@ jobs:
         include:
           - image: coma-core
             dockerfile: core/Dockerfile
-            title: Coma Core
+            title: Lemma Core
           - image: coma-web
             dockerfile: apps/web/Dockerfile
-            title: Coma web client
+            title: Lemma web client
           - image: coma-agent-runtime
             dockerfile: apps/agent-runtime/Dockerfile
-            title: Coma agent runtime
+            title: Lemma agent runtime
     env:
       VERSION: ${{ needs.version.outputs.version }}
     steps:
@@ -133,7 +133,19 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
       - name: Installation files pinned to this release
-        run: ./scripts/release-bundle.sh "$VERSION" dist
+        run: COMA_BUNDLE_REGISTRY="$REGISTRY" ./scripts/release-bundle.sh "$VERSION" dist
+      - name: Check anonymous GHCR access before publishing the archive
+        run: |
+          config=$(mktemp -d)
+          tar -xzOf "dist/coma-deploy-$VERSION.tar.gz" "coma-$VERSION/compose.yaml" |
+            awk '/^x-image-/ {print $3}' > "$config/images"
+          test "$(wc -l < "$config/images")" -eq 3
+          while read -r image; do
+            docker --config "$config" pull "$image" || {
+              echo "::error::Check public access to $image, then re-run the failed bundle job."
+              exit 1
+            }
+          done < "$config/images"
       - name: Fresh installation from the published images
         run: ./scripts/check-release-install.sh "dist/coma-deploy-$VERSION.tar.gz"
       - name: Release
@@ -164,5 +176,5 @@ jobs:
           cat notes.md
           flags=()
           if [ "${{ needs.version.outputs.prerelease }}" = true ]; then flags+=(--prerelease); fi
-          gh release create "v$VERSION" "${flags[@]}" --verify-tag --title "Coma $VERSION" --notes-file notes.md \
+          gh release create "v$VERSION" "${flags[@]}" --verify-tag --title "Lemma $VERSION" --notes-file notes.md \
             "dist/$bundle" dist/SHA256SUMS

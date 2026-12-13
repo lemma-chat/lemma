@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Updates Coma to another release: downloads its installation files, checks
+# Updates Lemma to another release: downloads its installation files, checks
 # their checksums, makes a backup, then pulls the images and restarts.
 #
 #   ./upgrade.sh 0.2.0                 # update to v0.2.0
@@ -14,7 +14,7 @@ cd "$(dirname "${BASH_SOURCE[0]}")"
 # shellcheck source=lib.sh
 . ./lib.sh
 
-REPOSITORY=${COMA_REPOSITORY:-ComaMessenger/comamessenger}
+REPOSITORY=${COMA_REPOSITORY:-lemma-chat/lemma}
 rollback=false
 skip_backup=false
 target=
@@ -90,11 +90,11 @@ if ! compose up -d --wait --wait-timeout 300 --remove-orphans; then
   compose logs --tail 40 core >&2 || true
   cat >&2 <<EOF
 
-Coma $target did not start. Its log is above.
+Lemma $target did not start. Its log is above.
   Back to $current:  ./upgrade.sh --rollback $current
   If Core reports "database schema is newer", restore the backup made a
   moment ago: ./restore.sh $(ls -1 "$BACKUP_DIR"/coma-* 2>/dev/null | sort | tail -n 1)
 EOF
   exit 1
 fi
-log "Coma $target is running ($(compose exec -T core /comamessenger version 2>/dev/null || echo "version unknown"))"
+log "Lemma $target is running ($(compose exec -T core /comamessenger version 2>/dev/null || echo "version unknown"))"

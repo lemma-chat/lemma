@@ -1,4 +1,4 @@
-# Безопасность Coma
+# Безопасность Lemma
 
 ## Как сообщить об уязвимости
 
@@ -6,7 +6,7 @@
 
 В сообщении укажите:
 
-- версию Coma (`docker compose exec core /comamessenger version`) и способ установки;
+- версию Lemma (`docker compose exec core /comamessenger version`) и способ установки;
 - что именно уязвимо и чем это грозит;
 - шаги воспроизведения или proof of concept;
 - нужно ли упоминать вас в благодарностях и под каким именем.

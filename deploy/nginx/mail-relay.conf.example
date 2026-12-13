@@ -1,4 +1,4 @@
-# Reverse proxy for the Coma mail relay (docs/runbooks/mail-relay.md).
+# Reverse proxy for the Lemma mail relay (docs/runbooks/mail-relay.md).
 # Replace __RELAY_DOMAIN__ and __CERT_NAME__ when installing.
 
 upstream coma_mail_relay {

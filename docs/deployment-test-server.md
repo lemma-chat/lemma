@@ -1,6 +1,6 @@
 # Test server deployment
 
-This runbook describes the single-host Docker deployment of the public Coma test environment, built from source on the server. Companies installing Coma use the published images instead: [install.md](install.md).
+This runbook describes the single-host Docker deployment of the public Lemma test environment, built from source on the server. Companies installing Lemma use the published images instead: [install.md](install.md).
 
 ## Topology
 
@@ -58,7 +58,7 @@ Generate the file without printing secrets with `./deploy/generate-env.sh --prod
 ## First deployment
 
 ```bash
-git clone https://github.com/ComaMessenger/comamessenger.git /opt/coma
+git clone https://github.com/lemma-chat/lemma.git /opt/coma
 cd /opt/coma
 docker compose --env-file .env -f deploy/compose.yaml --profile agents up -d --build --wait
 ```

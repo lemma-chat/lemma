@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Restores a Coma backup made by backup.sh: database, files and the keys from
+# Restores a Lemma backup made by backup.sh: database, files and the keys from
 # its .env. Replaces everything this installation holds now.
 #
 #   ./restore.sh backups/coma-20261117-031500-0.1.0.tar
@@ -26,7 +26,7 @@ done
 [ -n "$archive" ] || die "usage: $0 [--yes] <backup archive>"
 [ -f "$archive" ] || die "$archive not found"
 command -v docker >/dev/null 2>&1 || die "docker is not installed"
-[ -f compose.yaml ] || die "run this script from the Coma directory (compose.yaml is missing)"
+[ -f compose.yaml ] || die "run this script from the Lemma directory (compose.yaml is missing)"
 load_backup_settings
 
 work=$(mktemp -d "${TMPDIR:-/tmp}/coma-restore.XXXXXX")
@@ -42,13 +42,13 @@ case "$archive" in
   *) tar -C "$work" -xf "$archive" ;;
 esac
 for part in database.dump env manifest.txt; do
-  [ -f "$work/$part" ] || die "$archive is not a Coma backup ($part is missing)"
+  [ -f "$work/$part" ] || die "$archive is not a Lemma backup ($part is missing)"
 done
 
 backup_version=$(sed -n 's/^coma_version=//p' "$work/manifest.txt")
 backup_driver=$(sed -n 's/^storage_driver=//p' "$work/manifest.txt")
 current_version=$(env_value COMA_VERSION)
-log "backup of Coma $backup_version from $(sed -n 's/^created_at=//p' "$work/manifest.txt")"
+log "backup of Lemma $backup_version from $(sed -n 's/^created_at=//p' "$work/manifest.txt")"
 grep '^note=' "$work/manifest.txt" | sed 's/^note=/  note: /' || true
 
 if [ "$yes" != true ]; then
@@ -67,9 +67,9 @@ chmod 0600 .env
 if [ -n "$current_version" ]; then
   set_env_value COMA_VERSION "$current_version"
 fi
-log "keys restored to .env (Coma $(env_value COMA_VERSION))"
+log "keys restored to .env (Lemma $(env_value COMA_VERSION))"
 
-log "stopping Coma"
+log "stopping Lemma"
 compose stop >/dev/null 2>&1 || true
 compose up -d --wait postgres
 
@@ -102,6 +102,6 @@ case "$backup_driver" in
     ;;
 esac
 
-log "starting Coma"
+log "starting Lemma"
 compose up -d --wait --remove-orphans
 log "restored. Open $(env_value PUBLIC_APP_URL) and sign in with an account from the backup."

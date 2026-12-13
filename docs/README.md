@@ -1,4 +1,6 @@
-# Документация ComaMessenger
+# Документация Lemma
+
+[Чеклист переименования и выпуска Lemma](runbooks/lemma-rollout.md)
 
 Документация разделена по назначению:
 
@@ -48,6 +50,7 @@
 - [Phase 2.5 realtime benchmark](benchmarks/phase-2.5-realtime.md)
 - [Files, object storage and search runbook](runbooks/files-search.md)
 - [Push relay](runbooks/push-relay.md)
+- [Перенос проекта Lemma в GitHub](runbooks/lemma-github.md)
 
 ## Работа с фазами
 

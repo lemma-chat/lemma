@@ -1,4 +1,4 @@
-// Sends a signed event to a Coma incoming webhook, the way an accounting
+// Sends a signed event to a Lemma incoming webhook, the way an accounting
 // system would report that a slot became free.
 //
 //   COMA_WEBHOOK_URL=https://coma.example.com/api/v1/hooks/<id> \

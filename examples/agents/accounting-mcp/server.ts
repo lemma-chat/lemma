@@ -1,6 +1,6 @@
 // MCP adapter over the accounting API. It speaks the MCP streamable HTTP
 // transport (JSON-RPC over POST with JSON responses) and exposes three tools.
-// Coma connects to it as a workspace MCP connection; nothing in Coma's core
+// Lemma connects to it as a workspace MCP connection; nothing in Lemma's core
 // knows about this accounting system.
 import { randomUUID } from "node:crypto";
 import { createServer, type Server } from "node:http";
@@ -12,7 +12,7 @@ export type AdapterOptions = {
   accountingURL: string;
   /** Token for the accounting API; stays inside the adapter. */
   accountingToken: string;
-  /** Token Coma must send as "Authorization: Bearer <token>". */
+  /** Token Lemma must send as "Authorization: Bearer <token>". */
   mcpToken: string;
   port?: number;
   /** Interface to listen on; 0.0.0.0 makes it reachable from a Core container. */
@@ -111,7 +111,7 @@ export function adapterTools(options: AdapterOptions): Tool[] {
     {
       name: "assign_instructor",
       description:
-        "Assign an instructor to a free slot. Changes the schedule: Coma asks a person to approve it first.",
+        "Assign an instructor to a free slot. Changes the schedule: Lemma asks a person to approve it first.",
       inputSchema: {
         type: "object",
         additionalProperties: false,
@@ -121,7 +121,7 @@ export function adapterTools(options: AdapterOptions): Tool[] {
           instructor_id: { type: "string" },
         },
       },
-      // Not read-only: Coma treats the tool as a write and, with the binding's
+      // Not read-only: Lemma treats the tool as a write and, with the binding's
       // "require approval" switch on, holds the call for a person.
       annotations: {
         readOnlyHint: false,
