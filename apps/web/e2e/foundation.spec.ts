@@ -3504,9 +3504,7 @@ for (const role of ["member", "admin"])
       await expect(dialog.locator(".actor-picker input")).toBeFocused();
   });
 
-test("invitation handoff keeps the browser signed in and never forwards the token", async ({
-  page,
-}) => {
+async function acceptBrowserInvite(page: import("@playwright/test").Page) {
   await mockMessenger(page);
   await page.route("**/api/v1/invitations/*/accept", (route) =>
     route.fulfill({
@@ -3534,7 +3532,38 @@ test("invitation handoff keeps the browser signed in and never forwards the toke
   await page.locator('[name="password"]').fill("example-password");
   await page.locator('button[type="submit"]').click();
   await expect(page).toHaveURL(/\/chats/);
-  const handoff = page.getByRole("dialog", { name: "Аккаунт создан" });
+  return page.getByRole("dialog", { name: "Аккаунт создан" });
+}
+
+test("invitation handoff fits large text at 320 px", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 568 });
+  const handoff = await acceptBrowserInvite(page);
+  await expect(handoff).toBeVisible();
+  await page.addStyleTag({
+    content: "html, .ui-dialog__head h2 { font-size: 28px !important }",
+  });
+  await expect
+    .poll(() =>
+      handoff.evaluate((el) =>
+        Array.from(
+          el.querySelectorAll(".ui-dialog__body, .ui-button, h2"),
+        ).every(
+          (node) =>
+            node.scrollWidth <= node.clientWidth + 1 &&
+            (node.classList.contains("ui-dialog__body") ||
+              node.scrollHeight <= node.clientHeight + 1),
+        ),
+      ),
+    )
+    .toBe(true);
+  await handoff.getByRole("button", { name: "Продолжить в браузере" }).click();
+  await expect(handoff).toHaveCount(0);
+});
+
+test("invitation handoff keeps the browser signed in and never forwards the token", async ({
+  page,
+}) => {
+  const handoff = await acceptBrowserInvite(page);
   if (test.info().project.name === "phone") {
     const server = new URL(page.url()).origin;
     await expect(handoff).toContainText(user.organization_name);
@@ -3570,24 +3599,6 @@ test("invitation handoff keeps the browser signed in and never forwards the toke
     await expect(
       handoff.getByRole("button", { name: "Скопировать ссылку" }),
     ).toBeVisible();
-    await page.setViewportSize({ width: 320, height: 568 });
-    await page.addStyleTag({
-      content: "html, .ui-dialog__head h2 { font-size: 28px !important }",
-    });
-    await expect
-      .poll(() =>
-        handoff.evaluate((el) =>
-          Array.from(
-            el.querySelectorAll(".ui-dialog__body, .ui-button, h2"),
-          ).every(
-            (node) =>
-              node.scrollWidth <= node.clientWidth + 1 &&
-              (node.classList.contains("ui-dialog__body") ||
-                node.scrollHeight <= node.clientHeight + 1),
-          ),
-        ),
-      )
-      .toBe(true);
     await handoff
       .getByRole("button", { name: "Продолжить в браузере" })
       .click();
