@@ -12,11 +12,14 @@ upload-keystore Android в облаке владелец не хочет.
 ## Одна команда
 
 ```sh
-apps/mobile/scripts/store-release.sh ios            # из текущей ветки
-apps/mobile/scripts/store-release.sh android main   # из указанной ветки
+apps/mobile/scripts/store-release.sh ios
+GOOGLE_PLAY_TRACK=alpha apps/mobile/scripts/store-release.sh android
 ```
 
-Что происходит:
+Для публикации скрипт берёт последний коммит `main` с GitHub и проверяет успешный
+CI этой ревизии. Он выбирает артефакт по коммиту, платформе и номеру сборки.
+Если за время сборки ветка изменилась, скрипт остановится до подписи.
+Выбирайте платформу и трек только для согласованного выпуска.
 
 1. Скрипт спрашивает у стора следующий номер сборки (`fastlane <platform> next_build`) — ключом с этого Mac.
 2. Запускает в GitHub Actions сборку без ключей и ждёт её (iOS — `macos-26`, Android — `ubuntu-latest`, 15–30 минут; Mac в это время не нагружен).
@@ -91,7 +94,7 @@ Google открывает продакшен только после закры�
    тестировщиков (адреса Google-аккаунтов или Google Group). Набирайте 15–20 человек:
    кто отпишется, тот выпадет из счёта.
 2. Загрузка в закрытый трек: `GOOGLE_PLAY_TRACK=alpha apps/mobile/scripts/store-release.sh android`
-   (или `GOOGLE_PLAY_TRACK=alpha bundle exec fastlane android beta`). Первую сборку на
+   из актуальной `main` после успешного CI. Первую сборку на
    новый трек проверяет Google — от нескольких часов до нескольких дней.
 3. Тестировщики принимают приглашение по ссылке «Присоединиться в Google Play» и
    ставят приложение из Play. Счёт 14 дней идёт, пока 12+ человек остаются в тесте;

@@ -5,17 +5,23 @@
 #   2. compiles the app in GitHub Actions without signing keys,
 #   3. downloads the result, signs it here and uploads it.
 #
-#   apps/mobile/scripts/store-release.sh ios [git-ref]
-#   apps/mobile/scripts/store-release.sh android [git-ref]
+#   apps/mobile/scripts/store-release.sh ios
+#   apps/mobile/scripts/store-release.sh android
 #
 # Needs gh (signed in), bundler and apps/mobile/.env; see
 # docs/runbooks/mobile-store-builds.md.
 set -euo pipefail
 
-platform="${1:?usage: store-release.sh ios|android [git-ref]}"
+platform="${1:?usage: store-release.sh ios|android [main]}"
 case "$platform" in ios|android) ;; *) echo "platform must be ios or android" >&2; exit 2 ;; esac
 cd "$(dirname "$0")/.."
-ref="${2:-$(git rev-parse --abbrev-ref HEAD)}"
+ref="${2:-main}"
+[[ "$ref" == main ]] || { echo "Store releases require main" >&2; exit 1; }
+commit=$(gh api 'repos/{owner}/{repo}/commits/main' --jq .sha)
+[[ "$commit" =~ ^[0-9a-f]{40}$ ]] || exit 1
+ci=$(gh run list --workflow ci.yml --branch main --commit "$commit" --event push \
+  --limit 1 --json conclusion --jq '.[0].conclusion')
+[[ "$ci" == success ]] || { echo "No successful main CI for $commit" >&2; exit 1; }
 [ -d /opt/homebrew/opt/ruby/bin ] && export PATH="/opt/homebrew/opt/ruby/bin:$PATH"
 
 echo "→ next $platform build number"
@@ -28,8 +34,9 @@ started=$(date -u +%Y-%m-%dT%H:%M:%SZ)
 gh workflow run mobile-release.yml --ref "$ref" -f platform="$platform" -f build_number="$number"
 run=""
 for _ in $(seq 1 30); do
-  run=$(gh run list --workflow mobile-release.yml --event workflow_dispatch --limit 5 \
-    --json databaseId,createdAt -q "[.[] | select(.createdAt >= \"$started\")][0].databaseId // empty")
+  run=$(gh run list --workflow mobile-release.yml --event workflow_dispatch --branch main --commit "$commit" --limit 5 \
+    --json databaseId,createdAt,displayTitle \
+    -q "[.[] | select(.createdAt >= \"$started\" and .displayTitle == \"Store $platform build $number\")][0].databaseId // empty")
   [ -n "$run" ] && break
   sleep 4
 done
@@ -41,7 +48,11 @@ dir="build/ci/$run"
 rm -rf "$dir" && mkdir -p "$dir"
 gh run download "$run" -n "coma-$platform-$number" -D "$dir"
 
-echo "→ sign and upload"
+[[ "$(gh api 'repos/{owner}/{repo}/commits/main' --jq .sha)" == "$commit" ]] || {
+  echo "main changed during the store build, stopping before signing" >&2
+  exit 1
+}
+echo "→ sign and upload $commit"
 if [ "$platform" = ios ]; then
   ditto -x -k "$dir/Coma.xcarchive.zip" "$dir"
   bundle exec fastlane ios publish archive:"$PWD/$dir/Coma.xcarchive"

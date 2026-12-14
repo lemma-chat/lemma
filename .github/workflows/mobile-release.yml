@@ -1,4 +1,5 @@
 name: Mobile store builds
+run-name: Store ${{ inputs.platform }} build ${{ inputs.build_number }}
 
 # Compiles the Lemma mobile app in the cloud WITHOUT store credentials: an iOS
 # archive signed ad hoc and an Android bundle with the debug signature. The
@@ -6,7 +7,7 @@ name: Mobile store builds
 # them (apps/mobile/scripts/store-release.sh). Compiling on the laptop loads it
 # enough to break macOS audio; signing and uploading take a minute.
 #
-#   apps/mobile/scripts/store-release.sh ios [ref]
+#   apps/mobile/scripts/store-release.sh ios
 #
 # See docs/runbooks/mobile-store-builds.md.
 
