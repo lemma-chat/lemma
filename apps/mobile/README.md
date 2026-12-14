@@ -17,7 +17,7 @@ pnpm --filter @comamessenger/mobile start     # Metro for an installed developme
 
 Cloud builds and signing go through EAS (`npx eas-cli@latest build --profile development`). Link the project once with `npx eas-cli@latest init`; credentials stay in EAS, never in the repository.
 
-A local Core is reachable at `http://localhost:8080` from the iOS Simulator and at `http://10.0.2.2:8080` from the Android emulator. Plain HTTP is accepted only for these development hosts.
+A local Core is reachable at `http://localhost:8080` from the iOS Simulator and at `http://10.0.2.2:8080` from the Android emulator. Use a development build for local HTTP. Release builds require HTTPS, including for invitations and previously saved server addresses.
 
 ## Configuration
 
@@ -96,7 +96,7 @@ maestro --device emulator-5554 test -e DEV_CLIENT=true -e THEME=light e2e/sign-i
 ```
 
 - Set the emulator's system language to Russian (Settings → System → Languages): the flows match Russian text, and `launchApp: clearState` resets a per-app language.
-- `adb reverse` keeps `localhost` for the app, the seeds and the flows' scripts; without it the app reaches the host at `http://10.0.2.2:<port>`. Release builds allow plain HTTP only to these hosts (`plugins/withAndroidLocalCleartext.js`).
+- `adb reverse` keeps `localhost` for the app, the seeds and the flows' scripts; without it the app reaches the host at `http://10.0.2.2:<port>`. The debug overlay in `plugins/withAndroidLocalCleartext.js` allows local development. Run release smoke tests against a server with trusted HTTPS.
 - In a development build the Expo tools button sits over the top right corner; add `<meta-data android:name="EXDevMenuShowFloatingActionButton" android:value="false"/>` to the generated `AndroidManifest.xml` before a test build.
 - `header-status.yaml` needs `node e2e/peer-presence.mjs &` started right before it.
 - Dark screenshots: `adb shell cmd uimode night yes` with the account theme «Как в системе».

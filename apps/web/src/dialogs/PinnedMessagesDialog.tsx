@@ -1,7 +1,7 @@
 import { Pin } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
-import { messagePlainText, type Message, type MessagePin } from "@comamessenger/core";
+import { quotePreview, type Message, type MessagePin } from "@comamessenger/core";
 import { Avatar, Dialog, EmptyState, InlineError, SkeletonRow } from "../ui";
 import { formatListTime } from "../lib/format";
 import { useMessenger } from "../shell/MessengerContext";
@@ -97,11 +97,7 @@ export function PinnedMessagesDialog({
                   <small>{formatListTime(message?.created_at ?? pin.pinned_at)}</small>
                 </span>
                 <span className="pinned-dialog__text clamp-2">
-                  {message?.deleted_at
-                    ? t("remove")
-                    : message
-                      ? messagePlainText(message.body)
-                      : ""}
+                  {message ? quotePreview(message, {deleted: t("previewDeleted"), attachment: t("previewAttachment"), voice: t("previewVoice")}) : ""}
                 </span>
               </span>
               <Pin className="pinned-dialog__pin" aria-hidden="true" />

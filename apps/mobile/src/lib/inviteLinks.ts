@@ -2,6 +2,15 @@ import { normalizeServerURL, type ServerTarget } from "./server";
 
 /** Parses `coma://invite?server=<address>&token=<token>` from a system link. */
 export function parseInviteDeepLink(url: string): ServerTarget | null {
+  const workspace = /^coma:\/\/workspace\/?\?server=([^&?#]+)$/i.exec(
+    url.trim(),
+  );
+  if (workspace) {
+    const serverURL = normalizeServerURL(
+      new URLSearchParams("server=" + workspace[1]).get("server") ?? "",
+    );
+    return serverURL?.startsWith("https://") ? { serverURL } : null;
+  }
   const match = /^coma:\/\/invite\/?\?(.*)$/i.exec(url.trim());
   if (!match) return null;
   const params = new URLSearchParams(match[1]);

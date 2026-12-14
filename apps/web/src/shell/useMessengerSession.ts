@@ -18,6 +18,7 @@ import {
   orgKeys,
   pinnedChatLimit,
   createUnreadRefresher,
+  restoreSnapshot,
   parseTaskEvent,
   refreshesUnread,
   syncDeviceTimezone,
@@ -33,7 +34,7 @@ import i18n, { setLocale } from "../i18n";
 import { checkpointStorageFor, outboxStorageFor } from "../persistence";
 import { setTheme } from "../theme";
 import { messageOf } from "../errors";
-import { hydrateDrafts } from "../lib/drafts";
+import { refreshDrafts } from "../lib/drafts";
 import {
   playNotificationSound,
   shouldPlayNotificationSound,
@@ -63,15 +64,6 @@ export type InAppNotification = {
 };
 
 export { pinnedChatLimit };
-
-async function loadMessages(
-  api: MessengerAPI,
-  store: ReturnType<typeof createMessengerStore>,
-  chatID: string,
-) {
-  const page = await api.messages(chatID, { limit: 50 });
-  store.getState().replaceMessages(chatID, page.messages);
-}
 
 /**
  * Owns the realtime session of the signed-in user: store, websocket
@@ -136,19 +128,30 @@ export function useMessengerSession({
   const selectedID = /^\/chat\/([^/]+)/.exec(path)?.[1] ?? null;
   const threadID = /\/thread\/([^/]+)/.exec(path)?.[1] ?? null;
 
-  const reload = useCallback(async () => {
-    try {
-      const [chatList, counts] = await Promise.all([api.chats(), api.unread()]);
-      store.getState().replaceChats(chatList);
-      store.getState().setUnread(counts);
-      setChatError("");
-    } catch (cause) {
-      setChatError(messageOf(cause));
-    } finally {
-      setChatLoading(false);
-      ready.resolve();
-    }
-  }, [api, ready, store]);
+  const reload = useCallback(
+    async (watermark?: number) => {
+      try {
+        const [chatList, counts] = await Promise.all([
+          api.chats(),
+          api.unread(),
+        ]);
+        if (typeof watermark === "number")
+          await restoreSnapshot(api, store, watermark, chatList, counts);
+        else {
+          store.getState().replaceChats(chatList);
+          store.getState().setUnread(counts);
+        }
+        setChatError("");
+      } catch (cause) {
+        setChatError(messageOf(cause));
+        if (typeof watermark === "number") throw cause;
+      } finally {
+        setChatLoading(false);
+        ready.resolve();
+      }
+    },
+    [api, ready, store],
+  );
 
   // Waiting for you, fired reminders and the chat marks come from GET /unread:
   // a burst of request and reminder events reads it once.
@@ -408,6 +411,8 @@ export function useMessengerSession({
               )
                 playNotificationSound();
             }
+            if (event.type.startsWith("reaction."))
+              void queryClient.invalidateQueries({queryKey:["message-reactions",event.subject_id]});
             const profileEvent =
               event.type === "actor.status.updated" ||
               event.type === "actor.avatar.updated";
@@ -432,8 +437,6 @@ export function useMessengerSession({
             return applied || profileEvent;
           },
           resync: async (watermark) => {
-            const active = store.getState().activeChatID;
-            store.getState().resetDurable(watermark);
             // Events missed while away are not replayed: read the list anew.
             void queryClient.invalidateQueries({
               queryKey: scheduledQueryKey(user.id),
@@ -441,9 +444,10 @@ export function useMessengerSession({
             invalidateWorkplace(queryClient, user.id);
             void queryClient.invalidateQueries({ queryKey: ["away", user.id] });
             void queryClient.invalidateQueries({ queryKey: orgKeys.all });
-            await reload();
-            if (active) await loadMessages(api, store, active);
+            await reload(watermark);
           },
+          peerRead: store.getState().applyPeerRead,
+          reconnected: () => unreadRefresher.request(),
           typing: (frame) =>
             store
               .getState()
@@ -550,6 +554,7 @@ export function useMessengerSession({
             store.getState().reconcile(message);
             scheduleReload();
           },
+          cancelled: store.getState().cancelled,
           retrying: store.getState().retrying,
           failed: store.getState().failed,
         },
@@ -596,7 +601,7 @@ export function useMessengerSession({
 
   useEffect(() => {
     void reload();
-    void api.drafts().then((drafts) => hydrateDrafts(drafts));
+    void refreshDrafts(api).catch(() => undefined);
     void Promise.all([api.preferences(), api.chatFolders(), api.pinnedChats()])
       .then(([preferences, chatFolders, pinnedChats]) => {
         notificationPreferences.current = preferences;

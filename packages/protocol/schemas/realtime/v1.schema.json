@@ -257,6 +257,17 @@
         "reason": { "type": "string", "enum": ["event_history_expired"] }
       }
     },
+    "PeerReadFrame": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["op", "chat_id", "thread_root_id", "peer_read_seq"],
+      "properties": {
+        "op": { "type": "string", "enum": ["receipt.read"] },
+        "chat_id": { "$ref": "#/$defs/UUID" },
+        "thread_root_id": { "$ref": "#/$defs/NullableUUID" },
+        "peer_read_seq": { "type": "integer", "minimum": 1 }
+      }
+    },
     "TypingEventFrame": {
       "type": "object",
       "additionalProperties": false,
@@ -653,6 +664,7 @@
         { "$ref": "#/$defs/HelloFrame" },
         { "$ref": "#/$defs/DurableEventFrame" },
         { "$ref": "#/$defs/ResyncRequiredFrame" },
+        { "$ref": "#/$defs/PeerReadFrame" },
         { "$ref": "#/$defs/TypingEventFrame" },
         { "$ref": "#/$defs/PresenceEventFrame" },
         { "$ref": "#/$defs/PresenceSnapshotFrame" },

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowDown, ChevronLeft, Info, Search } from "lucide-react";
 import { useTranslation } from "react-i18next";
@@ -10,14 +10,8 @@ import {
   type Message,
 } from "@comamessenger/core";
 import { hasPermission } from "../settings";
-import {
-  EmptyState,
-  IconButton,
-  InlineError,
-  PresenceDot,
-  cx,
-} from "../ui";
-import { getLocalDraft, setLocalDraft, syncDraft } from "../lib/drafts";
+import { EmptyState, IconButton, InlineError, PresenceDot, cx } from "../ui";
+import { useComposerDraft } from "./useComposerDraft";
 import { formatDaySeparator } from "../lib/format";
 import { audienceSegments, messageMentionFields } from "@comamessenger/core";
 import { noteDepartmentSend, useMentionStructure } from "../org/mentions";
@@ -134,7 +128,14 @@ export function Conversation({
     [pinsQuery.data],
   );
   const scroller = useRef<HTMLDivElement>(null);
-  const feed = useMessageFeed({ api, store, chatID, scroller, whenReady });
+  const feed = useMessageFeed({
+    api,
+    store,
+    chatID,
+    scroller,
+    whenReady,
+    obscured: isMobile && Boolean(threadID || requestID || taskPanel),
+  });
   const rows = useMemo(
     () => feedRows(feed.visible, feed.unreadAnchor),
     [feed.visible, feed.unreadAnchor],
@@ -142,10 +143,18 @@ export function Conversation({
   const attachments = useAttachments(api);
   useUploadActivity(coordinator, chatID, null, attachments.attachments);
   const [reply, setReply] = useState<Message | null>(null);
-  const [body, setBody] = useState(() => getLocalDraft(chatID, null));
+  const {
+    body,
+    updateText,
+    clearText,
+    submit,
+    sendError,
+    setSendError,
+    onBlur,
+  } = useComposerDraft(chatID, null);
   const awayHints = useAwayMentionHints(body, members);
   const mentionAwayNote = useMentionAwayNote();
-  const [info, setInfo] = useState(false);
+  const [info, setInfo] = useState<boolean | "add">(false);
   const [scheduling, setScheduling] = useState<ScheduleDraft | null>(null);
 
   const title = titleOf(chat, members, user.id);
@@ -171,14 +180,6 @@ export function Conversation({
         item.state === "streaming"),
   );
 
-  useEffect(() => {
-    const timer = setTimeout(() => {
-      setLocalDraft(chatID, null, body);
-      void syncDraft(api, chatID, null, body);
-    }, 600);
-    return () => clearTimeout(timer);
-  }, [api, body, chatID]);
-
   /** What the composer holds now, or null when there is nothing to send. */
   function composed(): ScheduleDraft | null {
     const content = body.trim();
@@ -203,27 +204,35 @@ export function Conversation({
   }
 
   function clearComposer() {
-    setBody("");
+    clearText();
     setReply(null);
-    setLocalDraft(chatID, null, "");
-    coordinator.typing(chatID, false, null);
     attachments.reset();
   }
 
   async function send(silent = false) {
     const draft = composed();
     if (!draft) return;
-    clearComposer();
-    const clientMsgID = crypto.randomUUID();
-    noteDepartmentSend(clientMsgID, draft.mentioned_department_ids);
-    noteAwaySend(chatID, clientMsgID, awayHints);
-    await outbox.enqueue(chatID, {
-      client_msg_id: clientMsgID,
-      ...draft,
-      ...(silent ? { silent: true } : {}),
-    });
+    await submit(
+      async () => {
+        const clientMsgID = crypto.randomUUID();
+        noteDepartmentSend(clientMsgID, draft.mentioned_department_ids);
+        noteAwaySend(chatID, clientMsgID, awayHints);
+        await outbox.queue(
+          chatID,
+          {
+            client_msg_id: clientMsgID,
+            ...draft,
+            ...(silent ? { silent: true } : {}),
+          },
+          { files: attachments.ready.map((item) => item.file!) },
+        );
+      },
+      () => {
+        setReply((current) => (current === reply ? null : current));
+        for (const file of attachments.ready) attachments.cancel(file.id);
+      },
+    );
   }
-
   const subtitle =
     chat?.kind !== "direct" && activeAgents.length ? (
       <span className="conversation-head__agent">
@@ -353,6 +362,15 @@ export function Conversation({
               {feed.loadingPrevious && (
                 <span className="message-feed__loader" aria-hidden="true" />
               )}
+              {feed.previousError && (
+                <div className="history-retry">
+                  <InlineError
+                    title={t("earlierFailed")}
+                    retryLabel={t("retry")}
+                    onRetry={() => void feed.loadPrevious()}
+                  />
+                </div>
+              )}
               {feed.loadError && (
                 <InlineError
                   title={t("historyLoadFailed")}
@@ -364,7 +382,9 @@ export function Conversation({
                 <ChatIntro
                   chat={chat}
                   title={title}
-                  onAddMembers={() => setInfo(true)}
+                  onAddMembers={() =>
+                    setInfo(chat && canManageChat(chat) ? "add" : true)
+                  }
                 />
               )}
               {feed.feedReady &&
@@ -418,8 +438,13 @@ export function Conversation({
                         pinned={pinnedIDs.has(message.id)}
                         onOpenRequest={onOpenRequest}
                         onReply={() => setReply(message)}
-                        onJump={(id) => void feed.jump(id)}
-                        onRetry={() => void outbox.flush()}
+                        onJump={(id) => void feed.jump(id, message.id)}
+                        onRetry={(id) =>
+                          void outbox.retry(id).catch(() => setSendError(true))
+                        }
+                        onCancelSend={(id) =>
+                          void outbox.cancel(id).catch(() => setSendError(true))
+                        }
                         onThread={() =>
                           onOpenThread(message.thread_root_id ?? message.id)
                         }
@@ -468,7 +493,21 @@ export function Conversation({
             </div>
           </div>
 
-          {feed.showScrollDown && (
+          {feed.jumpError && (
+            <div className="history-retry" role="alert">
+              {t("historyLoadFailed")}
+            </div>
+          )}
+          {feed.returnID && (
+            <button
+              type="button"
+              className="scroll-latest scroll-return"
+              onClick={() => void feed.jump(feed.returnID!)}
+            >
+              {t("backToReply")}
+            </button>
+          )}
+          {(feed.showScrollDown || feed.hasLater || feed.loadError) && (
             <button
               type="button"
               className="scroll-latest"
@@ -476,6 +515,7 @@ export function Conversation({
               onClick={feed.scrollToBottom}
             >
               <ArrowDown aria-hidden="true" />
+              {feed.hasLater && <span>{t("scrollToBottom")}</span>}
               {feed.newBelow > 0 && (
                 <span>{t("newBelow", { count: feed.newBelow })}</span>
               )}
@@ -483,17 +523,19 @@ export function Conversation({
           )}
         </div>
 
+        {sendError && (
+          <div role="alert" className="send-error">
+            {t("queueFailed")}
+          </div>
+        )}
         <Composer
           members={members}
           presence={presence}
           structure={orgStructure}
           authorID={user.id}
           body={body}
-          setBody={(next) => {
-            setBody(next);
-            coordinator.typing(chatID, Boolean(next), null);
-          }}
-          onBlur={() => void syncDraft(api, chatID, null, body)}
+          setBody={updateText}
+          onBlur={onBlur}
           onSend={() => void send()}
           onSendSilent={() => void send(true)}
           onSchedule={() => setScheduling(composed())}
@@ -585,6 +627,7 @@ export function Conversation({
       )}
       {threadID && chat && (
         <ThreadPanel
+          key={threadID}
           chat={chat}
           chatName={title}
           members={members}
@@ -602,6 +645,7 @@ export function Conversation({
       )}
       {info && chat && (
         <ChatInfoDialog
+          initialAdding={info === "add"}
           chat={chat}
           members={members}
           onClose={() => setInfo(false)}

@@ -50,6 +50,7 @@ export type AvatarUpdate = components["schemas"]["AvatarUpdate"];
 export type ChatAvatarUpdate = components["schemas"]["ChatAvatarUpdate"];
 export type MessagePage = components["schemas"]["MessagePage"];
 export type Reaction = components["schemas"]["Reaction"];
+export type PeerReadFrame = components["schemas"]["RealtimePeerReadFrameV1"];
 export type MessageReceipt = components["schemas"]["MessageReceipt"];
 export type MessagePin = components["schemas"]["MessagePin"];
 export type ChatSharedCounts = components["schemas"]["ChatSharedCounts"];

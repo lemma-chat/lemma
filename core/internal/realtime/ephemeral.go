@@ -9,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -188,6 +189,11 @@ func (e *Ephemeral) decodeEphemeralEnvelope(payload []byte) (ephemeralEnvelope, 
 		return ephemeralEnvelope{}, ErrEphemeralInvalid
 	}
 	switch operation.Op {
+	case "receipt.read":
+		var frame peerReadFrame
+		if decodeStrict(envelope.Data, &frame) != nil || frame.PeerReadSeq <= 0 || uuid.Validate(frame.ChatID) != nil || (frame.ThreadRootID != nil && uuid.Validate(*frame.ThreadRootID) != nil) {
+			return ephemeralEnvelope{}, ErrEphemeralInvalid
+		}
 	case "typing":
 		var frame typingEventFrame
 		if decodeStrict(envelope.Data, &frame) != nil || frame.Op != "typing" || frame.ExpiresAt.IsZero() || (frame.Action != "" && !validTypingAction(frame.Action)) {
@@ -242,6 +248,24 @@ func validTypingAction(action string) bool {
 		return true
 	}
 	return false
+}
+
+type peerReadFrame struct {
+	Op           string  `json:"op"`
+	ChatID       string  `json:"chat_id"`
+	ThreadRootID *string `json:"thread_root_id"`
+	PeerReadSeq  int64   `json:"peer_read_seq"`
+}
+
+// PeerRead carries no reader identity. Exclude every device of the reader.
+// A dropped frame is repaired by the next unread snapshot.
+func (e *Ephemeral) PeerRead(ctx context.Context, user identity.User, chatID string, threadRootID *string, seq int64) {
+	ids, err := e.recipients(ctx, user, chatID, true)
+	if err != nil {
+		return
+	}
+	ids = slices.DeleteFunc(ids, func(id string) bool { return id == user.ActorID })
+	_ = e.publish(ctx, user.OrgID, ids, "", peerReadFrame{Op: "receipt.read", ChatID: chatID, ThreadRootID: threadRootID, PeerReadSeq: seq})
 }
 
 func (e *Ephemeral) Typing(ctx context.Context, user identity.User, subscription *Subscription, chatID string, threadRootID *string, active bool, action *string) error {

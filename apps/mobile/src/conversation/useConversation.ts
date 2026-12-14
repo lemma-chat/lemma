@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { AppState } from "react-native";
 import { useFocusEffect } from "expo-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useStore } from "zustand";
@@ -21,7 +22,7 @@ import {
 import { draftStorage } from "@/lib/database";
 import { isNetworkError } from "@/lib/errors";
 import { cachedMessages, withCache } from "@/messenger/cache";
-import { syncDraft } from "@/lib/drafts";
+import { saveDraft, subscribeDrafts, syncDraft } from "@/lib/drafts";
 import { useMessenger } from "@/messenger/MessengerProvider";
 import { useSignedIn } from "@/session/SessionProvider";
 import { useOrg } from "@/org/useOrg";
@@ -87,6 +88,7 @@ export function useConversation(
   // Opened from search: the feed shows a window around this message.
   const [focused, setFocused] = useState(focusMessageID);
   const [hasLater, setHasLater] = useState(false);
+  const [olderFailed, setOlderFailed] = useState(false);
   const loadingOlder = useRef(false);
   const lastReadRequested = useRef(0);
   const lastTyping = useRef(0);
@@ -183,6 +185,7 @@ export function useConversation(
     );
     if (!hasOlder || loadingOlder.current || !first) return;
     loadingOlder.current = true;
+    setOlderFailed(false);
     try {
       if (threadRootID === null) {
         const page = await api.messages(chatID, {
@@ -201,6 +204,8 @@ export function useConversation(
         }));
         setHasOlder(page.next_before_seq != null);
       }
+    } catch {
+      setOlderFailed(true);
     } finally {
       loadingOlder.current = false;
     }
@@ -257,30 +262,58 @@ export function useConversation(
 
   // Drafts: local copy at once, server mirror after a pause in typing.
   const [body, setBody] = useState("");
-  const draftLoaded = useRef(false);
+  const revision = useRef(0);
+  const [draftError, setDraftError] = useState(false);
+  const pendingWrite = useRef(Promise.resolve());
   useEffect(() => {
     let active = true;
-    void draftStorage.get(chatID, threadRootID).then((draft) => {
-      if (!active) return;
-      setBody(draft.body);
-      draftLoaded.current = true;
-    });
+    let read = 0;
+    const load = () => {
+      if (revision.current) return;
+      const ticket = ++read;
+      void draftStorage
+        .get(chatID, threadRootID)
+        .then((draft) => {
+          if (active && ticket === read && !revision.current)
+            setBody(draft.body);
+        })
+        .catch(() => {
+          if (active) setDraftError(true);
+        });
+    };
+    load();
+    const unsubscribe = subscribeDrafts(load);
     return () => {
       active = false;
+      unsubscribe();
     };
   }, [chatID, threadRootID]);
+  const flushDraft = useCallback(() => {
+    void pendingWrite.current.then(() => syncDraft(api, chatID, threadRootID));
+  }, [api, chatID, threadRootID]);
+  useFocusEffect(
+    useCallback(() => {
+      const sub = AppState.addEventListener("change", (state) => {
+        if (state !== "active") flushDraft();
+      });
+      return () => {
+        sub.remove();
+        flushDraft();
+      };
+    }, [flushDraft]),
+  );
   useEffect(() => {
-    if (!draftLoaded.current) return;
-    const timer = setTimeout(
-      () => void syncDraft(api, chatID, threadRootID, body),
-      600,
-    );
+    const timer = setTimeout(flushDraft, 600);
     return () => clearTimeout(timer);
-  }, [api, body, chatID, threadRootID]);
+  }, [flushDraft, body]);
 
   const changeBody = useCallback(
     (next: string) => {
+      revision.current++;
       setBody(next);
+      pendingWrite.current = saveDraft(chatID, threadRootID, next)
+        .then(() => setDraftError(false))
+        .catch(() => setDraftError(true));
       const now = Date.now();
       if (next && now - lastTyping.current > typingRepeatMs) {
         lastTyping.current = now;
@@ -294,16 +327,14 @@ export function useConversation(
   );
 
   /**
-   * Takes the composer's text (clearing it at once) and returns the step
+   * Captures the composer text and returns the step
    * that queues the message with its files. Media still uploading send
    * later: their bubble waits in the feed until the files are up.
    */
   const takeDraft = useCallback(
     (replyTo: ClientMessage | null, options: { silent?: boolean } = {}) => {
       const content = body.trim();
-      setBody("");
-      lastTyping.current = 0;
-      coordinator.typing(chatID, false, threadRootID);
+      const submitted = revision.current;
       const mentioned = messageMentionFields(content, {
         members,
         presence,
@@ -314,12 +345,18 @@ export function useConversation(
       return {
         content,
         clientMsgID,
+        clear: () => {
+          if (submitted === revision.current) {
+            changeBody("");
+            flushDraft();
+          }
+        },
         deliver: async (files: FileMetadata[]) => {
           if ((!content && !files.length) || (chat && isReadOnly(chat))) return;
           // «Уведомлены N человек из отдела …» under messages of this session.
           if (mentioned.mentioned_department_ids?.length)
             noteSentMessage(clientMsgID);
-          await outbox.enqueue(
+          await outbox.queue(
             chatID,
             {
               client_msg_id: clientMsgID,
@@ -341,7 +378,8 @@ export function useConversation(
       body,
       chat,
       chatID,
-      coordinator,
+      changeBody,
+      flushDraft,
       members,
       outbox,
       presence,
@@ -358,7 +396,9 @@ export function useConversation(
     ) => {
       const content = body.trim();
       if ((!content && !files.length) || (chat && isReadOnly(chat))) return;
-      await takeDraft(replyTo, options).deliver(files);
+      const draft = takeDraft(replyTo, options);
+      await draft.deliver(files);
+      draft.clear();
     },
     [body, chat, takeDraft],
   );
@@ -418,7 +458,14 @@ export function useConversation(
         status.state === "tool" ||
         status.state === "streaming"),
   );
-  const retryOutbox = useCallback(() => void outbox.flush(), [outbox]);
+  const retryOutbox = useCallback(
+    (id: string) => void outbox.retry(id).catch(() => setDraftError(true)),
+    [outbox],
+  );
+  const cancelSend = useCallback(
+    (id: string) => void outbox.cancel(id).catch(() => setDraftError(true)),
+    [outbox],
+  );
 
   /** Leaves the search window for the latest messages. */
   const jumpToLatest = useCallback(() => setFocused(null), []);
@@ -439,6 +486,7 @@ export function useConversation(
     retry:
       threadRootID === null ? loadLatest : () => void threadQuery.refetch(),
     hasOlder,
+    olderFailed,
     loadOlder,
     markRead,
     body,
@@ -449,6 +497,8 @@ export function useConversation(
     edit,
     remove,
     retryOutbox,
+    cancelSend,
+    draftError,
     typingNames,
     typingActions,
     presence,

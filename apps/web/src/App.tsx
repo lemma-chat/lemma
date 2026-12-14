@@ -7,6 +7,8 @@ import {
   type TokenResponse,
   type User,
 } from "@comamessenger/core";
+import { InviteHandoff } from "./auth/InviteHandoff";
+import { useIsMobile } from "./lib/useMediaQuery";
 import { AvatarProvider } from "./ui";
 import { BrowserSessionCoordinator } from "./session";
 import { messageOf } from "./errors";
@@ -49,6 +51,8 @@ export function App() {
     () => new MessengerAPI(apiURL, (request) => sessions.refresh(request)),
     [sessions],
   );
+  const isMobile = useIsMobile();
+  const [joined, setJoined] = useState<string | null>(null);
   const [screen, setScreen] = useState<Screen>("loading");
   const [user, setUserState] = useState<User | null>(null);
   const queryClient = useQueryClient();
@@ -176,7 +180,10 @@ export function App() {
         api={api}
         error={error}
         onError={setError}
-        onAuthenticated={authenticated}
+        onAuthenticated={session => {
+          if (isMobile) setJoined(session.user.id);
+          return authenticated(session);
+        }}
         token={path.split("/").pop() ?? ""}
         workspaceName={workspaceName}
       />
@@ -218,6 +225,7 @@ export function App() {
         onLogout={logout}
         onUserUpdated={setUser}
       />
+      {joined === user.id && <InviteHandoff onClose={() => setJoined(null)} />}
     </AvatarProvider>
   );
 }

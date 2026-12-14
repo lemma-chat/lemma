@@ -127,7 +127,7 @@ func TestComaMailEndToEnd(t *testing.T) {
 	if err := mailer.Send(ctx, orgID, invitation("anna@example.com")); err != nil {
 		t.Fatal(err)
 	}
-	if fake.count() != 1 || fake.sent[0].FromName != "Ромашка через Lemma" || !strings.Contains(fake.sent[0].Text, "Иван приглашает") {
+	if fake.count() != 1 || fake.sent[0].FromName != "Lemma Chat" || !strings.Contains(fake.sent[0].Text, "Иван приглашает") {
 		t.Fatalf("letter = %+v", fake.sent)
 	}
 	status := mailer.ComaStatus(ctx)

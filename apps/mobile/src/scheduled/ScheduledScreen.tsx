@@ -22,7 +22,7 @@ import {
 import { spacing } from "@comamessenger/tokens";
 import { useTheme } from "@/lib/theme";
 import { chatTitle } from "@/chats/ChatRow";
-import { ConnectionBanner } from "@/messenger/ConnectionBanner";
+import { useConnectionNotice } from "@/messenger/useConnectionNotice";
 import { useMessenger } from "@/messenger/MessengerProvider";
 import { Notice } from "@/ui/Notice";
 import { ScreenHeader } from "@/ui/ScreenHeader";
@@ -75,6 +75,7 @@ function ScheduledContent({
   const clock = useClock();
   const when = useWhen();
   const now = useNow(60_000);
+  const connectionNotice = useConnectionNotice();
   const { store } = useMessenger();
   const chats = useStore(store, (state) => state.chats);
   const { query, items } = useChatScheduled(chatID);
@@ -243,14 +244,14 @@ function ScheduledContent({
         backTestID="scheduled-back"
         title={t("scheduledTitle")}
         subtitle={
-          subtitle ? (
+          connectionNotice ??
+          (subtitle ? (
             <Text tone="muted" size={12.5} numberOfLines={1}>
               {subtitle}
             </Text>
-          ) : undefined
+          ) : undefined)
         }
       />
-      <ConnectionBanner />
       {query.isPending ? (
         <ActivityIndicator style={styles.loading} color={theme.muted} />
       ) : error ? (

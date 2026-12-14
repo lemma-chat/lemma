@@ -51,9 +51,15 @@ export const ru = {
   // Invitation
   joinTitle: "Присоединиться",
   displayName: "Отображаемое имя",
-  handle: "Handle",
+  handle: "Никнейм",
+  inviteHandleHint:
+    "Никнейм пишите латиницей, например anna_23. От 2 до 32 символов.",
+  inviteHandleInvalid:
+    "Начните с латинской буквы или цифры. Дальше можно добавить точку, дефис или подчёркивание. Всего от 2 до 32 символов.",
   joinHandleHint: "Так вас будут упоминать: @{handle}",
-  joinHandleTaken: "Handle уже занят",
+  joinDisplayNameInvalid: "Введите имя от 1 до 120 символов. Можно кириллицей.",
+  joinPasswordTooLong: "Слишком длинный пароль. Максимум 1024 байта.",
+  joinHandleTaken: "Этот никнейм уже занят. Выберите другой.",
   passwordMinimumHint: "Минимум {minimum} символов",
   accept: "Принять приглашение",
   invitationInvalidTitle: "Приглашение недействительно",
@@ -77,6 +83,8 @@ export const ru = {
   threadsEmptyHint:
     "Ответьте в треде или подпишитесь на него — он появится здесь.",
   threadsLoadFailed: "Не удалось загрузить список",
+  offlineShort: "Нет сети",
+  reconnectingShort: "Переподключение…",
   realtimeConnecting: "Подключение…",
   offlineCached: "Нет сети — показаны сохранённые данные",
   realtimeReconnecting: "Нет сети, переподключаемся…",
@@ -259,7 +267,10 @@ export const ru = {
   cancelReply: "Отменить ответ",
   deliverySending: "Отправляется",
   retrying: "Повторяем…",
-  notSent: "Не отправлено",
+  cancelSend: "Отменить отправку",
+    queueFailed: "Не удалось сохранить сообщение. Попробуйте ещё раз.",
+    earlierFailed: "Не удалось загрузить предыдущие сообщения",
+    notSent: "Не отправлено",
   threadReplies:
     "{count, plural, =0 {Нет ответов} one {# ответ} few {# ответа} many {# ответов} other {# ответа}}",
   threadTitle: "Тред",
@@ -287,6 +298,8 @@ export const ru = {
   threadOpen: "Открыть тред",
   threadPlaceholder: "Ответить в треде",
   dayAtTime: "{day} в {time}",
+  quoteUnavailable: "Исходное сообщение недоступно",
+  deliveryRead: "Прочитано",
   deliverySent: "Отправлено",
   messageEdit: "Изменить",
   addToImportant: "В важные",

@@ -84,7 +84,7 @@ function deleteFile(uri: string | null | undefined) {
 export function useVoiceRecorder(target: VoiceTarget | undefined) {
   const { t } = useTranslation();
   const { api, user } = useSignedIn();
-  const { outbox, store } = useMessenger();
+  const { outbox } = useMessenger();
   const [phase, setPhase] = useState<RecorderPhase>(idlePhase);
   const [hint, setHint] = useState<string | null>(null);
   const phaseRef = useRef(phase);
@@ -176,14 +176,14 @@ export function useVoiceRecorder(target: VoiceTarget | undefined) {
         return;
       }
       try {
-        queueVoice({ api, outbox, store, userID: user.id }, { ...take, ...to });
+        queueVoice({ api, outbox, userID: user.id }, { ...take, ...to });
         to.onQueued?.();
       } catch {
         deleteFile(take.uri);
         showHint(t("voiceRecordFailed"));
       }
     },
-    [api, outbox, showHint, store, t, user.id],
+    [api, outbox, showHint, t, user.id],
   );
 
   const start = useCallback(async () => {

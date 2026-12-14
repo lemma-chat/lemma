@@ -3,6 +3,7 @@ package http
 import (
 	"errors"
 	standardhttp "net/http"
+	"strconv"
 
 	"github.com/comamessenger/comamessenger/core/internal/userstate"
 	"github.com/go-chi/chi/v5"
@@ -85,7 +86,17 @@ func (h *identityHandlers) deleteDraft(w standardhttp.ResponseWriter, r *standar
 		root = &value
 	}
 	auth := authFromContext(r.Context())
-	if _, err := h.userState.DeleteDraft(r.Context(), auth.User, auth.Identity.SessionID, chi.URLParam(r, "chatID"), root); err != nil {
+	var expected *int
+	if r.URL.Query().Has("expected_version") {
+		value, err := strconv.ParseInt(r.URL.Query().Get("expected_version"), 10, 32)
+		if err != nil || value < 0 {
+			h.writeError(w, r, standardhttp.StatusUnprocessableEntity, "validation_failed", "expected_version must be a non-negative integer.")
+			return
+		}
+		version := int(value)
+		expected = &version
+	}
+	if _, err := h.userState.DeleteDraft(r.Context(), auth.User, auth.Identity.SessionID, chi.URLParam(r, "chatID"), root, expected); err != nil {
 		h.userStateError(w, r, err)
 		return
 	}

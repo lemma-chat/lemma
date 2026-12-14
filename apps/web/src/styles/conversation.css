@@ -996,15 +996,17 @@
     display: none;
   }
   .message__toolbar .ui-button {
-    width: 32px;
-    height: 32px;
+    width: 44px;
+    height: 44px;
     color: var(--coma-faint);
   }
   .message-image {
     max-width: 100%;
   }
-  .reaction-chip {
-    min-height: 28px;
+  .reaction-chip,
+  .message__retry {
+    min-width: 44px;
+    min-height: 44px;
   }
   .thread-panel--page .thread-panel__scroll {
     padding: 12px 8px;
@@ -1042,7 +1044,15 @@
   gap: 3px;
   align-self: center;
 }
+.message-receipt {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  color: var(--coma-primary);
+}
 .message__marks--gutter {
+  flex-wrap: wrap;
+  justify-content: center;
   align-self: start;
   margin-top: 4px;
 }
@@ -1207,4 +1217,79 @@
     animation: none;
     opacity: 0.7;
   }
+}
+
+.send-error,
+.history-retry {
+  padding: 8px 12px;
+  text-align: center;
+  color: var(--coma-danger);
+  font-size: 13px;
+}
+@media (max-width: 640px), (pointer: coarse) {
+  .voice-message__rate,
+  .voice-message__play,
+  .reaction-chip,
+  .message__toolbar .ui-button {
+    min-height: 44px;
+    min-width: 44px;
+  }
+  /* Keep the controls side by side. Starting playback must not resize
+     the row or put the seek target on top of the speed button. */
+  .voice-message__body {
+    position: relative;
+  }
+  .voice-message__body:has(.voice-message__rate) {
+    padding-inline-end: 50px;
+  }
+  .voice-message__wave {
+    height: 44px;
+    margin-block: -9px -11px;
+  }
+  .voice-message__rate {
+    position: absolute;
+    inset-inline-end: 0;
+    top: 50%;
+    transform: translateY(-50%);
+    padding: 0;
+    border-radius: 50%;
+  }
+  .voice-message__meta {
+    min-height: 18px;
+  }
+  .message__delivery {
+    flex-wrap: wrap;
+  }
+}
+
+.scroll-latest {
+  min-height: 44px;
+}
+.scroll-latest.scroll-return {
+  bottom: 68px;
+  background: var(--coma-surface);
+  color: var(--coma-foreground);
+  border-color: var(--coma-border);
+}
+
+.invite-handoff {
+  display: grid;
+  gap: 12px;
+  font-size: 15px;
+  line-height: 1.45;
+}
+.invite-handoff p {
+  margin: 0;
+}
+.invite-handoff strong {
+  user-select: all;
+  overflow-wrap: anywhere;
+}
+.invite-handoff a {
+  color: var(--coma-primary);
+  text-decoration: underline;
+}
+.invite-handoff > button,
+.invite-handoff > a {
+  min-height: 44px;
 }

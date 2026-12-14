@@ -2,6 +2,14 @@ import { defineCatalog } from "../i18n/catalog";
 
 export const authCatalog = defineCatalog(
   {
+    browserJoined: "Вы в браузере",
+    browserVoice:
+      "Здесь можно читать и писать сообщения. Для записи голосовых откройте приложение Lemma. Войдите с почтой и паролем, которые только что использовали. Адрес пространства",
+    openLemma: "Открыть Lemma",
+    stayInBrowser: "Остаться здесь",
+    installAndroid: "Как установить Lemma на Android",
+    installIOS:
+      "Для установки на iPhone понадобится приглашение в бета-тест Lemma и приложение",
     signIn: "Вход",
     workspaceLead: "{workspace} · рабочее пространство Lemma",
     authFooter: "Lemma · self-hosted",
@@ -53,14 +61,27 @@ export const authCatalog = defineCatalog(
     bootstrapTokenRejectedHint:
       "Скопируйте значение целиком: на сервере выполните grep BOOTSTRAP_TOKEN .env в каталоге установки. Введённые данные сохранены.",
     joinTitle: "Присоединиться",
-    joinHandleHint: "Так вас будут упоминать: @{handle}",
-    joinHandleTaken: "Handle уже занят",
+    joinDisplayNameInvalid: "Введите имя длиной от 1 до 120 символов.",
+    joinHandleHint:
+      "Никнейм пишите латиницей, например anna_23. От 2 до 32 символов.",
+    joinHandleInvalid:
+      "Начните с латинской буквы или цифры. Дальше можно добавить точку, дефис или подчёркивание. Всего от 2 до 32 символов.",
+    joinHandleTaken: "Этот никнейм уже занят. Выберите другой.",
+    joinPasswordTooLong: "Пароль слишком длинный. Сократите его до 1024 байт.",
     invitationInvalidTitle: "Приглашение недействительно",
     invitationInvalidText:
-      "Срок действия истёк или ссылку отозвал администратор. Попросите пригласившего отправить новое.",
+      "Срок действия истёк, ссылку уже использовали или отозвали. Если у вас несколько писем, откройте последнее.",
     goToLogin: "Перейти ко входу",
   },
   {
+    browserJoined: "You’re in the browser",
+    browserVoice:
+      "You can read and write here. To record voice messages, open the Lemma app and sign in with the same email and password. Your workspace address is",
+    openLemma: "Open Lemma",
+    stayInBrowser: "Stay here",
+    installAndroid: "How to install Lemma on Android",
+    installIOS:
+      "To install Lemma on iPhone you need a Lemma beta invitation and",
     signIn: "Sign in",
     workspaceLead: "{workspace} · Lemma workspace",
     authFooter: "Lemma · self-hosted",
@@ -70,7 +91,8 @@ export const authCatalog = defineCatalog(
     hidePassword: "Hide password",
     recoveryLead: "We will email a password reset link to your work address.",
     recoverySentTitle: "If the address is registered, the email is on its way",
-    recoverySentHint: "The link is valid for 60 minutes. Check your spam folder.",
+    recoverySentHint:
+      "The link is valid for 60 minutes. Check your spam folder.",
     recoverySendAgain: "Send again",
     recoveryUnavailableTitle: "Contact your administrator",
     recoveryUnavailableText:
@@ -89,7 +111,8 @@ export const authCatalog = defineCatalog(
     resetExpiredHint: "Request a new link — it is valid for 60 minutes.",
     resetRequestNew: "Request a new link",
     resetDoneTitle: "Password changed",
-    resetDoneText: "All other sessions were signed out. Sign in with the new password.",
+    resetDoneText:
+      "All other sessions were signed out. Sign in with the new password.",
     bootstrapLeadLong:
       "The server is not set up yet. Enter the organization and the owner — they get every permission and can invite the rest.",
     bootstrapTokenLabel: "Bootstrap token",
@@ -112,11 +135,16 @@ export const authCatalog = defineCatalog(
     bootstrapTokenRejectedHint:
       "Copy the whole value: run grep BOOTSTRAP_TOKEN .env in the installation directory on the server. Your input is preserved.",
     joinTitle: "Join",
-    joinHandleHint: "This is how people will mention you: @{handle}",
+    joinDisplayNameInvalid: "Enter a name between 1 and 120 characters.",
+    joinHandleHint:
+      "Use 2–32 characters in the Latin alphabet, for example anna_23.",
+    joinHandleInvalid:
+      "Start with a Latin letter or digit. Dots, hyphens and underscores are allowed after the first character. Use 2–32 characters.",
+    joinPasswordTooLong: "This password is too long. Use at most 1024 bytes.",
     joinHandleTaken: "This handle is already taken",
     invitationInvalidTitle: "This invitation is no longer valid",
     invitationInvalidText:
-      "It has expired or was revoked by an administrator. Ask the person who invited you to send a new one.",
+      "This link has expired, was already used or was revoked. If you received multiple emails, open the latest one.",
     goToLogin: "Go to sign in",
   },
 );

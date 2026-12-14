@@ -16,7 +16,7 @@ import { useStore } from "zustand";
 import {
   buildChatSlot,
   hasTask,
-  messagePlainText,
+  quotePreview,
   nextPinIndex,
   pendingSummary,
   selectSlotItem,
@@ -51,11 +51,12 @@ const lastSlots = new Map<string, Slot>();
 
 /** Pinned messages with their text, in the order the server gives them. */
 function useSlotPins(chatID: string, enabled: boolean) {
+  const { t, i18n } = useTranslation();
   const { api } = useSignedIn();
   const { store } = useMessenger();
   return useQuery({
     // Under ["pins", chatID]: pinning and unpinning invalidate it too.
-    queryKey: ["pins", chatID, "slot"],
+    queryKey: ["pins", chatID, "slot", i18n.language],
     staleTime: 30_000,
     enabled,
     queryFn: async (): Promise<SlotPin[]> => {
@@ -65,8 +66,9 @@ function useSlotPins(chatID: string, enabled: boolean) {
           const loaded = store
             .getState()
             .messages[chatID]?.find((item) => item.id === pin.message_id);
-          let message: Pick<Message, "body" | "task" | "files"> | undefined =
-            loaded;
+          let message:
+            | Pick<Message, "body" | "task" | "files" | "deleted_at">
+            | undefined = loaded;
           if (!message)
             try {
               const context = await api.messageContext(pin.message_id, 0);
@@ -76,13 +78,16 @@ function useSlotPins(chatID: string, enabled: boolean) {
             } catch {
               message = undefined;
             }
-          const text = message?.task
-            ? message.task.title
-            : message
-              ? messagePlainText(message.body).trim() ||
-                message.files[0]?.name ||
-                ""
-              : "";
+          const text =
+            message?.task && !message.deleted_at
+              ? message.task.title
+              : message
+                ? quotePreview(message, {
+                    deleted: t("previewDeleted"),
+                    attachment: t("previewAttachment"),
+                    voice: t("voiceMessage"),
+                  })
+                : "";
           return { messageID: pin.message_id, text };
         }),
       );

@@ -17,6 +17,7 @@ import {
   applySavedChange,
   chatEventEffect,
   createUnreadRefresher,
+  restoreSnapshot,
   isRequestEvent,
   parseReminderEvent,
   refreshesUnread,
@@ -36,7 +37,7 @@ import { setLocale } from "@/i18n";
 import { applyThemePreference } from "@/lib/theme";
 import { createAppStore } from "./appStore";
 import { cacheStorage, checkpointStorage, outboxStorage } from "@/lib/database";
-import { hydrateDrafts } from "@/lib/drafts";
+import { refreshDrafts } from "@/lib/drafts";
 import { reactionsKey } from "@/conversation/reactions";
 import { invalidateChatDetails } from "@/chatinfo/queries";
 import { usePushNotifications } from "@/push/usePushNotifications";
@@ -113,36 +114,44 @@ export function MessengerProvider({ children }: { children: ReactNode }) {
   const hydration = useRef<Promise<void>>(Promise.resolve());
   const reloadTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  const reload = useCallback(async () => {
-    await hydration.current;
-    try {
-      const [chats, unread, pinned, chatFolders] = await Promise.all([
-        api.chats(),
-        api.unread(),
-        api.pinnedChats(),
-        // Folders are an extra; the chat list still loads without them.
-        api.chatFolders().catch(() => null),
-      ]);
-      store.getState().replaceChats(chats);
-      store.getState().setUnread(unread);
-      setPinnedChatIDs(pinned);
-      if (chatFolders) setFolders(chatFolders);
-      setChatError("");
-      setStale(false);
-      void cacheShell({
-        chats,
-        unread,
-        pinnedChatIDs: pinned,
-        folders: chatFolders ?? foldersRef.current,
-      }).catch(() => undefined);
-    } catch (cause) {
-      // Saved data stays on screen when the network is the only problem.
-      if (hydrated.current && isNetworkError(cause)) setStale(true);
-      else setChatError(messageOf(cause));
-    } finally {
-      setChatLoading(false);
-    }
-  }, [api, store]);
+  const reload = useCallback(
+    async (watermark?: number) => {
+      await hydration.current;
+      try {
+        const [chats, unread, pinned, chatFolders] = await Promise.all([
+          api.chats(),
+          api.unread(),
+          api.pinnedChats(),
+          // Folders are an extra; the chat list still loads without them.
+          api.chatFolders().catch(() => null),
+        ]);
+        if (typeof watermark === "number")
+          await restoreSnapshot(api, store, watermark, chats, unread);
+        else {
+          store.getState().replaceChats(chats);
+          store.getState().setUnread(unread);
+        }
+        setPinnedChatIDs(pinned);
+        if (chatFolders) setFolders(chatFolders);
+        setChatError("");
+        setStale(false);
+        void cacheShell({
+          chats,
+          unread,
+          pinnedChatIDs: pinned,
+          folders: chatFolders ?? foldersRef.current,
+        }).catch(() => undefined);
+      } catch (cause) {
+        // Saved data stays on screen when the network is the only problem.
+        if (hydrated.current && isNetworkError(cause)) setStale(true);
+        else setChatError(messageOf(cause));
+        if (typeof watermark === "number") throw cause;
+      } finally {
+        setChatLoading(false);
+      }
+    },
+    [api, store],
+  );
 
   const scheduleReload = useCallback(() => {
     if (reloadTimer.current !== null) clearTimeout(reloadTimer.current);
@@ -295,8 +304,6 @@ export function MessengerProvider({ children }: { children: ReactNode }) {
             return applied || profileEvent;
           },
           resync: async (watermark) => {
-            const active = store.getState().activeChatID;
-            store.getState().resetDurable(watermark);
             void queryClient.invalidateQueries({
               queryKey: scheduledKey(user.id),
             });
@@ -306,12 +313,10 @@ export function MessengerProvider({ children }: { children: ReactNode }) {
             void queryClient.invalidateQueries({
               queryKey: ["polls", user.id],
             });
-            await reload();
-            if (active) {
-              const page = await api.messages(active, { limit: 50 });
-              store.getState().replaceMessages(active, page.messages);
-            }
+            await reload(watermark);
           },
+          peerRead: store.getState().applyPeerRead,
+          reconnected: () => unreadRefresher.request(),
           typing: (frame) =>
             store
               .getState()
@@ -410,6 +415,7 @@ export function MessengerProvider({ children }: { children: ReactNode }) {
             store.getState().reconcile(message);
             scheduleReload();
           },
+          cancelled: store.getState().cancelled,
           retrying: store.getState().retrying,
           failed: store.getState().failed,
         },
@@ -472,10 +478,7 @@ export function MessengerProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     void reload();
-    void api
-      .drafts()
-      .then(hydrateDrafts)
-      .catch(() => undefined);
+    void refreshDrafts(api).catch(() => undefined);
     void api
       .preferences()
       .then((preferences) => {

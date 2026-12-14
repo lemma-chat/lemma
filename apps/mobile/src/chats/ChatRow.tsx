@@ -2,6 +2,8 @@ import { memo } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 import {
   BellOff,
+  Check,
+  CheckCheck,
   MessageCircleCheck,
   Pin,
   SquareCheck,
@@ -11,6 +13,7 @@ import {
   activeAway,
   avatarBadge,
   currentAway,
+  outgoingPreview,
   chatAvatarSource,
   chatPreview,
   chatRequestBadge,
@@ -38,6 +41,7 @@ export function chatTitle(chat: Chat, fallback: string): string {
 export const ChatRow = memo(function ChatRow({
   chat,
   ownID,
+  peerReadSeq,
   unreadCount,
   mentionCount,
   presence,
@@ -53,6 +57,7 @@ export const ChatRow = memo(function ChatRow({
 }: {
   chat: Chat;
   ownID: string;
+  peerReadSeq?: number;
   unreadCount: number;
   mentionCount: number;
   presence?: Presence;
@@ -85,6 +90,10 @@ export const ChatRow = memo(function ChatRow({
       : null;
   const online =
     chat.kind === "direct" && !agent && presence === "online" && !away;
+  const status = draft?.trim()
+    ? null
+    : outgoingPreview(chat, ownID, peerReadSeq);
+  const Receipt = status === "read" ? CheckCheck : Check;
   const preview = chatPreview(chat, ownID, {
     you: t("previewYou"),
     deleted: t("previewDeleted"),
@@ -140,6 +149,7 @@ export const ChatRow = memo(function ChatRow({
     draftText
       ? `${t("draftLabel")}: ${draftText}`
       : `${preview.sender}${preview.text}`,
+    status === "read" ? t("deliveryRead") : status ? t("deliverySent") : "",
     time,
   ]
     .filter(Boolean)
@@ -197,6 +207,12 @@ export const ChatRow = memo(function ChatRow({
                 {t("agentTag")}
               </Text>
             </View>
+          )}
+          {status && (
+            <Receipt
+              size={16}
+              color={status === "read" ? theme.primary : theme.muted}
+            />
           )}
           <Text size={12} tone="muted">
             {time}

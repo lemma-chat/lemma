@@ -4,6 +4,8 @@ import {
   AlertCircle,
   Bell,
   BellRing,
+  Check,
+  CheckCheck,
   Clock3,
   Copy,
   CornerUpLeft,
@@ -24,7 +26,9 @@ import {
 } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import {
+  groupReactions,
   canMakeTask,
+  typingScope,
   compactUUID,
   decodeMentions,
   encodeMentions,
@@ -93,7 +97,8 @@ export type MessageRowProps = {
   canPin?: boolean;
   onReply(): void;
   onJump(id: string): void;
-  onRetry(): void;
+  onRetry(id: string): void;
+  onCancelSend?(id: string): void;
   onThread(): void;
   onChanged(value: Message): void;
   onPinnedChanged?(): void;
@@ -118,6 +123,7 @@ export function MessageRow({
   onReply,
   onJump,
   onRetry,
+  onCancelSend,
   onThread,
   onChanged,
   onPinnedChanged,
@@ -147,9 +153,11 @@ export function MessageRow({
   const toolbarRef = useRef<HTMLDivElement>(null);
   const mobileMenuRef = useRef<HTMLButtonElement>(null);
   const reactionsQuery = useQuery({
-    queryKey: ["message-reactions", message.id],
-    queryFn: () => api.reactions(message.id),
-    staleTime: 15_000,
+    queryKey: ["message-reactions", message.id, "summary", message.reaction_summary],
+    queryFn: async () => groupReactions(await api.reactions(message.id), user.id),
+    initialData: message.reaction_summary,
+    staleTime: message.reaction_summary ? Infinity : 15_000,
+    enabled: !message.deleted_at && (!message.delivery || message.delivery === "sent"),
   });
   const replyQuery = useQuery({
     queryKey: ["message-context", message.reply_to_id],
@@ -190,19 +198,7 @@ export function MessageRow({
   // With a card the body is the server-generated text fallback of that card.
   const hideBody = Boolean(blocks?.card);
 
-  const reactionGroups = Object.entries(
-    (reactionsQuery.data ?? []).reduce<Record<string, { count: number; own: boolean }>>(
-      (groups, reaction) => {
-        const current = groups[reaction.emoji] ?? { count: 0, own: false };
-        groups[reaction.emoji] = {
-          count: current.count + 1,
-          own: current.own || reaction.actor_id === user.id,
-        };
-        return groups;
-      },
-      {},
-    ),
-  );
+  const reactionGroups = reactionsQuery.data ?? [];
 
   function closeOverlays() {
     setMenuOpen(false);
@@ -211,12 +207,12 @@ export function MessageRow({
   async function toggleReaction(emoji: string) {
     closeOverlays();
     const ownReaction = (reactionsQuery.data ?? []).some(
-      (reaction) => reaction.emoji === emoji && reaction.actor_id === user.id,
+      (reaction) => reaction.emoji === emoji && reaction.own,
     );
     try {
       if (ownReaction) await api.unreact(message.id, emoji);
       else await api.react(message.id, emoji);
-      await reactionsQuery.refetch();
+      await queryClient.invalidateQueries({queryKey:["message-reactions", message.id]});
     } catch {
       toast({ message: t("actionFailed"), tone: "danger" });
     }
@@ -340,9 +336,26 @@ export function MessageRow({
   const shownStar = saved && !message.deleted_at;
   // The reader's own reminder: a bell only they see.
   const shownBell = Boolean(reminder) && !message.deleted_at;
+  const shownReceipt = own && persisted && !message.deleted_at;
+  const read = useStore(
+    store,
+    (state) =>
+      shownReceipt &&
+      message.created_seq > 0 &&
+      message.created_seq <=
+        (state.peerReads[typingScope(message.chat_id, message.thread_root_id)] ?? 0),
+  );
+  const Receipt = read ? CheckCheck : Check;
   const marks =
-    shownPin || shownStar || shownBell ? (
+    shownPin || shownStar || shownBell || shownReceipt ? (
       <>
+        {shownReceipt && (
+          <Receipt
+            className="message-receipt"
+            role="img"
+            aria-label={t(read ? "deliveryRead" : "deliverySent")}
+          />
+        )}
         {shownPin && (
           <Pin className="message__pinned" role="img" aria-label={t("pinnedMark")} />
         )}
@@ -404,6 +417,7 @@ export function MessageRow({
         marks={marks}
         replyAuthor={replyAuthor}
         resolvedReply={resolvedReply}
+        quoteUnavailable={!resolvedReply && !replyQuery.isPending}
         onJump={onJump}
       >
         {editing ? (
@@ -477,7 +491,7 @@ export function MessageRow({
         {!message.deleted_at && <AgentWhy provenance={message.agent_provenance} />}
         {reactionGroups.length > 0 && !message.deleted_at && (
           <div className="message__reactions">
-            {reactionGroups.map(([emoji, group]) => (
+            {reactionGroups.map(({emoji, ...group}) => (
               <button
                 type="button"
                 key={emoji}
@@ -545,9 +559,12 @@ export function MessageRow({
               <>
                 <AlertCircle aria-hidden="true" />
                 {t("notSent")}
-                <button type="button" className="message__retry" onClick={onRetry}>
+                {message.errorCode !== "idempotency_conflict" && <button type="button" className="message__retry" onClick={() => onRetry(message.client_msg_id || message.id)}>
                   {t("retry")}
-                </button>
+                </button>}
+                {onCancelSend && <button type="button" className="message__retry" onClick={() => onCancelSend(message.client_msg_id || message.id)}>
+                  {t("cancelSend")}
+                </button>}
               </>
             )}
           </span>

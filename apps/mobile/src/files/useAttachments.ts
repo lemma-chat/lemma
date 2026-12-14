@@ -52,7 +52,7 @@ export function useAttachments(api: MessengerAPI, scope?: string) {
   /** Empties the composer; the uploads go on for whoever took them. */
   const detach = useCallback(() => {
     const taken = items;
-    setIDs([]);
+    setIDs(current => current.filter(id => !taken.some(item => item.id === id)));
     return taken;
   }, [items]);
 

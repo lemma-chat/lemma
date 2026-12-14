@@ -1,10 +1,18 @@
 import { APIError, type MessengerAPI } from "./api";
-import type { DurableEvent, MessageTask, RealtimeState } from "./types";
+import type {
+  DurableEvent,
+  MessageTask,
+  PeerReadFrame,
+  RealtimeState,
+} from "./types";
 import { parseMessageTask, taskUpdateRefreshesUnread } from "./tasks";
 import type { TypingAction } from "./presenceText";
 
 /** How often a connected client confirms it is still here (TTL is 60s). */
 export const presenceRefreshMs = 25_000;
+
+/** A token refresh or a brief foreground reconnect should be invisible. */
+export const connectionNoticeDelayMs = 2_000;
 
 /**
  * Optional protocol additions a server announces in HelloFrame.features. A
@@ -152,9 +160,14 @@ export class RealtimeCoordinator {
   private socket: SocketLike | null = null;
   private stopped = true;
   private reconnectAttempt = 0;
+  private hadHello = false;
   private passwordChangeRequired = false;
   private ackTimer: ReturnType<typeof setTimeout> | null = null;
   private lastAck = 0;
+  private pendingAck = 0;
+  private retryTimer: ReturnType<typeof setTimeout> | null = null;
+  private generation = 0;
+  private resyncing: Promise<void> | null = null;
   private ackInterval = 1000;
   private ackBatch = 50;
   private active = {
@@ -173,6 +186,7 @@ export class RealtimeCoordinator {
       state(value: RealtimeState): void;
       event(value: DurableEvent): boolean;
       resync(highWatermark: number): Promise<void>;
+      peerRead?(value: PeerReadFrame): void;
       typing?(value: Record<string, unknown>): void;
       presence?(value: Record<string, unknown>): void;
       presenceSnapshot?(value: Record<string, unknown>): void;
@@ -184,11 +198,13 @@ export class RealtimeCoordinator {
        * requests and reminders until it lists them.
        */
       features?(value: readonly string[]): void;
+      reconnected?(): void;
       passwordChangeRequired?(): void;
       sessionExpired?(): void;
     },
   ) {}
   start(): void {
+    if (!this.stopped) return;
     this.stopped = false;
     void this.connect(false);
   }
@@ -201,7 +217,11 @@ export class RealtimeCoordinator {
   }
   stop(): void {
     this.stopped = true;
+    this.generation++;
+    if (this.retryTimer) clearTimeout(this.retryTimer);
+    this.retryTimer = null;
     this.socket?.close();
+    this.socket = null;
     // Null it too: a stale handle makes scheduleAck skip every later ACK
     // and the server closes the socket with 4008 ack timeout.
     if (this.ackTimer) clearTimeout(this.ackTimer);
@@ -256,15 +276,19 @@ export class RealtimeCoordinator {
   }
   private async connect(reconnect: boolean): Promise<void> {
     if (this.stopped) return;
+    const generation = ++this.generation;
     this.callbacks.state(reconnect ? "reconnecting" : "connecting");
     try {
       if (!this.api.token()) await this.api.refresh();
       const checkpoint = await this.storage.get();
+      if (this.stopped || generation !== this.generation) return;
+      this.lastAck = this.pendingAck = checkpoint;
       const socket = this.sockets(this.api.websocketURL());
       const socketToken = this.api.token();
       this.passwordChangeRequired = false;
       this.socket = socket;
       socket.onopen = () => {
+        if (this.socket !== socket) return;
         this.callbacks.state("authenticating");
         socket.send(
           JSON.stringify({
@@ -275,8 +299,16 @@ export class RealtimeCoordinator {
           }),
         );
       };
-      socket.onmessage = (raw) => void this.receive(raw.data);
+      socket.onmessage = (raw) => {
+        if (this.socket === socket) void this.receive(raw.data, socket);
+      };
       socket.onclose = (event) => {
+        if (this.socket !== socket) return;
+        this.socket = null;
+        if (this.ackTimer) clearTimeout(this.ackTimer);
+        this.ackTimer = null;
+        if (this.presenceTimer) clearInterval(this.presenceTimer);
+        this.presenceTimer = null;
         this.callbacks.ephemeralReset?.();
         if (this.stopped) return;
         if (event.code === 4001) {
@@ -287,38 +319,47 @@ export class RealtimeCoordinator {
         const delay =
           Math.min(30000, 500 * 2 ** this.reconnectAttempt++) +
           Math.random() * 350;
-        setTimeout(() => void this.connect(true), delay);
+        // The server closes right after resync_required. Wait for the new
+        // snapshot and checkpoint before authenticating another socket.
+        const retry = () => {
+          if (generation === this.generation && !this.stopped)
+            this.retryTimer = setTimeout(() => void this.connect(true), delay);
+        };
+        if (this.resyncing) void this.resyncing.then(retry);
+        else retry();
       };
     } catch (cause) {
-      if (this.stopped) return;
+      if (this.stopped || generation !== this.generation) return;
       // A rejected refresh ends the session; retrying would loop forever.
       if (cause instanceof APIError && cause.status === 401) {
         this.callbacks.state("session_expired");
         this.callbacks.sessionExpired?.();
         return;
       }
-      setTimeout(() => void this.connect(true), 1000);
+      this.retryTimer = setTimeout(() => void this.connect(true), 1000);
     }
   }
   private async reauthenticate(expiredToken: string | null): Promise<void> {
     if (this.stopped) return;
+    const generation = this.generation;
     this.callbacks.state("reconnecting");
     try {
       // Another tab may already have refreshed and broadcast a newer token.
       // Never erase that token in response to an older socket expiring.
       if (this.api.clearToken(expiredToken)) await this.api.refresh();
-      if (!this.stopped) void this.connect(true);
+      if (!this.stopped && generation === this.generation)
+        void this.connect(true);
     } catch (cause) {
-      if (this.stopped) return;
+      if (this.stopped || generation !== this.generation) return;
       if (cause instanceof APIError && cause.status === 401) {
         this.callbacks.state("session_expired");
         this.callbacks.sessionExpired?.();
         return;
       }
-      setTimeout(() => void this.connect(true), 1000);
+      this.retryTimer = setTimeout(() => void this.connect(true), 1000);
     }
   }
-  private async receive(raw: string): Promise<void> {
+  private async receive(raw: string, socket: SocketLike): Promise<void> {
     const frame = JSON.parse(raw) as Record<string, unknown>;
     if (frame.op === "hello") {
       this.reconnectAttempt = 0;
@@ -328,14 +369,16 @@ export class RealtimeCoordinator {
         Array.isArray(frame.features) ? frame.features.map(String) : [],
       );
       this.callbacks.features?.([...this.features]);
+      if (this.hadHello) this.callbacks.reconnected?.();
+      this.hadHello = true;
       if (this.presenceState) {
         this.send({ op: "presence", state: this.presenceState });
         this.keepPresence();
       }
+      const checkpoint = await this.storage.get();
+      if (this.socket !== socket) return;
       this.callbacks.state(
-        Number(frame.current_seq) > (await this.storage.get())
-          ? "backlog"
-          : "live",
+        Number(frame.current_seq) > checkpoint ? "backlog" : "live",
       );
       this.subscribe(this.active.chatID, this.active.threadRootID);
       return;
@@ -343,6 +386,7 @@ export class RealtimeCoordinator {
     if (frame.op === "event") {
       const event = frame as unknown as DurableEvent;
       if (this.callbacks.event(event)) await this.storage.set(event.seq);
+      if (this.socket !== socket) return;
       this.scheduleAck(event.seq);
       this.callbacks.state("live");
       return;
@@ -350,9 +394,15 @@ export class RealtimeCoordinator {
     if (frame.op === "resync_required") {
       this.callbacks.state("resync_required");
       const high = Number(frame.current_seq);
-      await this.callbacks.resync(high);
-      await this.storage.set(high);
-      this.socket?.close();
+      this.resyncing = this.callbacks
+        .resync(high)
+        .then(() => this.storage.set(high))
+        // Keep the old checkpoint on failure, so reconnect retries the snapshot.
+        .catch(() => undefined)
+        .finally(() => {
+          this.resyncing = null;
+          if (this.socket === socket) socket.close();
+        });
       return;
     }
     if (frame.op === "error" && frame.code === "password_change_required") {
@@ -361,6 +411,16 @@ export class RealtimeCoordinator {
       this.callbacks.passwordChangeRequired?.();
       return;
     }
+    if (
+      frame.op === "receipt.read" &&
+      typeof frame.chat_id === "string" &&
+      (frame.thread_root_id === null ||
+        typeof frame.thread_root_id === "string") &&
+      typeof frame.peer_read_seq === "number" &&
+      Number.isSafeInteger(frame.peer_read_seq) &&
+      frame.peer_read_seq > 0
+    )
+      this.callbacks.peerRead?.(frame as PeerReadFrame);
     if (frame.op === "typing") this.callbacks.typing?.(frame);
     if (frame.op === "presence") this.callbacks.presence?.(frame);
     if (frame.op === "presence.snapshot")
@@ -370,12 +430,18 @@ export class RealtimeCoordinator {
       this.callbacks.messageStreaming?.(frame);
   }
   private scheduleAck(seq: number): void {
-    if (seq - this.lastAck >= this.ackBatch) {
-      this.ack(seq);
+    // A burst shares one timer. Acknowledge the end of the burst, not the
+    // first event that armed it, even if storage writes finish out of order.
+    this.pendingAck = Math.max(this.pendingAck, seq);
+    if (this.pendingAck - this.lastAck >= this.ackBatch) {
+      this.ack(this.pendingAck);
       return;
     }
     if (!this.ackTimer)
-      this.ackTimer = setTimeout(() => this.ack(seq), this.ackInterval);
+      this.ackTimer = setTimeout(
+        () => this.ack(this.pendingAck),
+        this.ackInterval,
+      );
   }
   private ack(seq: number): void {
     if (this.ackTimer) clearTimeout(this.ackTimer);

@@ -73,6 +73,43 @@ func TestLocalEphemeralTypingPresenceAndRateLimit(t *testing.T) {
 	}
 }
 
+func TestPeerReadExcludesEverySessionOfReader(t *testing.T) {
+	pool := testdb.New(t)
+	reader, chatID := seedRealtimeFixture(t, pool)
+	var ownerID string
+	if err := pool.QueryRow(t.Context(), "SELECT id FROM actors WHERE org_id=$1 AND org_role='owner'", reader.OrgID).Scan(&ownerID); err != nil {
+		t.Fatal(err)
+	}
+	hub := NewHub(10)
+	register := func(actor string) *Subscription {
+		sub, err := hub.Register(reader.OrgID, actor, uuid.NewString(), uuid.NewString(), 0)
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(sub.Close)
+		return sub
+	}
+	first, second, peer := register(reader.ActorID), register(reader.ActorID), register(ownerID)
+	service, err := NewEphemeral(slog.Default(), pool, hub, realtimeTestConfig(), config.RedisConfig{Mode: "disabled"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	root := uuid.NewString()
+	service.PeerRead(t.Context(), reader, chatID, &root, 23)
+	var frame peerReadFrame
+	readEphemeral(t, peer, &frame)
+	if frame.Op != "receipt.read" || frame.ChatID != chatID || frame.ThreadRootID == nil || *frame.ThreadRootID != root || frame.PeerReadSeq != 23 {
+		t.Fatalf("peer read = %+v", frame)
+	}
+	for _, sub := range []*Subscription{first, second} {
+		select {
+		case <-sub.Ephemeral():
+			t.Fatal("reader got own receipt")
+		default:
+		}
+	}
+}
+
 func TestAgentStatusAndStreamingRequireRuntimeRun(t *testing.T) {
 	pool := testdb.New(t)
 	member, chatID := seedRealtimeFixture(t, pool)

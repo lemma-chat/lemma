@@ -1,3 +1,6 @@
+import { useQuery } from "@tanstack/react-query";
+import { useStore } from "zustand";
+import { useMessenger } from "@/messenger/MessengerProvider";
 import { memo, useMemo, useRef, type ReactNode } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 import ReanimatedSwipeable, {
@@ -8,6 +11,7 @@ import {
   AlertCircle,
   Bell,
   Check,
+  CheckCheck,
   ChevronRight,
   Clock3,
   CornerUpLeft,
@@ -19,7 +23,8 @@ import {
 } from "lucide-react-native";
 import { useTranslation } from "react-i18next";
 import {
-  messagePlainText,
+  quotePreview,
+  typingScope,
   renderableBlocks,
   type ActionViewer,
   type ChatMember,
@@ -69,7 +74,8 @@ export type MessageBubbleProps = {
   highlighted?: boolean;
   onThread(message: ClientMessage): void;
   onActions(message: ClientMessage): void;
-  onRetry(): void;
+  onRetry(id: string): void;
+  onCancelSend(id: string): void;
   /** Chat members, to name who answered a card and who replied in a thread. */
   members?: ChatMember[];
   /** The reader, to show which card buttons they may press. */
@@ -134,7 +140,7 @@ export function MessageBubble({
   message,
   author,
   placement,
-  quoted,
+  quoted: loadedQuote,
   quotedAuthor,
   showThread,
   pinned = false,
@@ -144,6 +150,7 @@ export function MessageBubble({
   onThread,
   onActions,
   onRetry,
+  onCancelSend,
   onReply,
   members = [],
   viewer,
@@ -153,8 +160,32 @@ export function MessageBubble({
 }: MessageBubbleProps & { onReply?(message: ClientMessage): void }) {
   const { t, i18n } = useTranslation();
   const theme = useTheme();
+  const replyID = message.reply_to_id;
+  const replyQuery = useQuery({
+    queryKey: ["message-context", replyID],
+    queryFn: () => api.messageContext(replyID!, 3),
+    enabled: Boolean(replyID && !loadedQuote && !message.deleted_at),
+    staleTime: 5 * 60_000,
+  });
+  const quoted =
+    loadedQuote ??
+    replyQuery.data?.messages.find(
+      (item) => item.id === replyID && item.chat_id === message.chat_id,
+    );
   const reactions = useReactions(api, message, ownID);
   const own = placement.own;
+  const { store } = useMessenger();
+  const read = useStore(
+    store,
+    (state) =>
+      own &&
+      message.created_seq > 0 &&
+      message.created_seq <=
+        (state.peerReads[
+          typingScope(message.chat_id, message.thread_root_id)
+        ] ?? 0),
+  );
+  const Receipt = read ? CheckCheck : Check;
   // A request («Запрос») is a card: on the surface even when it is the
   // reader's own, as wide as cards are (prototype `.bub.obj`).
   const request =
@@ -245,10 +276,10 @@ export function MessageBubble({
                 />
               ),
             }
-          : own
+          : own && !deleted
             ? {
-                label: t("deliverySent"),
-                icon: <Check size={14} color={muted} />,
+                label: t(read ? "deliveryRead" : "deliverySent"),
+                icon: <Receipt size={16} color={accent} />,
               }
             : null;
   const marks = messageMarks({ pinned, saved, deleted: Boolean(deleted) });
@@ -312,8 +343,8 @@ export function MessageBubble({
       <Text size={11} style={[styles.tabular, styles.photoMetaText]}>
         {time}
       </Text>
-      {own && message.delivery !== "failed" ? (
-        <Check size={13} color="#ffffff" />
+      {own && (!message.delivery || message.delivery === "sent") ? (
+        <Receipt size={16} color="#ffffff" />
       ) : (
         status?.icon
       )}
@@ -421,10 +452,21 @@ export function MessageBubble({
             numberOfLines={1}
             style={{ color: accent }}
           >
-            {quotedAuthor ?? t("reply")}
+            {quotedAuthor ??
+              members.find((member) => member.actor_id === quoted?.actor_id)
+                ?.display_name ??
+              t("reply")}
           </Text>
           <Text size={13} numberOfLines={2} style={{ color: muted }}>
-            {quoted ? messagePlainText(quoted.body) : "…"}
+            {quoted
+              ? quotePreview(quoted, {
+                  deleted: t("previewDeleted"),
+                  attachment: t("previewAttachment"),
+                  voice: t("voiceMessage"),
+                })
+              : replyQuery.isPending
+                ? "…"
+                : t("quoteUnavailable")}
           </Text>
         </View>
       )}
@@ -494,7 +536,6 @@ export function MessageBubble({
               accessibilityRole="button"
               accessibilityState={{ selected: group.own }}
               accessibilityLabel={t("reactionCount", group)}
-              hitSlop={{ top: 10, bottom: 10, left: 3, right: 3 }}
               onPress={() =>
                 void reactions.toggle(group.emoji).catch(() => undefined)
               }
@@ -669,14 +710,24 @@ export function MessageBubble({
           <Text tone="danger" size={13}>
             {t("notSent")}
           </Text>
+          {message.errorCode !== "idempotency_conflict" && (
+            <Pressable
+              accessibilityRole="button"
+              style={styles.retry}
+              onPress={() => onRetry(message.client_msg_id || message.id)}
+            >
+              <Text tone="primary" weight="semibold" size={13}>
+                {t("retry")}
+              </Text>
+            </Pressable>
+          )}
           <Pressable
             accessibilityRole="button"
-            hitSlop={8}
             style={styles.retry}
-            onPress={onRetry}
+            onPress={() => onCancelSend(message.client_msg_id || message.id)}
           >
             <Text tone="primary" weight="semibold" size={13}>
-              {t("retry")}
+              {t("cancelSend")}
             </Text>
           </Pressable>
         </View>
@@ -750,6 +801,9 @@ const styles = StyleSheet.create({
     marginTop: 2,
   },
   chip: {
+    minWidth: 48,
+    minHeight: 48,
+    justifyContent: "center",
     flexDirection: "row",
     alignItems: "center",
     gap: 4,
@@ -767,6 +821,7 @@ const styles = StyleSheet.create({
   },
   chevron: { marginLeft: "auto" },
   failed: {
+    flexWrap: "wrap",
     flexDirection: "row",
     alignItems: "center",
     gap: spacing[1],
@@ -774,7 +829,7 @@ const styles = StyleSheet.create({
   },
   failedOther: { marginLeft: avatarSize + 7 },
   retry: {
-    minHeight: 32,
+    minHeight: 44,
     justifyContent: "center",
     paddingHorizontal: spacing[1],
   },

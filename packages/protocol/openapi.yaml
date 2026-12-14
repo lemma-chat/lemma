@@ -1481,6 +1481,7 @@ paths:
   /api/v1/invitations/{token}/accept:
     post:
       operationId: acceptInvitation
+      description: A duplicate handle returns 422 with code handle_taken. An expired, revoked or consumed invitation returns 410.
       parameters:
         - { name: token, in: path, required: true, schema: { type: string } }
         - { $ref: "#/components/parameters/ClientKind" }
@@ -1496,6 +1497,7 @@ paths:
           }
       responses:
         "201": { $ref: "#/components/responses/Tokens" }
+        "422": { $ref: "#/components/responses/Error" }
         "410": { $ref: "#/components/responses/Error" }
   /api/v1/chats:
     get:
@@ -3514,8 +3516,13 @@ paths:
             in: query,
             schema: { type: string, format: uuid },
           }
+        - name: expected_version
+          in: query
+          description: If present, a newer draft on another device is preserved.
+          schema: { type: integer, minimum: 0 }
       responses:
         "204": { description: Draft is absent. }
+        "409": { $ref: "#/components/responses/Error" }
         "404": { $ref: "#/components/responses/Error" }
         "422": { $ref: "#/components/responses/Error" }
   # --- Phase 6.1 package C: scheduled messages (keep this block together) ---
@@ -5858,6 +5865,7 @@ components:
         - invalid_refresh_token
         - invalid_request
         - invitation_invalid
+        - handle_taken
         - knowledge_conflict
         - knowledge_not_found
         - limit_reached
@@ -6380,6 +6388,8 @@ components:
       $ref: "./schemas/realtime/v1.schema.json#/$defs/DurableEventFrame"
     RealtimeResyncRequiredFrameV1:
       $ref: "./schemas/realtime/v1.schema.json#/$defs/ResyncRequiredFrame"
+    RealtimePeerReadFrameV1:
+      $ref: "./schemas/realtime/v1.schema.json#/$defs/PeerReadFrame"
     RealtimeTypingEventFrameV1:
       $ref: "./schemas/realtime/v1.schema.json#/$defs/TypingEventFrame"
     RealtimePresenceEventFrameV1:
@@ -8987,6 +8997,7 @@ components:
         created_seq: { type: integer, format: int64, minimum: 1 }
         created_at: { type: string, format: date-time }
         deleted: { type: boolean }
+        thread_root_id: { type: [string, "null"], format: uuid }
         voice_duration_ms:
           type: integer
           minimum: 1
@@ -9210,6 +9221,16 @@ components:
           description: >-
             One entry per mentioned department: how many people it notified.
             Same for every reader; clients show the note to the author only.
+        reaction_summary:
+          description: Emoji counts and the current viewer's choices on history and context pages. An empty array means no reactions.
+          type: array
+          items:
+            type: object
+            required: [emoji, count, own]
+            properties:
+              emoji: { type: string }
+              count: { type: integer, minimum: 1 }
+              own: { type: boolean }
         thread_reply_count:
           type: integer
           format: int64
@@ -11390,6 +11411,11 @@ components:
       properties:
         chat_id: { type: string, format: uuid }
         last_read_seq: { type: integer, format: int64, minimum: 0 }
+        peer_read_seq:
+          type: integer
+          format: int64
+          minimum: 0
+          description: Highest position read by another current chat member in this feed. Zero when nobody else has read it.
         unread_count: { type: integer, format: int64, minimum: 0 }
         mention_count: { type: integer, format: int64, minimum: 0 }
         requests_waiting:
@@ -11430,6 +11456,11 @@ components:
         thread_root_id: { type: string, format: uuid }
         chat_id: { type: string, format: uuid }
         last_read_seq: { type: integer, format: int64, minimum: 0 }
+        peer_read_seq:
+          type: integer
+          format: int64
+          minimum: 0
+          description: Highest position read by another current chat member in this feed. Zero when nobody else has read it.
         unread_count: { type: integer, format: int64, minimum: 0 }
         mention_count: { type: integer, format: int64, minimum: 0 }
     UnreadSnapshot:

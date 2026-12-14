@@ -16,6 +16,7 @@ var (
 	ErrRefreshReuse        = errors.New("refresh token reuse detected")
 	ErrUnauthorized        = errors.New("unauthorized")
 	ErrNotFound            = errors.New("not found")
+	ErrHandleTaken         = validationErrorf("handle is already in use")
 	ErrInvitationInvalid   = errors.New("invitation is invalid")
 	ErrForbidden           = errors.New("forbidden")
 	ErrReauthentication    = errors.New("reauthentication failed")

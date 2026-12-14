@@ -3,8 +3,7 @@
 const address =
   /^(https?):\/\/([a-z0-9.-]+|\[[0-9a-f:]+\])(?::(\d{1,5}))?(\/[^?#\s]*)?$/i;
 
-// Plain HTTP is accepted only for development servers on this machine or the
-// Android emulator host; release builds also block it through ATS/cleartext policy.
+// Local HTTP is for the development client only.
 const localHosts = new Set(["localhost", "127.0.0.1", "[::1]", "10.0.2.2"]);
 
 /**
@@ -22,7 +21,8 @@ export function normalizeServerURL(input: string): string | null {
   const [, scheme, host, port, path = ""] = match;
   const protocol = scheme!.toLowerCase();
   const hostname = host!.toLowerCase();
-  if (protocol === "http" && !localHosts.has(hostname)) return null;
+  if (protocol === "http" && (!__DEV__ || !localHosts.has(hostname)))
+    return null;
   if (port !== undefined && (Number(port) < 1 || Number(port) > 65535))
     return null;
   const portSuffix =

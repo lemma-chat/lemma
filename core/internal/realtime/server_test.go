@@ -166,6 +166,27 @@ func TestRealtimeRegisterBeforeWatermarkBarrier(t *testing.T) {
 	}
 }
 
+func TestFirstEventAfterIdleGetsFullAckWindow(t *testing.T) {
+	cfg := realtimeTestConfig()
+	cfg.AckTimeout = 1500 * time.Millisecond
+	harness := newRealtimeHarness(t, cfg)
+	conn, _ := harness.connect(t, 0)
+	defer conn.CloseNow()
+	// The watchdog ticks once a second. Cross its second tick with an
+	// outstanding frame that has been waiting less than the timeout.
+	time.Sleep(1600 * time.Millisecond)
+	harness.createMessage(t, harness.messages, "after idle")
+	first := readEvent(t, conn, 3*time.Second)
+	time.Sleep(600 * time.Millisecond)
+	if err := wsjson.Write(t.Context(), conn, ackFrame{Op: "ack", Seq: first.Seq}); err != nil {
+		t.Fatal(err)
+	}
+	harness.createMessage(t, harness.messages, "still connected")
+	if second := readEvent(t, conn, 3*time.Second); second.Seq <= first.Seq {
+		t.Fatal("missing next event")
+	}
+}
+
 func TestRealtimeSlowConsumerAndShutdownCodes(t *testing.T) {
 	cfg := realtimeTestConfig()
 	cfg.MaxUnackedEvents = 1

@@ -176,3 +176,95 @@ describe("outbox optimistic message", () => {
     expect(delivered).toMatchObject({ id: "server-1", delivery: "sent" });
   });
 });
+
+describe("outbox isolation", () => {
+  function setup() {
+    const api = new MessengerAPI("https://example.test");
+    api.adoptTokens(tokens("alexey", "token"));
+    const storage = memoryStorage([]);
+    const delivered = vi.fn(),
+      optimistic = vi.fn(),
+      cancelled = vi.fn();
+    const outbox = new Outbox(
+      api,
+      storage,
+      { ...callbacks, delivered, optimistic, cancelled },
+      "alexey",
+    );
+    const create = vi
+      .spyOn(api, "createMessage")
+      .mockResolvedValue({ id: "server" } as Awaited<
+        ReturnType<typeof api.createMessage>
+      >);
+    return { storage, create, outbox, delivered, optimistic, cancelled };
+  }
+  it("queues a second chat while the first response is outstanding", async () => {
+    const { create, outbox, delivered } = setup();
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    create.mockImplementationOnce(async () => {
+      await gate;
+      return { id: "one" } as Awaited<ReturnType<typeof create>>;
+    });
+    await outbox.queue("one", queued().input);
+    await vi.waitFor(() => expect(create).toHaveBeenCalledTimes(1));
+    await outbox.queue("two", { ...queued().input, client_msg_id: "m2" });
+    expect(delivered).not.toHaveBeenCalled();
+    release();
+    await vi.waitFor(() => expect(delivered).toHaveBeenCalledTimes(2));
+    expect(create.mock.calls.map((call) => call[0])).toEqual(["one", "two"]);
+  });
+  it("retries only the requested id and cancels the other failure", async () => {
+    const { storage, create, outbox, cancelled } = setup();
+    create
+      .mockRejectedValueOnce(new Error("offline"))
+      .mockRejectedValueOnce(new Error("offline"));
+    await outbox.enqueue("one", queued().input);
+    await outbox.enqueue("two", { ...queued().input, client_msg_id: "m2" });
+    expect(storage.items).toHaveLength(2);
+    await Promise.all([outbox.retry("m1"), outbox.retry("m1")]);
+    expect(create.mock.calls.map((call) => call[1].client_msg_id)).toEqual([
+      "m1",
+      "m2",
+      "m1",
+    ]);
+    await outbox.cancel("m2");
+    await outbox.flush();
+    expect(cancelled).toHaveBeenCalledWith("m2");
+    expect(storage.items).toHaveLength(0);
+    expect(create).toHaveBeenCalledTimes(3);
+  });
+  it("does not create a bubble until the local write succeeds", async () => {
+    const { storage, outbox, optimistic, create } = setup();
+    vi.spyOn(storage, "put").mockRejectedValueOnce(new Error("full"));
+    await expect(outbox.queue("one", queued().input)).rejects.toThrow("full");
+    expect(optimistic).not.toHaveBeenCalled();
+    expect(create).not.toHaveBeenCalled();
+  });
+});
+
+it("retains a failed message when returning to a chat, then removes it on cancellation", async () => {
+  const api = new MessengerAPI("");
+  api.adoptTokens(tokens("alexey", "token"));
+  vi.spyOn(api, "createMessage").mockRejectedValue(new Error("offline"));
+  const store = createMessengerStore();
+  const state = store.getState();
+  const outbox = new Outbox(
+    api,
+    memoryStorage([]),
+    {
+      ...callbacks,
+      optimistic: state.optimistic,
+      failed: state.failed,
+      cancelled: state.cancelled,
+    },
+    "alexey",
+  );
+  await outbox.enqueue("chat", queued().input);
+  state.replaceMessages("chat", []);
+  expect(store.getState().messages.chat?.[0]?.delivery).toBe("failed");
+  await outbox.cancel("m1");
+  expect(store.getState().messages.chat).toEqual([]);
+});

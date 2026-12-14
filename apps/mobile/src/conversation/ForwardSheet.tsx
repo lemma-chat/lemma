@@ -13,7 +13,7 @@ import { useTranslation } from "react-i18next";
 import {
   chatAvatarSource,
   isReadOnly,
-  messagePlainText,
+  quotePreview,
   type Chat,
   type ClientMessage,
 } from "@comamessenger/core";
@@ -31,7 +31,7 @@ import { Text, fonts, maxTextScale } from "@/ui/Text";
  * comment; each chat gets the forwarded message and then the comment.
  */
 export function ForwardSheet({
-  message,
+  message: original,
   authorName,
   chatName,
   onClose,
@@ -48,6 +48,15 @@ export function ForwardSheet({
   const theme = useTheme();
   const { api } = useSignedIn();
   const { store } = useMessenger();
+  const message = useStore(
+    store,
+    (state) =>
+      original &&
+      (state.messages[original.chat_id]?.find(
+        (item) => item.id === original.id,
+      ) ??
+        original),
+  );
   const chatMap = useStore(store, (state) => state.chats);
   const [query, setQuery] = useState("");
   const [selected, setSelected] = useState<string[]>([]);
@@ -69,7 +78,8 @@ export function ForwardSheet({
   }
 
   async function submit() {
-    if (!message || !selected.length || sending) return;
+    if (!message || message?.deleted_at != null || !selected.length || sending)
+      return;
     setSending(true);
     const results = await Promise.all(
       selected.map(async (chatID) => {
@@ -125,8 +135,11 @@ export function ForwardSheet({
         <Pressable
           testID="forward-send"
           accessibilityRole="button"
-          accessibilityState={{ disabled: !selected.length, busy: sending }}
-          disabled={!selected.length || sending}
+          accessibilityState={{
+            disabled: message?.deleted_at != null || !selected.length,
+            busy: sending,
+          }}
+          disabled={message?.deleted_at != null || !selected.length || sending}
           onPress={() => void submit()}
           style={[
             styles.send,
@@ -159,7 +172,11 @@ export function ForwardSheet({
             {chatName ? `${authorName} · ${chatName}` : authorName}
           </Text>
           <Text tone="muted" size={14} numberOfLines={2}>
-            {messagePlainText(message.body)}
+            {quotePreview(message, {
+              deleted: t("previewDeleted"),
+              attachment: t("previewAttachment"),
+              voice: t("voiceMessage"),
+            })}
           </Text>
         </View>
       )}

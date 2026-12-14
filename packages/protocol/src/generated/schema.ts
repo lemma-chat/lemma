@@ -1066,6 +1066,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
+        /** @description A duplicate handle returns 422 with code handle_taken. An expired, revoked or consumed invitation returns 410. */
         post: operations["acceptInvitation"];
         delete?: never;
         options?: never;
@@ -3603,7 +3604,7 @@ export interface components {
             };
         };
         /** @enum {string} */
-        ErrorCode: "ownership_transfer_required" | "action_closed" | "action_conflict" | "already_bootstrapped" | "agent_budget_exceeded" | "agent_confirmation_loosened" | "agent_conflict" | "agent_not_ready" | "agent_configuration_not_found" | "agent_not_found" | "agent_trigger_conflict" | "agent_trigger_not_found" | "architect_budget_exceeded" | "architect_busy" | "architect_connection_required" | "architect_model_error" | "architect_session_expired" | "architect_session_not_found" | "chat_conflict" | "chat_not_found" | "forbidden" | "file_conflict" | "file_not_found" | "idempotency_conflict" | "integration_in_use" | "integration_usage_changed" | "internal_error" | "invalid_credentials" | "invalid_refresh_token" | "invalid_request" | "invitation_invalid" | "knowledge_conflict" | "knowledge_not_found" | "limit_reached" | "message_not_found" | "origin_not_allowed" | "payload_too_large" | "password_change_required" | "push_unavailable" | "rate_limited" | "saved_limit_reached" | "saved_storage_full" | "scheduled_message_closed" | "scheduled_message_not_found" | "scheduled_message_not_retryable" | "service_not_ready" | "session_not_found" | "smtp_not_configured" | "storage_full" | "storage_unavailable" | "email_taken" | "reauthentication_failed" | "token_invalid" | "unauthorized" | "unsupported_format" | "validation_failed" | "version_conflict" | "voice_check_busy" | "voice_check_in_progress" | "webhook_not_found" | "webhook_rejected" | "workspace_not_found" | "chat_archived" | "not_implemented" | "not_member" | "reminder_invalid" | "reminder_limit_reached" | "reminder_not_found" | "request_audience_empty" | "request_audience_unavailable" | "request_change_too_late" | "request_closed" | "request_invalid" | "request_limit_reached" | "request_not_found" | "request_remind_too_soon" | "request_too_many_recipients" | "request_audience_forbidden" | "org_invalid" | "org_name_taken" | "org_cycle" | "org_depth_exceeded" | "org_limit_reached" | "org_version_conflict" | "department_not_found" | "position_not_found" | "department_chat_exists" | "department_chat_invalid" | "task_invalid" | "task_assignee_invalid" | "task_too_many_candidates" | "task_audience_empty" | "task_audience_forbidden" | "task_forbidden" | "task_not_found" | "task_version_conflict" | "task_already_taken" | "task_status_invalid" | "task_limit_reached" | "task_nudge_too_soon" | "poll_invalid" | "poll_not_found" | "poll_closed" | "poll_vote_final" | "poll_limit_reached" | "poll_remind_too_soon" | "away_invalid" | "away_substitute_invalid" | "away_version_conflict";
+        ErrorCode: "ownership_transfer_required" | "action_closed" | "action_conflict" | "already_bootstrapped" | "agent_budget_exceeded" | "agent_confirmation_loosened" | "agent_conflict" | "agent_not_ready" | "agent_configuration_not_found" | "agent_not_found" | "agent_trigger_conflict" | "agent_trigger_not_found" | "architect_budget_exceeded" | "architect_busy" | "architect_connection_required" | "architect_model_error" | "architect_session_expired" | "architect_session_not_found" | "chat_conflict" | "chat_not_found" | "forbidden" | "file_conflict" | "file_not_found" | "idempotency_conflict" | "integration_in_use" | "integration_usage_changed" | "internal_error" | "invalid_credentials" | "invalid_refresh_token" | "invalid_request" | "invitation_invalid" | "handle_taken" | "knowledge_conflict" | "knowledge_not_found" | "limit_reached" | "message_not_found" | "origin_not_allowed" | "payload_too_large" | "password_change_required" | "push_unavailable" | "rate_limited" | "saved_limit_reached" | "saved_storage_full" | "scheduled_message_closed" | "scheduled_message_not_found" | "scheduled_message_not_retryable" | "service_not_ready" | "session_not_found" | "smtp_not_configured" | "storage_full" | "storage_unavailable" | "email_taken" | "reauthentication_failed" | "token_invalid" | "unauthorized" | "unsupported_format" | "validation_failed" | "version_conflict" | "voice_check_busy" | "voice_check_in_progress" | "webhook_not_found" | "webhook_rejected" | "workspace_not_found" | "chat_archived" | "not_implemented" | "not_member" | "reminder_invalid" | "reminder_limit_reached" | "reminder_not_found" | "request_audience_empty" | "request_audience_unavailable" | "request_change_too_late" | "request_closed" | "request_invalid" | "request_limit_reached" | "request_not_found" | "request_remind_too_soon" | "request_too_many_recipients" | "request_audience_forbidden" | "org_invalid" | "org_name_taken" | "org_cycle" | "org_depth_exceeded" | "org_limit_reached" | "org_version_conflict" | "department_not_found" | "position_not_found" | "department_chat_exists" | "department_chat_invalid" | "task_invalid" | "task_assignee_invalid" | "task_too_many_candidates" | "task_audience_empty" | "task_audience_forbidden" | "task_forbidden" | "task_not_found" | "task_version_conflict" | "task_already_taken" | "task_status_invalid" | "task_limit_reached" | "task_nudge_too_soon" | "poll_invalid" | "poll_not_found" | "poll_closed" | "poll_vote_final" | "poll_limit_reached" | "poll_remind_too_soon" | "away_invalid" | "away_substitute_invalid" | "away_version_conflict";
         File: {
             /** Format: uuid */
             id: string;
@@ -4003,6 +4004,15 @@ export interface components {
             min_retained_seq: number;
             /** @enum {string} */
             reason: "event_history_expired";
+        };
+        RealtimePeerReadFrameV1: {
+            /** @enum {string} */
+            op: "receipt.read";
+            /** Format: uuid */
+            chat_id: string;
+            /** Format: uuid */
+            thread_root_id: string | null;
+            peer_read_seq: number;
         };
         RealtimeTypingEventFrameV1: {
             /** @enum {string} */
@@ -5993,6 +6003,8 @@ export interface components {
             /** Format: date-time */
             created_at: string;
             deleted: boolean;
+            /** Format: uuid */
+            thread_root_id?: string | null;
             /** @description Set when the message is a voice recording; lists show "Voice message · 0:14". */
             voice_duration_ms?: number;
         };
@@ -6127,6 +6139,12 @@ export interface components {
             mentioned_department_ids?: string[];
             /** @description One entry per mentioned department: how many people it notified. Same for every reader; clients show the note to the author only. */
             mentioned_departments?: components["schemas"]["MessageDepartmentMention"][];
+            /** @description Emoji counts and the current viewer's choices on history and context pages. An empty array means no reactions. */
+            reaction_summary?: {
+                emoji: string;
+                count: number;
+                own: boolean;
+            }[];
             /**
              * Format: int64
              * @description Number of non-deleted replies when this message is a thread root.
@@ -7492,6 +7510,11 @@ export interface components {
             chat_id: string;
             /** Format: int64 */
             last_read_seq: number;
+            /**
+             * Format: int64
+             * @description Highest position read by another current chat member in this feed. Zero when nobody else has read it.
+             */
+            peer_read_seq?: number;
             /** Format: int64 */
             unread_count: number;
             /** Format: int64 */
@@ -7529,6 +7552,11 @@ export interface components {
             chat_id: string;
             /** Format: int64 */
             last_read_seq: number;
+            /**
+             * Format: int64
+             * @description Highest position read by another current chat member in this feed. Zero when nobody else has read it.
+             */
+            peer_read_seq?: number;
             /** Format: int64 */
             unread_count: number;
             /** Format: int64 */
@@ -9849,6 +9877,7 @@ export interface operations {
         responses: {
             201: components["responses"]["Tokens"];
             410: components["responses"]["Error"];
+            422: components["responses"]["Error"];
         };
     };
     listChats: {
@@ -12146,6 +12175,8 @@ export interface operations {
         parameters: {
             query?: {
                 thread_root_id?: string;
+                /** @description If present, a newer draft on another device is preserved. */
+                expected_version?: number;
             };
             header?: never;
             path: {
@@ -12163,6 +12194,7 @@ export interface operations {
                 content?: never;
             };
             404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
             422: components["responses"]["Error"];
         };
     };

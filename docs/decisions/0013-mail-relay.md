@@ -56,7 +56,9 @@ Lemma, свой SMTP остаётся альтернативой. Условия
 
 ### Отправитель
 
-`From: «<Пространство> через Lemma» <no-reply@coma-chat.com>`. Домен `coma-chat.com`
+С 14 декабря 2026 года реле использует постоянное имя `Lemma Chat` для всех
+пространств. В Resend отправитель — `Lemma Chat <no-reply@lemma.chat>`.
+Для прежнего провайдера сохранён адрес `no-reply@coma-chat.com`. Домен `coma-chat.com`
 подтверждён в RuSender: SPF с `include:rsndr.ru`, DKIM `mdmdmail._domainkey`, DMARC
 `p=none` (проверено 2026-11-16, подробности в плане фазы). `Reply-To` не ставится:
 ответить на служебное письмо некому. Свой домен отправителя — только через свой SMTP.

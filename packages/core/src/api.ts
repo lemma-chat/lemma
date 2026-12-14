@@ -2204,9 +2204,13 @@ export class MessengerAPI {
       }),
     });
   }
-  deleteDraft(chatID: string, threadRootID?: string): Promise<void> {
+  deleteDraft(chatID: string, threadRootID?: string, expectedVersion?: number): Promise<void> {
+    const params = new URLSearchParams();
+    if (threadRootID) params.set("thread_root_id",threadRootID);
+    if (expectedVersion !== undefined) params.set("expected_version",String(expectedVersion));
+    const query = params.toString();
     return this.request(
-      `/api/v1/drafts/${chatID}${threadRootID ? `?thread_root_id=${threadRootID}` : ""}`,
+      `/api/v1/drafts/${chatID}${query ? `?${query}` : ""}`,
       { method: "DELETE" },
     );
   }

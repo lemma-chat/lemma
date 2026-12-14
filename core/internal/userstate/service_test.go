@@ -44,6 +44,13 @@ func TestUserStateIntegration(t *testing.T) {
 		t.Fatalf("thread unread = %+v", snapshot.Threads)
 	}
 
+	var published []int64
+	service.SetReadPublisher(func(_ context.Context, user identity.User, chat string, thread *string, seq int64) {
+		if user.ActorID != member.ActorID || chat != chatID || (thread != nil && *thread != root.ID) {
+			t.Fatal("wrong receipt scope")
+		}
+		published = append(published, seq)
+	})
 	sourceSession := uid(t)
 	otherSession := uid(t)
 	marker, advanced, err := service.MarkChatRead(ctx, member, sourceSession, chatID, root.CreatedSeq)
@@ -84,6 +91,16 @@ func TestUserStateIntegration(t *testing.T) {
 		t.Fatalf("read snapshot = %+v", snapshot)
 	}
 
+	if len(published) != 2 || published[0] != root.CreatedSeq || published[1] != reply.CreatedSeq {
+		t.Fatalf("published = %v", published)
+	}
+	if snapshot.Chats[0].PeerReadSeq != 0 || snapshot.Threads[0].PeerReadSeq != 0 {
+		t.Fatal("reader counted as a peer")
+	}
+	peers, err := service.Unread(ctx, owner)
+	if err != nil || len(peers.Chats) != 1 || peers.Chats[0].PeerReadSeq != root.CreatedSeq || len(peers.Threads) != 1 || peers.Threads[0].PeerReadSeq != reply.CreatedSeq {
+		t.Fatalf("peer positions = %+v, %v", peers, err)
+	}
 	draft, created, err := service.PutDraft(ctx, member, sourceSession, chatID, PutDraftInput{Body: "draft", BodyFormat: "plain", ExpectedVersion: 0})
 	if err != nil || !created || draft.Version != 1 {
 		t.Fatalf("PutDraft create = %+v %v %v", draft, created, err)
@@ -103,11 +120,15 @@ func TestUserStateIntegration(t *testing.T) {
 	if err != nil || len(drafts) != 1 || drafts[0].Version != 2 {
 		t.Fatalf("ListDrafts = %+v %v", drafts, err)
 	}
-	removed, err := service.DeleteDraft(ctx, member, sourceSession, chatID, nil)
+	stale := 1
+	if _, err := service.DeleteDraft(ctx, member, sourceSession, chatID, nil, &stale); !errors.Is(err, ErrVersionConflict) {
+		t.Fatalf("stale delete = %v", err)
+	}
+	removed, err := service.DeleteDraft(ctx, member, sourceSession, chatID, nil, &draft.Version)
 	if err != nil || !removed {
 		t.Fatalf("DeleteDraft = %v %v", removed, err)
 	}
-	removed, err = service.DeleteDraft(ctx, member, sourceSession, chatID, nil)
+	removed, err = service.DeleteDraft(ctx, member, sourceSession, chatID, nil, nil)
 	if err != nil || removed {
 		t.Fatalf("idempotent DeleteDraft = %v %v", removed, err)
 	}

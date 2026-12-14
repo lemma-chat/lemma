@@ -22,12 +22,23 @@ export default function InviteScreen() {
   const token = phase.kind === "signed-out" ? phase.inviteToken : undefined;
   const [displayName, setDisplayName] = useState("");
   const [handle, setHandle] = useState("");
+  const username = handle.trim().replace(/^@/, "").toLowerCase();
+  const validHandle = /^[a-z0-9][a-z0-9_.-]{1,31}$/.test(username);
   const [password, setPassword] = useState("");
   const [accepted, setAccepted] = useState(false);
   const [pending, setPending] = useState(false);
   const [invalid, setInvalid] = useState(!token);
   const [handleTaken, setHandleTaken] = useState(false);
   const [failure, setFailure] = useState("");
+  const [touched, setTouched] = useState({
+    name: false,
+    handle: false,
+    password: false,
+  });
+  const validName =
+    Boolean(displayName.trim()) && Array.from(displayName.trim()).length <= 120;
+  const passwordLong = new TextEncoder().encode(password).length > 1024;
+  const validPassword = password.length >= passwordMinimum && !passwordLong;
   const workspace = publicWorkspaceName(branding) || appName;
 
   function toLogin() {
@@ -37,14 +48,24 @@ export default function InviteScreen() {
   }
 
   async function submit() {
-    if (!api || !token || !accepted) return;
+    if (
+      !api ||
+      !token ||
+      !accepted ||
+      !validName ||
+      !validPassword ||
+      pending ||
+      handleTaken ||
+      !validHandle
+    )
+      return;
     setPending(true);
     setFailure("");
     setHandleTaken(false);
     try {
       const tokens = await api.acceptInvitation(token, {
         display_name: displayName.trim(),
-        handle: handle.trim().toLowerCase(),
+        handle: username,
         password,
         timezone: getCalendars()[0]?.timeZone ?? "UTC",
       });
@@ -54,7 +75,12 @@ export default function InviteScreen() {
         .catch(() => undefined);
       await authenticated(tokens);
     } catch (cause) {
-      if (cause instanceof APIError && cause.status === 409)
+      if (
+        cause instanceof APIError &&
+        (cause.code === "handle_taken" ||
+          (cause.code === "validation_failed" &&
+            cause.message === "handle is already in use"))
+      )
         setHandleTaken(true);
       else if (
         cause instanceof APIError &&
@@ -78,14 +104,19 @@ export default function InviteScreen() {
       </AuthScreen>
     );
 
-  const ready =
-    displayName.trim() && handle.trim() && password.length >= passwordMinimum;
+  const ready = validName && validHandle && !handleTaken && validPassword;
   return (
     <AuthScreen title={t("joinTitle")} lead={workspace} markName={workspace}>
       <TextField
         label={t("displayName")}
         value={displayName}
         onChangeText={setDisplayName}
+        onBlur={() => setTouched((prev) => ({ ...prev, name: true }))}
+        error={
+          (displayName || touched.name) && !validName
+            ? t("joinDisplayNameInvalid")
+            : undefined
+        }
         autoComplete="name"
         textContentType="name"
         autoFocus
@@ -94,6 +125,7 @@ export default function InviteScreen() {
       <TextField
         label={t("handle")}
         value={handle}
+        onBlur={() => setTouched((prev) => ({ ...prev, handle: true }))}
         onChangeText={(value) => {
           setHandle(value);
           setHandleTaken(false);
@@ -102,10 +134,14 @@ export default function InviteScreen() {
         autoCorrect={false}
         autoComplete="username"
         editable={!pending}
-        error={handleTaken ? t("joinHandleTaken") : undefined}
-        hint={t("joinHandleHint", {
-          handle: handle.trim().toLowerCase() || "maxim",
-        })}
+        error={
+          handleTaken
+            ? t("joinHandleTaken")
+            : (touched.handle || handle.length > 0) && !validHandle
+              ? t("inviteHandleInvalid")
+              : undefined
+        }
+        hint={t("inviteHandleHint")}
       />
       <TextField
         label={t("password")}
@@ -115,6 +151,14 @@ export default function InviteScreen() {
         autoComplete="new-password"
         textContentType="newPassword"
         editable={!pending}
+        onBlur={() => setTouched((prev) => ({ ...prev, password: true }))}
+        error={
+          passwordLong
+            ? t("joinPasswordTooLong")
+            : (password || touched.password) && !validPassword
+              ? t("passwordMinimumHint", { minimum: passwordMinimum })
+              : undefined
+        }
         hint={t("passwordMinimumHint", { minimum: passwordMinimum })}
       />
       <LegalLinks />

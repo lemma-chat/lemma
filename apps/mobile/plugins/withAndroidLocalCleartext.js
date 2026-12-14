@@ -5,19 +5,14 @@ const {
   withDangerousMod,
 } = require("expo/config-plugins");
 
-// Plain HTTP is accepted only for a Core on the developer's machine
-// (src/lib/server.ts: localhost, 127.0.0.1, ::1 and 10.0.2.2, the Android
-// emulator's host). Debug builds allow cleartext everywhere; without this a
-// release APK could not reach a local Core at all, while every other host
-// stays HTTPS-only. Debug builds get a variant that keeps cleartext open, so
-// Metro on a LAN address still works on a phone (the manifest's
-// usesCleartextTraffic is ignored once a security config is set).
-// android/ is generated, so the files are written here.
+// Explicitly cover loopback as well: Android 17+ otherwise adds a permissive
+// localhost policy. Only the debug resource overlay allows Metro and local Core.
 const CONFIG = `<?xml version="1.0" encoding="utf-8"?>
 <network-security-config>
   <base-config cleartextTrafficPermitted="false" />
-  <domain-config cleartextTrafficPermitted="true">
+  <domain-config cleartextTrafficPermitted="false">
     <domain includeSubdomains="false">localhost</domain>
+    <domain includeSubdomains="false">ip6-localhost</domain>
     <domain includeSubdomains="false">127.0.0.1</domain>
     <domain includeSubdomains="false">10.0.2.2</domain>
     <domain includeSubdomains="false">::1</domain>

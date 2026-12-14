@@ -8,12 +8,14 @@ import { useMessenger } from "../shell/MessengerContext";
 /** Token input with a workspace-wide actor suggestion popover. */
 export function ActorPicker({
   label,
+  autoFocus = false,
   placeholder,
   selected,
   exclude = [],
   onChange,
 }: {
   label: string;
+  autoFocus?: boolean;
   placeholder: string;
   selected: ActorSummary[];
   exclude?: string[];
@@ -27,6 +29,11 @@ export function ActorPicker({
   const [active, setActive] = useState(0);
   const control = useRef<HTMLDivElement>(null);
   const input = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    if (!autoFocus) return;
+    const frame = requestAnimationFrame(() => input.current?.focus());
+    return () => cancelAnimationFrame(frame);
+  }, [autoFocus]);
   useEffect(() => {
     if (!focused) return;
     let alive = true;

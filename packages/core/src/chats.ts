@@ -1,6 +1,32 @@
 import { messagePlainText } from "./mentions";
-import { formatVoiceDuration } from "./voice";
-import type { Chat } from "./types";
+import { formatVoiceDuration, isVoiceFile } from "./voice";
+import type { Chat, Message } from "./types";
+
+/** Used both while composing a reply and when rendering the saved quote. */
+export function quotePreview(
+  message: Pick<Message, "body" | "files" | "deleted_at">,
+  labels: Pick<ChatPreviewLabels, "deleted" | "attachment" | "voice">,
+) {
+  if (message.deleted_at) return labels.deleted;
+  const text = messagePlainText(message.body).trim();
+  if (text) return text.slice(0, 160);
+  const voice = message.files?.find(isVoiceFile)?.voice;
+  if (voice) {
+    const label = labels.voice ?? labels.attachment;
+    return Number.isFinite(voice.duration_ms) && voice.duration_ms > 0
+      ? `${label} · ${formatVoiceDuration(voice.duration_ms)}`
+      : label;
+  }
+  return message.files?.[0]?.name?.trim() || labels.attachment;
+}
+
+export function outgoingPreview(chat: Chat, ownID: string, peerReadSeq = 0) {
+  const last = chat.last_message;
+  if (!last || last.deleted || last.actor_id !== ownID) return null;
+  return last.created_seq > 0 && last.created_seq <= peerReadSeq
+    ? "read"
+    : "sent";
+}
 
 export type SystemChatFilter = "all" | "direct" | "grouped" | "channel";
 export type ChatFilter = SystemChatFilter | `folder:${string}`;
@@ -103,10 +129,16 @@ export function relativeAge(
   | { unit: "now" }
   | { unit: "minutes" | "hours"; count: number }
   | { unit: "date" } {
-  const minutes = Math.max(0, Math.round((now.getTime() - new Date(value).getTime()) / 60_000));
+  const minutes = Math.max(
+    0,
+    Math.round((now.getTime() - new Date(value).getTime()) / 60_000),
+  );
   if (minutes < 1) return { unit: "now" };
   if (minutes < 60) return { unit: "minutes", count: minutes };
-  if (minutes < 24 * 60 && new Date(value).toDateString() === now.toDateString())
+  if (
+    minutes < 24 * 60 &&
+    new Date(value).toDateString() === now.toDateString()
+  )
     return { unit: "hours", count: Math.round(minutes / 60) };
   return { unit: "date" };
 }
@@ -187,4 +219,22 @@ export function formatBytes(value: number, locale: string, units: ByteUnits) {
   if (value < 1_000_000) return format(value / 1000, units.kilobytes);
   if (value < 1_000_000_000) return format(value / 1_000_000, units.megabytes);
   return format(value / 1_000_000_000, units.gigabytes);
+}
+
+/** The detail endpoint also supports servers predating reaction summaries. */
+export function groupReactions(
+  reactions: readonly { emoji: string; actor_id: string }[],
+  viewer: string,
+): NonNullable<Message["reaction_summary"]> {
+  const groups = new Map<
+    string,
+    { emoji: string; count: number; own: boolean }
+  >();
+  for (const { emoji, actor_id } of reactions) {
+    const group = groups.get(emoji) ?? { emoji, count: 0, own: false };
+    group.count++;
+    group.own ||= actor_id === viewer;
+    groups.set(emoji, group);
+  }
+  return [...groups.values()];
 }

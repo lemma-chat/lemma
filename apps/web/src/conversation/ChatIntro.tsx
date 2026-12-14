@@ -1,10 +1,10 @@
-import { UserPlus } from "lucide-react";
+import { Users, UserPlus } from "lucide-react";
 import { chatAvatarSource } from "@comamessenger/core";
 import { useTranslation } from "react-i18next";
 import type { Chat } from "@comamessenger/core";
 import { Avatar, Button } from "../ui";
 import { formatLongDate } from "../lib/format";
-import { chatGlyph } from "../lib/chats";
+import { canManageChat, chatGlyph } from "../lib/chats";
 
 /** Shown at the very top of history: who the chat is and when it started. */
 export function ChatIntro({
@@ -34,8 +34,17 @@ export function ChatIntro({
       </p>
       {chat.kind !== "direct" && (
         <Button size="sm" onClick={onAddMembers}>
-          <UserPlus />
-          {t("addMembers")}
+          {canManageChat(chat) ? (
+            <>
+              <UserPlus />
+              {t("addMembers")}
+            </>
+          ) : (
+            <>
+              <Users />
+              {t("members")}
+            </>
+          )}
         </Button>
       )}
     </section>

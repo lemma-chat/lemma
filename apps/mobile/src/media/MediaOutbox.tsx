@@ -13,7 +13,12 @@ import { usePoster } from "./facts";
 import { mediaKind } from "./items";
 import { mediaMosaic } from "./layout";
 import { useMediaMaxWidth } from "./MediaMosaic";
-import { cancelMediaSend, useMediaSendsIn, type MediaSend } from "./outbox";
+import {
+  retryMediaSend,
+  cancelMediaSend,
+  useMediaSendsIn,
+  type MediaSend,
+} from "./outbox";
 import { sendProgress } from "./progress";
 
 /**
@@ -61,7 +66,8 @@ function OutgoingMedia({ item }: { item: MediaSend }) {
       minWidth: Math.round(width * 0.55),
     },
   );
-  const state = sendProgress(present);
+  const progress = sendProgress(present);
+  const state = { ...progress, failed: item.failed || progress.failed };
   const percent = Math.round(state.progress * 100);
   const others = present.length - visual.length;
   return (
@@ -137,7 +143,9 @@ function OutgoingMedia({ item }: { item: MediaSend }) {
           accessibilityLiveRegion="polite"
         >
           {state.failed
-            ? t("mediaOutboxFailed")
+            ? item.failed
+              ? t("queueFailed")
+              : t("mediaOutboxFailed")
             : t("mediaOutboxSending", { percent })}
         </Text>
         {state.failed && (
@@ -147,6 +155,7 @@ function OutgoingMedia({ item }: { item: MediaSend }) {
             accessibilityLabel={t("retry")}
             hitSlop={8}
             onPress={() => {
+              if (item.failed) retryMediaSend(item.id);
               for (const job of present)
                 if (job.status === "failed") retryUpload(api, job.id);
             }}

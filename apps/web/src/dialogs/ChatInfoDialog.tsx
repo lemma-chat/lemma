@@ -37,11 +37,13 @@ const visibleMembers = 4;
 
 export function ChatInfoDialog({
   chat,
+  initialAdding = false,
   members,
   onClose,
   onOpenMessage,
 }: {
   chat: Chat;
+  initialAdding?: boolean;
   members: ChatMember[];
   onClose(): void;
   onOpenMessage(messageID: string): void;
@@ -55,8 +57,11 @@ export function ChatInfoDialog({
   const [notifyLevel, setNotifyLevel] = useState<NotifyLevel>("all");
   const [tab, setTab] = useState<AttachmentTab>("media");
   const [allMembers, setAllMembers] = useState(false);
-  const [adding, setAdding] = useState(false);
+  const [adding, setAdding] = useState(initialAdding && manageable);
   const [newMembers, setNewMembers] = useState<ActorSummary[]>([]);
+  useEffect(() => {
+    if (!manageable) { setAdding(false); setNewMembers([]); }
+  }, [manageable]);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
   // The dialog keeps the chat it opened with; the new version shows at once
@@ -108,7 +113,7 @@ export function ChatInfoDialog({
           ? api.updateChat(chat.id, { name: name.trim(), topic })
           : Promise.resolve(),
         api.updateChatNotifications(chat.id, { notify_level: notifyLevel, muted_until: null }),
-        ...newMembers.map((actor) => api.addMember(chat.id, actor.actor_id)),
+        ...(manageable ? newMembers : []).map((actor) => api.addMember(chat.id, actor.actor_id)),
       ]);
       scheduleReload();
       onClose();
@@ -284,8 +289,8 @@ export function ChatInfoDialog({
               </button>
             )}
           </div>
-          {adding && (
-            <ActorPicker
+          {manageable && adding && (
+            <ActorPicker autoFocus
               label={t("addMembers")}
               placeholder={t("addMemberSearch")}
               selected={newMembers}

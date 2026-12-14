@@ -772,7 +772,7 @@ func (r *Repository) UpdateProfile(ctx context.Context, actorID, displayName, ha
 		return User{}, ErrNotFound
 	}
 	if isUniqueViolation(err) {
-		return User{}, validationErrorf("handle is already in use")
+		return User{}, ErrHandleTaken
 	}
 	if err != nil {
 		return User{}, fmt.Errorf("update profile: %w", err)
@@ -1030,7 +1030,7 @@ func (r *Repository) AcceptInvitation(ctx context.Context, acceptance Invitation
 		VALUES ($1, $2, 'user', $3, $4, $5, $6)`,
 		acceptance.ActorID, orgID, role, acceptance.DisplayName, acceptance.Handle, acceptance.Timezone)
 	if isUniqueViolation(err) {
-		return User{}, validationErrorf("handle is already in use")
+		return User{}, ErrHandleTaken
 	}
 	if err != nil {
 		return User{}, fmt.Errorf("insert invited actor: %w", err)

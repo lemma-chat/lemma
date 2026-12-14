@@ -31,10 +31,10 @@ export function VoiceOutboxStrip({
   threadRootID: string | null;
 }) {
   const { api, user } = useSignedIn();
-  const { outbox, store } = useMessenger();
+  const { outbox } = useMessenger();
   useEffect(() => {
-    hydrateVoiceOutbox({ api, outbox, store, userID: user.id });
-  }, [api, outbox, store, user.id]);
+    hydrateVoiceOutbox({ api, outbox, userID: user.id });
+  }, [api, outbox, user.id]);
   const items = useVoiceOutbox(chatID, threadRootID);
   if (!items.length) return null;
   return (

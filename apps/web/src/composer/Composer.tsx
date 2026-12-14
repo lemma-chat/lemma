@@ -37,7 +37,7 @@ import {
   matchCommands,
   insertMention,
   mentionSuggestions,
-  messagePlainText,
+  quotePreview,
   updateMentionText,
   type ChatCommand,
   type ChatMember,
@@ -506,7 +506,11 @@ export function Composer({
                 {t("replyingTo", { name: replyAuthor ?? t("participant") })}
               </strong>
               <span className="truncate">
-                {messagePlainText(reply.body).slice(0, 160)}
+                {quotePreview(reply, {
+                  deleted: t("previewDeleted"),
+                  attachment: t("previewAttachment"),
+                  voice: t("previewVoice"),
+                })}
               </span>
             </span>
             <IconButton

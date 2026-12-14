@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import { Forward } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import {
-  messagePlainText,
+  quotePreview,
   type ChatMember,
   type Message,
 } from "@comamessenger/core";
@@ -19,6 +19,7 @@ export function MessageContent({
   marks,
   replyAuthor,
   resolvedReply,
+  quoteUnavailable,
   onJump,
   children,
 }: {
@@ -30,6 +31,7 @@ export function MessageContent({
   marks?: ReactNode;
   replyAuthor?: ChatMember;
   resolvedReply?: Message;
+  quoteUnavailable?: boolean;
   onJump(id: string): void;
   children: ReactNode;
 }) {
@@ -90,8 +92,12 @@ export function MessageContent({
             <strong>{replyAuthor?.display_name ?? t("reply")}</strong>
             <span className="truncate">
               {resolvedReply
-                ? messagePlainText(resolvedReply.body).slice(0, 160)
-                : t("loading")}
+                ? quotePreview(resolvedReply, {
+                    deleted: t("previewDeleted"),
+                    attachment: t("previewAttachment"),
+                    voice: t("previewVoice"),
+                  })
+                : t(quoteUnavailable ? "quoteUnavailable" : "loading")}
             </span>
           </button>
         )}
