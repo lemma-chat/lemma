@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from "react";
-import { Camera, Pin } from "lucide-react";
-import { useQuery } from "@tanstack/react-query";
+import { Archive, Camera, Pin } from "lucide-react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import {
   chatAvatarSource,
   chatRights,
+  memberRights,
   messagePlainText,
   type ActorSummary,
   type Chat,
@@ -19,6 +20,7 @@ import {
   InlineError,
   Segmented,
   SkeletonRow,
+  Switch,
   Tabs,
   Tag,
 } from "../ui";
@@ -26,6 +28,7 @@ import { messageOf } from "../errors";
 import { titleOf } from "../lib/chats";
 import { formatListTime } from "../lib/format";
 import { useMessenger } from "../shell/MessengerContext";
+import { ConfirmDialog } from "./ConfirmDialog";
 import { ActorPicker } from "./ActorPicker";
 import { usePinnedMessages } from "./PinnedMessagesDialog";
 import { SharedFilesTab, SharedLinksTab, SharedMediaTab, SharedVoiceTab, useSharedCounts } from "./ChatSharedMedia";
@@ -51,11 +54,19 @@ export function ChatInfoDialog({
 }) {
   const { t } = useTranslation();
   const { api, user, scheduleReload, navigate } = useMessenger();
-  const { edit: manageable, editAvatar } = chatRights(chat, {
+  const queryClient = useQueryClient();
+  const viewer = {
     actorID: user.id,
     orgRole: user.role,
     permissions: user.permissions ?? [],
-  });
+  };
+  const { edit: manageable } = chatRights(chat, viewer);
+  const [open, setOpen] = useState(chat.visibility === "public");
+  const [action, setAction] = useState<
+    | { kind: "archive" }
+    | { kind: "admin" | "member" | "remove"; member: ChatMember }
+    | null
+  >(null);
   const photoInput = useRef<HTMLInputElement>(null);
   const title = titleOf(chat, members, user.id);
   const [name, setName] = useState(chat.name ?? chat.display_name);
@@ -110,15 +121,45 @@ export function ChatInfoDialog({
     }
   }
 
+  async function confirmAction() {
+    if (!action || pending || !manageable) return;
+    setPending(true);
+    setError("");
+    try {
+      if (action.kind === "archive") {
+        await api.archiveChat(chat.id);
+        onClose();
+        navigate("/chats");
+      } else {
+        if (action.kind === "remove") await api.removeMember(chat.id, action.member.actor_id);
+        else await api.updateMember(chat.id, action.member.actor_id, action.kind);
+        await queryClient.invalidateQueries({ queryKey: ["chat-members", chat.id] });
+      }
+      scheduleReload();
+    } catch (cause) {
+      setError(messageOf(cause));
+    } finally {
+      setAction(null);
+      setPending(false);
+    }
+  }
+
   async function save() {
     setPending(true);
     setError("");
     try {
+      const visibility = open ? "public" : "private";
+      const changes: Parameters<typeof api.updateChat>[1] = {
+        ...(name.trim() !== (chat.name ?? chat.display_name) && { name: name.trim() }),
+        ...(topic !== chat.topic && { topic }),
+        ...(visibility !== chat.visibility && { visibility }),
+      };
+      const previousLevel = notifications.data?.notify_level;
       await Promise.all([
-        manageable && (name.trim() !== (chat.name ?? chat.display_name) || topic !== chat.topic)
-          ? api.updateChat(chat.id, { name: name.trim(), topic })
+        manageable && Object.keys(changes).length ? api.updateChat(chat.id, changes) : Promise.resolve(),
+        previousLevel && notifyLevel !== (previousLevel === "default" ? "all" : previousLevel)
+          ? api.updateChatNotifications(chat.id, { notify_level: notifyLevel, muted_until: null })
           : Promise.resolve(),
-        api.updateChatNotifications(chat.id, { notify_level: notifyLevel, muted_until: null }),
         ...(manageable ? newMembers : []).map((actor) => api.addMember(chat.id, actor.actor_id)),
       ]);
       scheduleReload();
@@ -127,6 +168,23 @@ export function ChatInfoDialog({
       setError(messageOf(cause));
       setPending(false);
     }
+  }
+
+  if (action && manageable) {
+    const label = action.kind === "archive" ? t("chatArchive")
+      : action.kind === "remove" ? t("chatRemoveMember")
+      : action.kind === "admin" ? t("chatMakeAdmin") : t("chatMakeMember");
+    return (
+      <ConfirmDialog
+        title={action.kind === "archive" ? t("chatArchiveTitle", { name: title }) : action.member.display_name}
+        description={action.kind === "archive" ? t("chatArchiveHint") : label}
+        confirmLabel={label}
+        danger={action.kind === "archive" || action.kind === "remove"}
+        pending={pending}
+        onClose={() => { if (!pending) setAction(null); }}
+        onConfirm={() => void confirmAction()}
+      />
+    );
   }
 
   const count = (value: number | undefined) => (value === undefined ? "" : ` · ${value}`);
@@ -155,7 +213,7 @@ export function ChatInfoDialog({
       }
     >
       <div className="chat-info__identity">
-        {editAvatar ? (
+        {manageable ? (
           <div className="chat-info__avatar">
             <button
               type="button"
@@ -233,6 +291,12 @@ export function ChatInfoDialog({
         )}
       </div>
 
+      {manageable && (
+        <div className="chat-info__label-row">
+          <span className="chat-info__label">{t(chat.kind === "channel" ? "openChannel" : "chatPublicGroup")}</span>
+          <Switch label={t("visibility")} checked={open} onChange={setOpen} />
+        </div>
+      )}
       <div className="chat-info__section">
         <span className="chat-info__label">{t("chatNotifications")}</span>
         <Segmented<NotifyLevel>
@@ -315,26 +379,46 @@ export function ChatInfoDialog({
             />
           )}
           <div className="chat-info__members">
-            {memberRows.map((member) => (
-              <div key={member.actor_id} className="chat-info__member">
-                <Avatar
-                  name={member.display_name}
-                  seed={member.actor_id}
-                  actorID={member.actor_id}
-                  avatarVersion={member.avatar_version}
-                  square={member.type === "agent"}
-                  size="sm"
-                />
-                <span className="truncate">{member.display_name}</span>
-                {member.type === "agent" ? (
-                  <Tag tone="agent">{t("agent")}</Tag>
-                ) : member.role !== "member" ? (
-                  <small className="chat-info__role">
-                    {member.role === "owner" ? t("memberRoleOwner") : t("memberRoleAdmin")}
-                  </small>
-                ) : null}
-              </div>
-            ))}
+            {memberRows.map((member) => {
+              const rights = memberRights(chat, viewer, member, members);
+              return (
+                <div key={member.actor_id} className="chat-info__member">
+                  <Avatar
+                    name={member.display_name}
+                    seed={member.actor_id}
+                    actorID={member.actor_id}
+                    avatarVersion={member.avatar_version}
+                    square={member.type === "agent"}
+                    size="sm"
+                  />
+                  <span className="truncate">{member.display_name}</span>
+                  {member.type === "agent" ? (
+                    <Tag tone="agent">{t("agent")}</Tag>
+                  ) : member.role !== "member" ? (
+                    <small className="chat-info__role">
+                      {member.role === "owner" ? t("memberRoleOwner") : t("memberRoleAdmin")}
+                    </small>
+                  ) : null}
+                  {rights.remove && member.role !== "owner" && (
+                    <select
+                      aria-label={t("chatMemberActions", { name: member.display_name })}
+                      className="chat-info__actions"
+                      value=""
+                      disabled={pending}
+                      onChange={(event) => {
+                        const kind = event.target.value;
+                        if (kind === "remove" || kind === "admin" || kind === "member") setAction({ kind, member });
+                      }}
+                    >
+                      <option value="" disabled>•••</option>
+                      {rights.roles.includes("admin") && <option value="admin">{t("chatMakeAdmin")}</option>}
+                      {rights.roles.includes("member") && <option value="member">{t("chatMakeMember")}</option>}
+                      <option value="remove">{t("chatRemoveMember")}</option>
+                    </select>
+                  )}
+                </div>
+              );
+            })}
             {members.length > visibleMembers && (
               <button type="button" className="chat-info__more" onClick={() => setAllMembers((value) => !value)}>
                 {allMembers ? t("showFewer") : t("showMore", { count: members.length - visibleMembers })}
@@ -342,6 +426,11 @@ export function ChatInfoDialog({
             )}
           </div>
         </div>
+      )}
+      {manageable && (
+        <Button variant="ghost" disabled={pending} onClick={() => setAction({ kind: "archive" })}>
+          <Archive /> {t("chatArchive")}
+        </Button>
       )}
       {error && <InlineError title={error} />}
     </Dialog>

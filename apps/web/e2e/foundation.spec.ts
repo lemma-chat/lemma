@@ -972,7 +972,7 @@ async function mockMessenger(
   };
 }
 
-test("workspace owner as a group member can change the chat photo without editing the group", async ({
+test("workspace owner as a group member can edit the group and change the chat photo", async ({
   page,
 }) => {
   await mockMessenger(page, {
@@ -997,7 +997,7 @@ test("workspace owner as a group member can change the chat photo without editin
   const dialog = page.getByRole("dialog", { name: "О чате" });
   await expect(
     dialog.locator('[name="chat_name"], [name="chat_topic"]'),
-  ).toHaveCount(0);
+  ).toHaveCount(2);
   const chooser = page.waitForEvent("filechooser");
   await dialog
     .getByRole("button", { name: "Сменить фото" })
@@ -1028,6 +1028,80 @@ test("a regular group member has no chat photo controls", async ({ page }) => {
     dialog.getByRole("button", { name: /Сменить фото|Удалить фото/ }),
   ).toHaveCount(0);
   await expect(dialog.locator('input[type="file"]')).toHaveCount(0);
+});
+
+test("workspace admin manages a joined group without moderation permission", async ({
+  page,
+}) => {
+  await mockMessenger(page, {
+    userPatch: { role: "admin" },
+    chatPatch: { kind: "group", role: "member" },
+  });
+  const changes: unknown[] = [];
+  await page.route(`**/api/v1/chats/${chat.id}`, (route) => {
+    const request = route.request();
+    if (request.method() === "DELETE") {
+      changes.push("archive");
+      return route.fulfill({ status: 204 });
+    }
+    if (request.method() === "PATCH") changes.push(request.postDataJSON());
+    return route.fulfill({ json: chat });
+  });
+  await page.route(
+    `**/api/v1/chats/${chat.id}/members/${lev.actor_id}`,
+    (route) => {
+      changes.push(route.request().postDataJSON());
+      return route.fulfill({ json: { ...lev, role: "admin" } });
+    },
+  );
+  await page.goto(`/chat/${chat.id}`);
+  const title = page.locator(".conversation-head__title");
+  await title.click();
+  const dialog = page.getByRole("dialog", { name: "О чате" });
+  await expect(
+    dialog.getByRole("button", { name: "Сменить фото" }),
+  ).toBeVisible();
+  await expect(
+    dialog.getByRole("button", { name: "+ Добавить" }),
+  ).toBeVisible();
+  const roles = dialog.getByLabel("Действия с участником Лев");
+  await expect(roles.locator('option[value="owner"]')).toHaveCount(0);
+  await roles.selectOption("admin");
+  await page
+    .getByRole("button", { name: "Назначить администратором чата" })
+    .click();
+  await dialog.locator('[name="chat_name"]').fill("Изменённая группа");
+  await dialog.getByRole("switch", { name: "Видимость" }).click();
+  await dialog.getByRole("button", { name: "Сохранить" }).click();
+  await expect(dialog).toHaveCount(0);
+  expect(changes).toEqual([
+    { role: "admin" },
+    { name: "Изменённая группа", visibility: "public" },
+  ]);
+  await title.click();
+  await dialog.getByRole("button", { name: "Архивировать чат" }).click();
+  await page.getByRole("button", { name: "Отмена" }).click();
+  expect(changes).toHaveLength(2);
+  await dialog.getByRole("button", { name: "Архивировать чат" }).click();
+  await page.getByRole("button", { name: "Архивировать чат" }).click();
+  await expect(page).toHaveURL((url) => url.pathname === "/chats");
+  expect(changes.at(-1)).toBe("archive");
+});
+
+test("direct chat has no group management controls for the workspace owner", async ({
+  page,
+}) => {
+  await mockMessenger(page, { chatPatch: { kind: "direct", role: "member" } });
+  await page.goto(`/chat/${chat.id}`);
+  await page.locator(".conversation-head__title").click();
+  const dialog = page.getByRole("dialog", { name: "О чате" });
+  await expect(dialog).toBeVisible();
+  await expect(
+    dialog.locator('input[type=file], [name="chat_name"], select'),
+  ).toHaveCount(0);
+  await expect(
+    dialog.getByRole("button", { name: "Архивировать чат" }),
+  ).toHaveCount(0);
 });
 
 test("thread directory keeps every avatar circular", async ({ page }) => {

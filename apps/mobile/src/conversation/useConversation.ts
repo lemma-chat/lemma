@@ -7,7 +7,7 @@ import {
   decodeMentions,
   encodeMentions,
   feedRows,
-  canManageChat,
+  isChatAdmin,
   isReadOnly,
   mentionedActorIDs,
   mentionedDepartmentIDs,
@@ -507,6 +507,6 @@ export function useConversation(
     readonly: chat ? isReadOnly(chat) : false,
     canModerate:
       user.permissions.includes("chats.moderate") ||
-      (chat ? canManageChat(chat) : false),
+      (chat ? isChatAdmin(chat) : false),
   };
 }

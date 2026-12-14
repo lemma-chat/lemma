@@ -811,7 +811,7 @@ func (s *Service) Delete(ctx context.Context, user identity.User, messageID stri
 		return Message{}, ErrNotFound
 	}
 	canDelete := member && current.ActorID == user.ActorID && can(user, kind, role, authz.MessagePublish)
-	canModerate := member && can(user, kind, role, authz.ChatManage)
+	canModerate := member && can(user, kind, role, authz.MessageModerate)
 	if !canDelete && !canModerate && !globalModerator {
 		return Message{}, ErrForbidden
 	}

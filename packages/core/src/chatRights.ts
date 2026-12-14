@@ -1,4 +1,4 @@
-import { grantsPermission } from "./blocks";
+import { canManageChat } from "./chats";
 import type { Chat, ChatMember } from "./types";
 
 /**
@@ -17,11 +17,9 @@ export type ChatViewer = {
 export type ChatRole = "owner" | "admin" | "member";
 
 export type ChatRights = {
-  /** Rename, change the description and openness: owners and admins of the chat. */
+  /** Name, description, visibility and photo use the same management right. */
   edit: boolean;
-  /** The avatar endpoint also allows workspace moderators (files/chat_avatar.go). */
-  editAvatar: boolean;
-  /** Add people: owners, admins and workspace moderators. */
+  /** Add people: chat and workspace administrators. */
   addMembers: boolean;
   /** Pin and unpin messages: the server's `chat.manage`. */
   pin: boolean;
@@ -32,7 +30,7 @@ export type ChatRights = {
    * someone else becomes an owner.
    */
   lastOwner: boolean;
-  /** Archive for everyone: owners, admins and workspace moderators. */
+  /** Archive for everyone: chat and workspace administrators. */
   archive: boolean;
 };
 
@@ -43,14 +41,6 @@ export type MemberRights = {
 };
 
 const chatRoles: ChatRole[] = ["owner", "admin", "member"];
-
-function managerRole(role: string | undefined) {
-  return role === "owner" || role === "admin";
-}
-
-export function moderatesChats(viewer: ChatViewer) {
-  return grantsPermission(viewer.orgRole, viewer.permissions, "chats.moderate");
-}
 
 /** Owners among the members; the last one may not step down or leave. */
 export function ownerCount(members: readonly ChatMember[]) {
@@ -63,20 +53,18 @@ export function chatRights(
   members: readonly ChatMember[] = [],
 ): ChatRights {
   const shared = chat.kind !== "direct";
-  const manager = shared && managerRole(chat.role);
-  const moderator = shared && moderatesChats(viewer);
+  const manager = canManageChat(chat, viewer.orgRole);
   const lastOwner =
     shared && chat.role === "owner" && members.length > 0
       ? ownerCount(members) <= 1
       : false;
   return {
     edit: manager,
-    editAvatar: manager || moderator,
-    addMembers: manager || moderator,
-    pin: managerRole(chat.role),
+    addMembers: manager,
+    pin: manager,
     leave: shared,
     lastOwner,
-    archive: manager || moderator,
+    archive: manager,
   };
 }
 
@@ -94,8 +82,7 @@ export function memberRights(
 ): MemberRights {
   const none: MemberRights = { roles: [], remove: false };
   if (chat.kind === "direct" || target.actor_id === viewer.actorID) return none;
-  const manager = managerRole(chat.role);
-  if (!manager && !moderatesChats(viewer)) return none;
+  if (!canManageChat(chat, viewer.orgRole)) return none;
   const owner = chat.role === "owner";
   const targetOwner = target.role === "owner";
   if (targetOwner && !owner) return none;

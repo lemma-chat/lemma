@@ -1135,6 +1135,7 @@ export interface paths {
         delete: operations["archiveChat"];
         options?: never;
         head?: never;
+        /** @description Group and channel members can edit the chat if they own or administer the chat or the workspace. Direct chats cannot be edited. */
         patch: operations["updateChat"];
         trace?: never;
     };
@@ -1163,7 +1164,7 @@ export interface paths {
         };
         /** @description Image of a group chat or channel, for its members and chat moderators. */
         get: operations["getChatAvatar"];
-        /** @description Chat owners and admins, or members with chats.moderate. Direct chats are rejected with 422. */
+        /** @description Group and channel members who own or administer the chat or workspace can change its photo. Workspace moderators with chats.moderate can also change it without joining. Direct chats are rejected with 422. */
         put: operations["putChatAvatar"];
         post?: never;
         delete: operations["deleteChatAvatar"];

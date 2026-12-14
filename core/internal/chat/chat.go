@@ -514,7 +514,7 @@ func (s *Service) Update(ctx context.Context, user identity.User, chatID string,
 	if err != nil {
 		return Chat{}, err
 	}
-	if current.Kind == "direct" || !canManage(user, current) {
+	if !canManage(user, current.Kind, current.Role) {
 		return Chat{}, ErrForbidden
 	}
 	name := valueOr(input.Name, dereference(current.Name))
@@ -553,7 +553,7 @@ func (s *Service) Update(ctx context.Context, user identity.User, chatID string,
 		UPDATE chats SET name = $4, topic = $5, visibility = $6
 		WHERE id = $1 AND org_id = $2 AND archived_at IS NULL
 		  AND EXISTS (
-			SELECT 1 FROM chat_members WHERE chat_id = $1 AND actor_id = $3 AND role IN ('owner', 'admin')
+			SELECT 1 FROM chat_members manager WHERE manager.chat_id = $1 AND manager.actor_id = $3 AND `+managerSQL+`
 		  )`, chatID, user.OrgID, user.ActorID, name, topic, visibility)
 	if err != nil {
 		return Chat{}, fmt.Errorf("update chat: %w", err)
@@ -584,7 +584,7 @@ func (s *Service) Archive(ctx context.Context, user identity.User, chatID string
 	if role == "" && (!moderator || kind == "direct") {
 		return ErrNotFound
 	}
-	if kind == "direct" || !canManageContext(kind, role, moderator) {
+	if kind == "direct" || (!moderator && !canManage(user, kind, role)) {
 		return ErrForbidden
 	}
 	auditID, err := id.New()
@@ -603,7 +603,7 @@ func (s *Service) Archive(ctx context.Context, user identity.User, chatID string
 		UPDATE chats SET archived_at = now()
 		WHERE id = $1 AND org_id = $2 AND archived_at IS NULL
 		  AND ($4::boolean OR EXISTS (
-			SELECT 1 FROM chat_members WHERE chat_id = $1 AND actor_id = $3 AND role IN ('owner', 'admin')
+			SELECT 1 FROM chat_members manager WHERE manager.chat_id = $1 AND manager.actor_id = $3 AND `+managerSQL+`
 		  ))`, chatID, user.OrgID, user.ActorID, moderator)
 	if err != nil {
 		return fmt.Errorf("archive chat: %w", err)
@@ -743,7 +743,7 @@ func (s *Service) AddMember(ctx context.Context, user identity.User, chatID stri
 	if role == "" && (!moderator || kind == "direct") {
 		return Member{}, ErrNotFound
 	}
-	if kind == "direct" || !canManageContext(kind, role, moderator) {
+	if kind == "direct" || (!moderator && !canManage(user, kind, role)) {
 		return Member{}, ErrForbidden
 	}
 	if input.ActorID == "" || !validRole(input.Role) {
@@ -771,7 +771,7 @@ func (s *Service) AddMember(ctx context.Context, user identity.User, chatID stri
 		  AND NOT EXISTS (SELECT 1 FROM agents sys WHERE sys.org_id = target.org_id AND sys.actor_id = target.id AND sys.system_role IS NOT NULL)
 		  AND (EXISTS (
 			SELECT 1 FROM chat_members manager JOIN chats c ON c.id = manager.chat_id
-			WHERE manager.chat_id = $1 AND manager.actor_id = $5 AND manager.role IN ('owner', 'admin')
+			WHERE manager.chat_id = $1 AND manager.actor_id = $5 AND `+managerSQL+`
 			  AND c.kind IN ('group', 'channel') AND c.archived_at IS NULL
 			  AND ($4::text <> 'owner' OR manager.role = 'owner')
 		  ) OR ($6::boolean AND $4::text <> 'owner'))
@@ -798,8 +798,7 @@ func (s *Service) AddMember(ctx context.Context, user identity.User, chatID stri
 
 // AddMembersResolved adds several people as ordinary members in one
 // transaction, each with the usual member.joined event and audit entry. The
-// caller must be an owner or administrator of the group or channel (a
-// moderator who is not a member is refused). resolve runs inside the
+// caller must manage the group or channel and be a member. resolve runs inside the
 // transaction after the organization lock and returns who to add, so the list
 // is computed from the same state the insert sees; then may write more in the
 // same transaction. Only active people are added, members already in the chat
@@ -812,7 +811,7 @@ func (s *Service) AddMembersResolved(ctx context.Context, user identity.User, ch
 	if role == "" {
 		return nil, ErrForbidden
 	}
-	if kind == "direct" || !canManageContext(kind, role, false) {
+	if !canManage(user, kind, role) {
 		return nil, ErrForbidden
 	}
 	tx, err := s.pool.Begin(ctx)
@@ -827,7 +826,7 @@ func (s *Service) AddMembersResolved(ctx context.Context, user identity.User, ch
 	if err := tx.QueryRow(ctx, `
 		SELECT EXISTS (
 			SELECT 1 FROM chat_members manager JOIN chats c ON c.org_id = manager.org_id AND c.id = manager.chat_id
-			WHERE manager.org_id = $1 AND manager.chat_id = $2 AND manager.actor_id = $3 AND manager.role IN ('owner', 'admin')
+			WHERE manager.org_id = $1 AND manager.chat_id = $2 AND manager.actor_id = $3 AND `+managerSQL+`
 			  AND c.kind IN ('group', 'channel') AND c.archived_at IS NULL
 		)`, user.OrgID, chatID, user.ActorID).Scan(&manager); err != nil {
 		return nil, fmt.Errorf("check chat manager: %w", err)
@@ -893,7 +892,7 @@ func (s *Service) UpdateMember(ctx context.Context, user identity.User, chatID, 
 	if role == "" && (!moderator || kind == "direct") {
 		return Member{}, ErrNotFound
 	}
-	if kind == "direct" || !canManageContext(kind, role, moderator) {
+	if kind == "direct" || (!moderator && !canManage(user, kind, role)) {
 		return Member{}, ErrForbidden
 	}
 	if !validRole(input.Role) {
@@ -932,7 +931,7 @@ func (s *Service) UpdateMember(ctx context.Context, user identity.User, chatID, 
 		WHERE target.chat_id = $1 AND target.actor_id = $2
 		  AND (EXISTS (
 			SELECT 1 FROM chat_members manager JOIN chats c ON c.id = manager.chat_id
-			WHERE manager.chat_id = $1 AND manager.actor_id = $4 AND manager.role IN ('owner', 'admin')
+			WHERE manager.chat_id = $1 AND manager.actor_id = $4 AND `+managerSQL+`
 			  AND c.kind IN ('group', 'channel') AND c.archived_at IS NULL
 			  AND (target.role <> 'owner' OR manager.role = 'owner')
 			  AND ($3::text <> 'owner' OR manager.role = 'owner')
@@ -967,7 +966,7 @@ func (s *Service) RemoveMember(ctx context.Context, user identity.User, chatID, 
 	if role == "" && (!moderator || kind == "direct") {
 		return ErrNotFound
 	}
-	if kind == "direct" || (!selfLeave && !canManageContext(kind, role, moderator)) {
+	if kind == "direct" || (!selfLeave && !moderator && !canManage(user, kind, role)) {
 		return ErrForbidden
 	}
 	target, err := s.member(ctx, chatID, actorID)
@@ -1005,7 +1004,7 @@ func (s *Service) RemoveMember(ctx context.Context, user identity.User, chatID, 
 			SELECT 1 FROM chat_members manager JOIN chats c ON c.id = manager.chat_id
 			WHERE manager.chat_id = $1 AND manager.actor_id = $3
 			  AND c.kind IN ('group', 'channel') AND c.archived_at IS NULL
-			  AND (target.actor_id = manager.actor_id OR manager.role IN ('owner', 'admin'))
+			  AND (target.actor_id = manager.actor_id OR `+managerSQL+`)
 			  AND (target.actor_id = manager.actor_id OR target.role <> 'owner' OR manager.role = 'owner')
 		  ) OR ($4::boolean AND target.role <> 'owner'))`, chatID, actorID, user.ActorID, moderator)
 	if err != nil {
@@ -1210,22 +1209,19 @@ func (s *Service) managementContext(ctx context.Context, user identity.User, cha
 	return kind, role, nil
 }
 
-func canManageContext(kind, role string, moderator bool) bool {
-	if moderator {
-		return kind == "group" || kind == "channel"
-	}
-	return role == "owner" || role == "admin"
-}
+// Re-check both roles inside the write transaction. Each caller binds
+// manager to the current actor's membership in the target chat.
+const managerSQL = `(manager.role IN ('owner', 'admin') OR EXISTS (
+	SELECT 1 FROM actors a WHERE a.org_id = manager.org_id AND a.id = manager.actor_id
+	  AND a.status = 'active' AND a.deleted_at IS NULL AND a.org_role IN ('owner', 'admin')
+))`
 
 func canModerate(user identity.User) bool {
 	return permission.Allows(user.OrgRole, user.Permissions, permission.ChatsModerate)
 }
 
-func canManage(user identity.User, chat Chat) bool {
-	return authz.Can(authz.Context{
-		Active: true, OrgRole: authz.Role(user.OrgRole), ChatKind: authz.ChatKind(chat.Kind),
-		ChatMember: true, ChatRole: authz.Role(chat.Role),
-	}, authz.ChatManage)
+func canManage(user identity.User, kind, role string) bool {
+	return authz.CanManageChat(authz.ChatKind(kind), authz.Role(role), authz.Role(user.OrgRole))
 }
 
 func normalizedRole(role string) string {

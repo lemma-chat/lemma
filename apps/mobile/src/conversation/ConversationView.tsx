@@ -33,6 +33,7 @@ import {
   visibleSubstitute,
   withCurrentAway,
   chatAvatarSource,
+  canManageChat,
   currentAway,
   mentionSuggestionAway,
   chatCommands,
@@ -102,7 +103,7 @@ import { ForwardSheet } from "./ForwardSheet";
 import { MessageDetailsSheet } from "./MessageDetailsSheet";
 import { MessageMenu } from "./MessageMenu";
 import { MessageBubble, MessageRow } from "./MessageRow";
-import { canPinIn, messageMenu, type MessageMenuAction } from "./menuItems";
+import { messageMenu, type MessageMenuAction } from "./menuItems";
 import { reactionsKey, toggleReaction } from "./reactions";
 import { ThreadRoot } from "./ThreadRoot";
 import { useConversation } from "./useConversation";
@@ -774,7 +775,7 @@ export function ConversationView({
     ? messageMenu({
         own: menuFor.actor_id === user.id,
         canModerate: conversation.canModerate,
-        canPin: canPinIn(myRole),
+        canPin: chat ? canManageChat(chat, user.role) : false,
         pinned: pinnedIDs.has(menuFor.id),
         saved: savedIDs.has(menuFor.id),
         inThread,

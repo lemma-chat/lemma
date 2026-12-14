@@ -49,8 +49,21 @@ export function isReadOnly(chat: Chat) {
   return chat.kind === "channel" && chat.role === "member";
 }
 
-export function canManageChat(chat: Chat) {
-  return chat.kind !== "direct" && chat.role !== "member";
+/** The stored chat role still controls content moderation and publishing. */
+export function isChatAdmin(chat: Chat) {
+  return (
+    chat.kind !== "direct" && (chat.role === "owner" || chat.role === "admin")
+  );
+}
+
+/** A chat in the reader's list already has a membership. Never infer access to a direct chat. */
+export function canManageChat(chat: Chat, orgRole = "member") {
+  return (
+    isChatAdmin(chat) ||
+    ((chat.kind === "group" || chat.kind === "channel") &&
+      chat.role === "member" &&
+      (orgRole === "owner" || orgRole === "admin"))
+  );
 }
 
 /**
