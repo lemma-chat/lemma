@@ -287,6 +287,7 @@ export const ru = {
   reactionCount: "{emoji}: {count}",
   save: "Сохранить",
   actionFailed: "Не получилось. Попробуйте ещё раз",
+  openLinkFailed: "Не удалось открыть ссылку",
   messageActions: "Действия с сообщением",
   scrollToBottom: "К последнему сообщению",
   loadFailed: "Не удалось загрузить сообщения",

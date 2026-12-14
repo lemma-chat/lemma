@@ -1363,6 +1363,7 @@ export function ConversationView({
           onClose={() => setAgentsOpen(false)}
         />
         <MessageMenu
+          key={menuFor?.id}
           visible={menuFor !== null}
           own={menuFor?.actor_id === user.id}
           preview={

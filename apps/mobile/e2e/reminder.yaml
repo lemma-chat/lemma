@@ -25,6 +25,8 @@ appId: com.comamessenger.app
     file: message-menu.yaml
     env:
       TEXT: ".*Напомнить ${output.tag}.*"
+- tapOn:
+    id: message-menu-more
 - assertVisible: Напомнить мне
 - takeScreenshot: ${THEME}-reminder-menu
 - tapOn:
@@ -61,6 +63,8 @@ appId: com.comamessenger.app
     file: message-menu.yaml
     env:
       TEXT: ".*Напомнить ${output.tag}.*"
+- tapOn:
+    id: message-menu-more
 - assertVisible: Изменить напоминание
 - tapOn:
     id: message-action-remind

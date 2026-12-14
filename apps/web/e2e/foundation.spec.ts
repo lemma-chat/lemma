@@ -3744,6 +3744,35 @@ test("invitation handoff keeps the browser signed in and never forwards the toke
   await expect(handoff).toHaveCount(0);
 });
 
+test("plain addresses open as links without requesting a preview", async ({
+  page,
+}) => {
+  const requests: string[] = [];
+  await page.route("https://lemma.chat/**", (route) => {
+    requests.push(route.request().url());
+    return route.fulfill({ body: "ok" });
+  });
+  await mockMessenger(page, {
+    history: [{ ...message, body: "См. lemma.chat/guide, https://lemma.chat/a_b_c и `lemma.chat`." }],
+  });
+  await page.goto(`/chat/${chat.id}`);
+  const links = page.locator(".message__body a");
+  await expect(links).toHaveCount(2);
+  await expect(links.first()).toHaveText("lemma.chat/guide");
+  await expect(links.first()).toHaveAttribute("href", "https://lemma.chat/guide");
+  await expect(links.last()).toHaveAttribute("href", "https://lemma.chat/a_b_c");
+  await expect(links.first()).toHaveAttribute("rel", "noreferrer");
+  expect(requests).toEqual([]);
+  await page.context().route("https://lemma.chat/**", (route) =>
+    route.fulfill({ body: "ok" }),
+  );
+  const popup = page.waitForEvent("popup");
+  await links.first().click();
+  const target = await popup;
+  await expect(target).toHaveURL("https://lemma.chat/guide");
+  await target.close();
+});
+
 test("a failed send can be cancelled without a second POST", async ({
   page,
 }) => {

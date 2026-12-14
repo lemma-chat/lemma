@@ -43,6 +43,8 @@ env:
     env:
       TEXT: ${output.walkthroughRoot}
 - tapOn:
+    id: message-menu-more
+- tapOn:
     id: message-action-thread
 - extendedWaitUntil:
     visible:
@@ -74,6 +76,8 @@ env:
     file: message-menu.yaml
     env:
       TEXT: ${output.walkthroughRoot}
+- tapOn:
+    id: message-menu-more
 - tapOn:
     id: message-action-details
 - extendedWaitUntil:

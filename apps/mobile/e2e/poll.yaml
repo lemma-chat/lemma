@@ -147,6 +147,8 @@ appId: com.comamessenger.app
     file: message-menu.yaml
     env:
       TEXT: ".*Во сколько удобнее планёрка\\? ${output.tag}.*"
+- tapOn:
+    id: message-menu-more
 - tapOn: Изменить вопрос
 - extendedWaitUntil:
     visible:
