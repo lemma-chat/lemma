@@ -156,6 +156,15 @@ func TestTwoUserRESTAndWebSocketE2E(t *testing.T) {
 		t.Fatalf("invitation accept URL = %q, error = %v", invitation.AcceptURL, err)
 	}
 	invitationToken := path.Base(acceptURL.Path)
+	var taken struct {
+		Code string `json:"code"`
+	}
+	e2eRequest(t, server.Client(), standardhttp.MethodPost, baseURL+"/api/v1/invitations/"+invitationToken+"/accept", "", map[string]any{
+		"display_name": "Анна", "handle": "owner", "password": "another correct password", "timezone": "UTC",
+	}, standardhttp.StatusUnprocessableEntity, &taken)
+	if taken.Code != "handle_taken" {
+		t.Fatalf("taken handle code = %s", taken.Code)
+	}
 	var member identity.Tokens
 	e2eRequest(t, server.Client(), standardhttp.MethodPost, baseURL+"/api/v1/invitations/"+invitationToken+"/accept", "", map[string]any{
 		"display_name": "Member", "handle": "member", "password": "another correct password", "timezone": "UTC",

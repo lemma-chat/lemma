@@ -17,7 +17,8 @@ export interface OutboxStorage {
   delete(clientMsgID: string): Promise<void>;
 }
 export class Outbox {
-  private running = false;
+  private tail: Promise<void> = Promise.resolve();
+  private pending = new Map<string, Promise<void>>();
   constructor(
     private readonly api: MessengerAPI,
     private readonly storage: OutboxStorage,
@@ -25,6 +26,7 @@ export class Outbox {
       optimistic(message: ClientMessage): void;
       delivered(message: Message): void;
       retrying(clientMsgID: string): void;
+      cancelled?(clientMsgID: string): void;
       failed(clientMsgID: string, code: string): void;
     },
     /**
@@ -44,7 +46,7 @@ export class Outbox {
    * `preview.files` are the uploaded files of `input.file_ids`: the queued
    * message shows them at once instead of growing when the server answers.
    */
-  async enqueue(
+  private async persist(
     chatID: string,
     input: CreateMessageRequest,
     preview: { files?: FileMetadata[] } = {},
@@ -79,42 +81,80 @@ export class Outbox {
       files: preview.files ?? [],
       delivery: "sending",
     });
-    await this.flush();
   }
-  async flush(): Promise<void> {
-    if (this.running || !this.ownerSignedIn()) return;
-    this.running = true;
-    try {
-      for (const item of await this.storage.list()) {
+  /** Resolves after durable local storage, independently of the network. */
+  async queue(
+    chatID: string,
+    input: CreateMessageRequest,
+    preview?: { files?: FileMetadata[] },
+  ) {
+    await this.persist(chatID, input, preview);
+    void this.retry(input.client_msg_id).catch(() =>
+      this.callbacks.failed(input.client_msg_id, "storage"),
+    );
+  }
+  async enqueue(
+    chatID: string,
+    input: CreateMessageRequest,
+    preview?: { files?: FileMetadata[] },
+  ) {
+    await this.persist(chatID, input, preview);
+    await this.retry(input.client_msg_id);
+  }
+
+  async flush() {
+    if (!this.ownerSignedIn()) return;
+    const items = await this.storage.list();
+    await Promise.all(
+      items.map((item) => this.retry(item.input.client_msg_id)),
+    );
+  }
+
+  retry(id: string): Promise<void> {
+    const running = this.pending.get(id);
+    if (running) return running;
+    const next = this.tail
+      .then(async () => {
         if (!this.ownerSignedIn()) return;
-        try {
-          if (item.attempts > 0)
-            this.callbacks.retrying(item.input.client_msg_id);
-          const message = await this.api.createMessage(
-            item.chatID,
-            item.input,
-            this.ownerID,
-          );
-          await this.storage.delete(item.input.client_msg_id);
-          this.callbacks.delivered(message);
-        } catch (cause) {
-          if (
-            cause instanceof APIError &&
-            cause.code === "idempotency_conflict"
-          ) {
-            await this.storage.delete(item.input.client_msg_id);
-            this.callbacks.failed(item.input.client_msg_id, cause.code);
-          } else {
-            await this.storage.put({ ...item, attempts: item.attempts + 1 });
-            this.callbacks.failed(
-              item.input.client_msg_id,
-              cause instanceof APIError ? cause.code : "offline",
-            );
-          }
-        }
+        const item = (await this.storage.list()).find(
+          (i) => i.input.client_msg_id === id,
+        );
+        if (!item || !this.ownerSignedIn()) return;
+        await this.send(item);
+      })
+      .finally(() => this.pending.delete(id));
+    this.pending.set(id, next);
+    this.tail = next.catch(() => undefined);
+    return next;
+  }
+
+  async cancel(id: string) {
+    if (this.pending.has(id)) return;
+    await this.storage.delete(id);
+    this.callbacks.cancelled?.(id);
+  }
+
+  private async send(item: OutboxItem) {
+    try {
+      if (item.attempts > 0) this.callbacks.retrying(item.input.client_msg_id);
+      const message = await this.api.createMessage(
+        item.chatID,
+        item.input,
+        this.ownerID,
+      );
+      await this.storage.delete(item.input.client_msg_id);
+      this.callbacks.delivered(message);
+    } catch (cause) {
+      if (cause instanceof APIError && cause.code === "idempotency_conflict") {
+        await this.storage.delete(item.input.client_msg_id);
+        this.callbacks.failed(item.input.client_msg_id, cause.code);
+      } else {
+        await this.storage.put({ ...item, attempts: item.attempts + 1 });
+        this.callbacks.failed(
+          item.input.client_msg_id,
+          cause instanceof APIError ? cause.code : "offline",
+        );
       }
-    } finally {
-      this.running = false;
     }
   }
 }

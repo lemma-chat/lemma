@@ -31,6 +31,8 @@ const migrations = [
      value TEXT NOT NULL,
      updated_at INTEGER NOT NULL
    );`,
+  `ALTER TABLE drafts ADD COLUMN dirty INTEGER NOT NULL DEFAULT 0;
+   UPDATE drafts SET dirty=1 WHERE version=0;`,
 ];
 
 async function open(): Promise<SQLite.SQLiteDatabase> {
@@ -165,7 +167,7 @@ export const outboxStorage: OutboxStorage = {
   },
 };
 
-export type LocalDraft = { body: string; version: number };
+export type LocalDraft = { body: string; version: number; dirty: number };
 
 /** Unsent composer text per chat or thread; mirrors the server copy's version. */
 export const draftStorage = {
@@ -173,34 +175,72 @@ export const draftStorage = {
     const row = await (
       await database
     ).getFirstAsync<LocalDraft>(
-      "SELECT body, version FROM drafts WHERE chat_id = ? AND thread_root_id = ?",
+      "SELECT body, version, dirty FROM drafts WHERE chat_id = ? AND thread_root_id = ?",
       [chatID, threadRootID ?? ""],
     );
-    return row ?? { body: "", version: 0 };
+    return row ?? { body: "", version: 0, dirty: 0 };
   },
-  async set(
-    chatID: string,
-    threadRootID: string | null,
-    draft: LocalDraft,
-  ): Promise<void> {
-    const db = await database;
-    if (!draft.body)
-      await db.runAsync(
-        "DELETE FROM drafts WHERE chat_id = ? AND thread_root_id = ?",
-        [chatID, threadRootID ?? ""],
-      );
-    else
-      await db.runAsync(
-        "INSERT INTO drafts (chat_id, thread_root_id, body, version) VALUES (?, ?, ?, ?) ON CONFLICT (chat_id, thread_root_id) DO UPDATE SET body = excluded.body, version = excluded.version",
-        [chatID, threadRootID ?? "", draft.body, draft.version],
-      );
+  async edit(chat: string, thread: string | null, body: string) {
+    await (
+      await database
+    ).runAsync(
+      `INSERT INTO drafts (chat_id, thread_root_id, body, dirty) VALUES (?, ?, ?, 1)
+       ON CONFLICT (chat_id, thread_root_id) DO UPDATE SET body=excluded.body, dirty=1`,
+      [chat, thread ?? "", body],
+    );
   },
-  /** Unsent text of every chat's main composer (threads excluded), by chat. */
+  async hydrate(
+    chat: string,
+    thread: string | null,
+    body: string,
+    version: number,
+  ) {
+    await (
+      await database
+    ).runAsync(
+      `INSERT INTO drafts (chat_id, thread_root_id, body, version) VALUES (?, ?, ?, ?)
+       ON CONFLICT (chat_id, thread_root_id) DO UPDATE SET body=excluded.body, version=excluded.version
+       WHERE drafts.dirty=0 AND drafts.version<=excluded.version`,
+      [chat, thread ?? "", body, version],
+    );
+  },
+  async acknowledge(
+    chat: string,
+    thread: string | null,
+    sent: LocalDraft,
+    version: number,
+    conflict: boolean,
+  ) {
+    await (
+      await database
+    ).runAsync(
+      `UPDATE drafts SET version=?, dirty=CASE WHEN body=? THEN ? ELSE dirty END
+       WHERE chat_id=? AND thread_root_id=? AND version=? AND dirty=1`,
+      [version, sent.body, conflict ? 2 : 0, chat, thread ?? "", sent.version],
+    );
+  },
+  async synced() {
+    return (await database).getAllAsync<{
+      chat_id: string;
+      thread_root_id: string;
+      version: number;
+    }>(
+      "SELECT chat_id,thread_root_id,version FROM drafts WHERE dirty=0 AND version>0",
+    );
+  },
+  async removeSynced(chat: string, thread: string, version: number) {
+    await (
+      await database
+    ).runAsync(
+      "DELETE FROM drafts WHERE chat_id=? AND thread_root_id=? AND version=? AND dirty=0",
+      [chat, thread, version],
+    );
+  },
   async chatDrafts(): Promise<Record<string, string>> {
     const rows = await (
       await database
     ).getAllAsync<{ chat_id: string; body: string }>(
-      "SELECT chat_id, body FROM drafts WHERE thread_root_id = ''",
+      "SELECT chat_id, body FROM drafts WHERE thread_root_id = '' AND body <> ''",
     );
     return Object.fromEntries(rows.map((row) => [row.chat_id, row.body]));
   },

@@ -3046,6 +3046,7 @@
     "/api/v1/invitations/{token}/accept": {
       "post": {
         "operationId": "acceptInvitation",
+        "description": "A duplicate handle returns 422 with code handle_taken. An expired, revoked or consumed invitation returns 410.",
         "parameters": [
           {
             "name": "token",
@@ -3074,6 +3075,9 @@
             "$ref": "#/components/responses/Tokens"
           },
           "410": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
             "$ref": "#/components/responses/Error"
           }
         }
@@ -6856,6 +6860,15 @@
               "type": "string",
               "format": "uuid"
             }
+          },
+          {
+            "name": "expected_version",
+            "in": "query",
+            "description": "If present, a newer draft on another device is preserved.",
+            "schema": {
+              "type": "integer",
+              "minimum": 0
+            }
           }
         ],
         "responses": {
@@ -6863,6 +6876,9 @@
             "description": "Draft is absent."
           },
           "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
             "$ref": "#/components/responses/Error"
           },
           "422": {
@@ -11841,6 +11857,7 @@
           "invalid_refresh_token",
           "invalid_request",
           "invitation_invalid",
+          "handle_taken",
           "knowledge_conflict",
           "knowledge_not_found",
           "limit_reached",
@@ -13367,6 +13384,39 @@
             "enum": [
               "event_history_expired"
             ]
+          }
+        }
+      },
+      "RealtimePeerReadFrameV1": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "op",
+          "chat_id",
+          "thread_root_id",
+          "peer_read_seq"
+        ],
+        "properties": {
+          "op": {
+            "type": "string",
+            "enum": [
+              "receipt.read"
+            ]
+          },
+          "chat_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "thread_root_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "peer_read_seq": {
+            "type": "integer",
+            "minimum": 1
           }
         }
       },
@@ -20434,6 +20484,13 @@
           "deleted": {
             "type": "boolean"
           },
+          "thread_root_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
           "voice_duration_ms": {
             "type": "integer",
             "minimum": 1,
@@ -20906,6 +20963,30 @@
               "$ref": "#/components/schemas/MessageDepartmentMention"
             },
             "description": "One entry per mentioned department: how many people it notified. Same for every reader; clients show the note to the author only."
+          },
+          "reaction_summary": {
+            "description": "Emoji counts and the current viewer's choices on history and context pages. An empty array means no reactions.",
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "emoji",
+                "count",
+                "own"
+              ],
+              "properties": {
+                "emoji": {
+                  "type": "string"
+                },
+                "count": {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                "own": {
+                  "type": "boolean"
+                }
+              }
+            }
           },
           "thread_reply_count": {
             "type": "integer",
@@ -25395,6 +25476,12 @@
             "format": "int64",
             "minimum": 0
           },
+          "peer_read_seq": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0,
+            "description": "Highest position read by another current chat member in this feed. Zero when nobody else has read it."
+          },
           "unread_count": {
             "type": "integer",
             "format": "int64",
@@ -25464,6 +25551,12 @@
             "type": "integer",
             "format": "int64",
             "minimum": 0
+          },
+          "peer_read_seq": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0,
+            "description": "Highest position read by another current chat member in this feed. Zero when nobody else has read it."
           },
           "unread_count": {
             "type": "integer",

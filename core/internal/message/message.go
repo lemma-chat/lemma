@@ -35,7 +35,14 @@ var (
 	ErrRateLimited         = errors.New("message action rate limited")
 )
 
+type ReactionSummary struct {
+	Emoji string `json:"emoji"`
+	Count int    `json:"count"`
+	Own   bool   `json:"own"`
+}
+
 type Message struct {
+	ReactionSummary   *[]ReactionSummary  `json:"reaction_summary,omitempty"`
 	ID                string              `json:"id"`
 	ChatID            string              `json:"chat_id"`
 	ActorID           string              `json:"actor_id"`
@@ -579,6 +586,9 @@ func (s *Service) List(ctx context.Context, user identity.User, chatID string, o
 	if err := s.hydrateRequestViewerSlice(ctx, tx, user, messages); err != nil {
 		return Page{}, err
 	}
+	if err := hydrateReactions(ctx, tx, user, messages); err != nil {
+		return Page{}, err
+	}
 	if err := tx.Commit(ctx); err != nil {
 		return Page{}, fmt.Errorf("commit list messages: %w", err)
 	}
@@ -645,6 +655,9 @@ func (s *Service) Context(ctx context.Context, user identity.User, messageID str
 		return Window{}, err
 	}
 	if err := s.hydrateRequestViewerSlice(ctx, tx, user, result.Messages); err != nil {
+		return Window{}, err
+	}
+	if err := hydrateReactions(ctx, tx, user, result.Messages); err != nil {
 		return Window{}, err
 	}
 	if len(result.Messages) > 0 {
@@ -1196,6 +1209,43 @@ func scanMessage(row rowScanner, result *Message) error {
 	return row.Scan(&result.ID, &result.ChatID, &result.ActorID, &result.ClientMsgID, &result.Type,
 		&result.Body, &result.BodyFormat, &result.ReplyToID, &result.ThreadRootID, &result.Version,
 		&result.CreatedSeq, &result.CreatedAt, &result.EditedAt, &result.DeletedAt, newJSONScanner(&result.ForwardedFrom), &result.MentionedActorIDs, newJSONScanner(&result.Blocks))
+}
+
+// Only used for pages already filtered by membership and visibility.
+// A pointer distinguishes an empty snapshot from events without viewer data.
+func hydrateReactions(ctx context.Context, tx pgx.Tx, user identity.User, messages []Message) error {
+	byID := make(map[string]*Message, len(messages))
+	ids := make([]string, 0, len(messages))
+	for i := range messages {
+		item := &messages[i]
+		item.ReactionSummary = &[]ReactionSummary{}
+		if item.DeletedAt != nil {
+			continue
+		}
+		ids = append(ids, item.ID)
+		byID[item.ID] = item
+	}
+	if len(ids) == 0 {
+		return nil
+	}
+	rows, err := tx.Query(ctx, `
+  SELECT message_id, emoji, count(*), bool_or(actor_id=$3)
+  FROM reactions WHERE org_id=$1 AND message_id=ANY($2::uuid[])
+  GROUP BY message_id, emoji ORDER BY message_id, min(created_at), emoji`, user.OrgID, ids, user.ActorID)
+	if err != nil {
+		return fmt.Errorf("load reaction summaries: %w", err)
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var id string
+		var group ReactionSummary
+		if err := rows.Scan(&id, &group.Emoji, &group.Count, &group.Own); err != nil {
+			return err
+		}
+		groups := byID[id].ReactionSummary
+		*groups = append(*groups, group)
+	}
+	return rows.Err()
 }
 
 func hydrateThreadReplyCounts(ctx context.Context, tx pgx.Tx, orgID string, messages []Message) error {

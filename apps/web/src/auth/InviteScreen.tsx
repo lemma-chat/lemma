@@ -5,7 +5,7 @@ import { APIError, type AcceptInvitationRequest } from "@comamessenger/core";
 import { Button, Field, InlineError, PasswordField } from "../ui";
 import { messageOf } from "../errors";
 import { productName } from "../lib/branding";
-import { formValue } from "../lib/forms";
+import { formValue, handlePattern } from "../lib/forms";
 import { Logo } from "../shell/Logo";
 import { AuthLayout } from "./AuthLayout";
 import { passwordMinimum, type AuthProps } from "./types";
@@ -21,31 +21,64 @@ export function InviteScreen({
   const { t } = useTranslation();
   const [pending, setPending] = useState(false);
   const [invalid, setInvalid] = useState(!token);
-  const [handle, setHandle] = useState("");
-  const [handleTaken, setHandleTaken] = useState(false);
+  const [fieldErrors, setFieldErrors] = useState<{
+    display_name?: string;
+    handle?: string;
+    password?: string;
+  }>({});
+
+  function clearError(field: keyof typeof fieldErrors) {
+    if (fieldErrors[field])
+      setFieldErrors((errors) => ({ ...errors, [field]: undefined }));
+    if (error) onError("");
+  }
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    setPending(true);
     onError("");
-    setHandleTaken(false);
     const data = new FormData(event.currentTarget);
     const input: AcceptInvitationRequest = {
       display_name: formValue(data, "display_name"),
-      handle: formValue(data, "handle").toLowerCase(),
-      password: formValue(data, "password"),
+      handle: formValue(data, "handle").replace(/^@/, "").toLowerCase(),
+      password: String(data.get("password") ?? ""),
       timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC",
     };
+    const errors: typeof fieldErrors = {};
+    if (!input.display_name || Array.from(input.display_name).length > 120)
+      errors.display_name = t("joinDisplayNameInvalid");
+    if (!handlePattern.test(input.handle))
+      errors.handle = t("joinHandleInvalid");
+    if (input.password.length < passwordMinimum)
+      errors.password = t("passwordMinimumHint", { minimum: passwordMinimum });
+    else if (new TextEncoder().encode(input.password).length > 1024)
+      errors.password = t("joinPasswordTooLong");
+    setFieldErrors(errors);
+    const first = Object.keys(errors)[0];
+    if (first) {
+      event.currentTarget
+        .querySelector<HTMLInputElement>(`[name="${first}"]`)
+        ?.focus();
+      return;
+    }
+    setPending(true);
     try {
       await onAuthenticated(await api.acceptInvitation(token, input));
     } catch (cause) {
-      if (cause instanceof APIError && cause.status === 409)
-        setHandleTaken(true);
-      else if (
+      if (
         cause instanceof APIError &&
-        (cause.status === 404 || cause.status === 410 || cause.status === 422)
+        (cause.status === 404 ||
+          cause.status === 410 ||
+          cause.code === "invitation_invalid")
       )
         setInvalid(true);
+      // Older versions of Core report a duplicate handle as a validation error (422).
+      else if (
+        cause instanceof APIError &&
+        (cause.code === "handle_taken" ||
+          (cause.code === "validation_failed" &&
+            cause.message === "handle is already in use"))
+      )
+        setFieldErrors({ handle: t("joinHandleTaken") });
       else onError(messageOf(cause));
     } finally {
       setPending(false);
@@ -87,31 +120,32 @@ export function InviteScreen({
 
   return (
     <AuthLayout title={t("joinTitle")} lead={workspaceName || productName}>
-      <form className="auth-form" onSubmit={submit} aria-busy={pending}>
+      <form
+        className="auth-form"
+        noValidate
+        onSubmit={submit}
+        aria-busy={pending}
+      >
         <Field
           label={t("displayName")}
           name="display_name"
           autoComplete="name"
           autoFocus
           disabled={pending}
+          error={fieldErrors.display_name}
+          onChange={() => clearError("display_name")}
         />
         <Field
-          label={t("bootstrapHandle")}
+          label={t("handle")}
           name="handle"
           prefix="@"
           autoComplete="username"
           autoCapitalize="none"
           spellCheck={false}
-          value={handle}
           disabled={pending}
-          onChange={(event) => {
-            setHandle(event.target.value);
-            setHandleTaken(false);
-          }}
-          error={handleTaken ? t("joinHandleTaken") : undefined}
-          hint={t("joinHandleHint", {
-            handle: handle.toLowerCase() || "maxim",
-          })}
+          onChange={() => clearError("handle")}
+          error={fieldErrors.handle}
+          hint={t("joinHandleHint")}
         />
         <PasswordField
           label={t("password")}
@@ -119,6 +153,8 @@ export function InviteScreen({
           autoComplete="new-password"
           minLength={passwordMinimum}
           disabled={pending}
+          error={fieldErrors.password}
+          onChange={() => clearError("password")}
           hint={t("passwordMinimumHint", { minimum: passwordMinimum })}
           showLabel={t("showPassword")}
           hideLabel={t("hidePassword")}

@@ -1,5 +1,5 @@
 import { LegalLinks } from "@/safety/LegalLinks";
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useTranslation } from "react-i18next";
 import { useSession } from "@/session/SessionProvider";
 import { parseServerInput } from "@/lib/server";
@@ -10,8 +10,12 @@ import { TextField } from "@/ui/TextField";
 
 export default function ServerScreen() {
   const { t } = useTranslation();
-  const { connect } = useSession();
-  const [address, setAddress] = useState("");
+  const { connect, phase } = useSession();
+  const suggested = phase.kind === "server" ? phase.suggested : undefined;
+  const [address, setAddress] = useState(suggested ?? "");
+  useEffect(() => {
+    if (suggested) setAddress(suggested);
+  }, [suggested]);
   const [invalid, setInvalid] = useState(false);
   const [unreachable, setUnreachable] = useState(false);
   const [pending, setPending] = useState(false);

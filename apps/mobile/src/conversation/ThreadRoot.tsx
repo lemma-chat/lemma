@@ -161,7 +161,6 @@ export function ThreadRoot({
                   accessibilityRole="button"
                   accessibilityState={{ selected: group.own }}
                   accessibilityLabel={t("reactionCount", group)}
-                  hitSlop={{ top: 10, bottom: 10, left: 3, right: 3 }}
                   onPress={() =>
                     void reactions.toggle(group.emoji).catch(() => undefined)
                   }
@@ -206,6 +205,9 @@ const styles = StyleSheet.create({
   italic: { fontStyle: "italic" },
   reactions: { flexDirection: "row", flexWrap: "wrap", gap: 4, marginTop: 2 },
   chip: {
+    minWidth: 48,
+    minHeight: 48,
+    justifyContent: "center",
     flexDirection: "row",
     alignItems: "center",
     gap: 4,

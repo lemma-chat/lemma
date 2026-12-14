@@ -17,14 +17,14 @@ import { createMessengerAPI } from "@/lib/api";
 import { claimUserData, clearUserData, serverStorage } from "@/lib/database";
 import { isNetworkError } from "@/lib/errors";
 import { pendingInvite } from "@/lib/inviteLinks";
-import type { ServerTarget } from "@/lib/server";
+import { normalizeServerURL, type ServerTarget } from "@/lib/server";
 import { refreshTokenStore } from "@/lib/session";
 import { unregisterFromPush } from "@/push/registration";
 import { cacheUser, cachedUser } from "@/messenger/cache";
 
 export type SessionPhase =
   | { kind: "loading" }
-  | { kind: "server" }
+  | { kind: "server"; suggested?: string }
   | { kind: "offline"; server: string }
   | { kind: "signed-out"; server: string; inviteToken?: string }
   | { kind: "signed-in"; server: string; user: User };
@@ -110,7 +110,9 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     void (async () => {
       const server = await serverStorage.get();
-      if (!server) setPhase({ kind: "server" });
+      // Older releases could remember HTTP. Never send a refresh token there.
+      if (!server || normalizeServerURL(server) !== server)
+        setPhase({ kind: "server" });
       else await resume(server, createMessengerAPI(server));
     })();
   }, [resume]);
@@ -136,14 +138,25 @@ export function SessionProvider({ children }: { children: ReactNode }) {
 
   // A signed-in user following an invitation keeps the current session.
   useEffect(() => {
-    if (phase.kind === "loading" || phase.kind === "signed-in") return;
+    if (phase.kind === "loading") return;
     const consume = () => {
       const target = pendingInvite.take();
-      if (target) void connect(target).catch(() => undefined);
+      if (!target || phase.kind === "signed-in") return;
+      if (!target.inviteToken) {
+        if (
+          phase.kind === "server" ||
+          (phase.kind === "signed-out" &&
+            !phase.inviteToken &&
+            phase.server !== target.serverURL)
+        )
+          setPhase({ kind: "server", suggested: target.serverURL });
+        return;
+      }
+      void connect(target).catch(() => undefined);
     };
     consume();
     return pendingInvite.subscribe(consume);
-  }, [connect, phase.kind]);
+  }, [connect, phase]);
 
   const authenticated = useCallback(
     async (tokens: TokenResponse) => {

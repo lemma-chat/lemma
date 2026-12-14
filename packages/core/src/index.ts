@@ -10,6 +10,7 @@ export * from "./messageMenu";
 export * from "./messageShape";
 export * from "./links";
 export * from "./outbox";
+export * from "./draftMirror";
 export * from "./realtime";
 export * from "./saved";
 export * from "./scheduled";

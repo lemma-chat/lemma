@@ -277,6 +277,9 @@ func (s *session) writeLoop(ctx context.Context) error {
 					if err := s.write(ctx, frame); err != nil {
 						return err
 					}
+					if len(pending) == 0 {
+						lastAckProgress = time.Now()
+					}
 					pending = append(pending, frame.Seq)
 					deliveredThrough = frame.Seq
 				}
@@ -326,6 +329,9 @@ func (s *session) writeLoop(ctx context.Context) error {
 			}
 			if err := s.writeRaw(ctx, frame.payload); err != nil {
 				return err
+			}
+			if len(pending) == 0 {
+				lastAckProgress = time.Now()
 			}
 			pending = append(pending, frame.seq)
 			deliveredThrough = frame.seq

@@ -1,4 +1,8 @@
-import { APIError, type Draft, type MessengerAPI } from "@comamessenger/core";
+import {
+  mirrorDraft,
+  draftChanges,
+  type MessengerAPI,
+} from "@comamessenger/core";
 import { draftStorage } from "./database";
 
 const listeners = new Set<() => void>();
@@ -13,63 +17,68 @@ function draftsChanged() {
   for (const listener of listeners) listener();
 }
 
-/** Server drafts from other devices replace local copies on sign-in. */
-export async function hydrateDrafts(drafts: Draft[]): Promise<void> {
-  for (const draft of drafts)
-    await draftStorage.set(draft.chat_id, draft.thread_root_id ?? null, {
-      body: draft.body,
-      version: draft.version,
-    });
+const changes = draftChanges();
+export async function refreshDrafts(api: MessengerAPI) {
+  const owner = api.tokenOwnerID();
+  const unchanged = changes.snapshot();
+  const [drafts, local] = await Promise.all([
+    api.drafts(),
+    draftStorage.synced(),
+  ]);
+  const remote = new Set(
+    drafts.map((d) => d.chat_id + ":" + (d.thread_root_id ?? "")),
+  );
+  for (const row of local) {
+    if (!owner || api.tokenOwnerID() !== owner) return;
+    if (
+      !remote.has(row.chat_id + ":" + row.thread_root_id) &&
+      unchanged(row.chat_id, row.thread_root_id || null)
+    )
+      await draftStorage.removeSynced(
+        row.chat_id,
+        row.thread_root_id,
+        row.version,
+      );
+  }
+  for (const draft of drafts) {
+    if (!owner || api.tokenOwnerID() !== owner) return;
+    if (unchanged(draft.chat_id, draft.thread_root_id ?? null))
+      await draftStorage.hydrate(
+        draft.chat_id,
+        draft.thread_root_id ?? null,
+        draft.body,
+        draft.version,
+      );
+  }
   draftsChanged();
 }
 
-/**
- * Saves the composer text locally at once and mirrors it to the server with
- * optimistic versioning; on a version conflict the local text wins.
- */
-export async function syncDraft(
-  api: MessengerAPI,
-  chatID: string,
-  threadRootID: string | null,
+export async function saveDraft(
+  chat: string,
+  thread: string | null,
   body: string,
-): Promise<void> {
-  const local = await draftStorage.get(chatID, threadRootID);
-  await draftStorage.set(chatID, threadRootID, {
-    body,
-    version: local.version,
-  });
-  if (local.body !== body) draftsChanged();
-  if (!body) {
-    await api
-      .deleteDraft(chatID, threadRootID ?? undefined)
-      .catch(() => undefined);
-    return;
-  }
-  const save = async (version: number) => {
-    const saved = await api.putDraft(
-      chatID,
-      body,
-      version,
-      threadRootID ?? undefined,
-    );
-    await draftStorage.set(chatID, threadRootID, {
-      body,
-      version: saved.version,
-    });
-  };
-  try {
-    await save(local.version);
-  } catch (cause) {
-    if (!(cause instanceof APIError) || cause.status !== 409) return;
-    try {
-      const current = (await api.drafts()).find(
-        (item) =>
-          item.chat_id === chatID &&
-          (item.thread_root_id ?? null) === threadRootID,
-      );
-      await save(current?.version ?? 0);
-    } catch {
-      // The local draft stays authoritative until the next edit.
-    }
-  }
+) {
+  changes.touch(chat, thread);
+  await draftStorage.edit(chat, thread, body);
+  draftsChanged();
+}
+
+export function syncDraft(
+  api: MessengerAPI,
+  chat: string,
+  thread: string | null,
+) {
+  return mirrorDraft(
+    api,
+    chat,
+    thread,
+    async () => {
+      const local = await draftStorage.get(chat, thread);
+      return { ...local, dirty: local.dirty === 1 ? 1 : 0 };
+    },
+    (sent, version, conflict) => {
+      changes.touch(chat, thread);
+      return draftStorage.acknowledge(chat, thread, sent, version, conflict);
+    },
+  );
 }

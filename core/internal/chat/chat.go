@@ -76,6 +76,7 @@ type ActorPage struct {
 	NextAfterID *string `json:"next_after_id"`
 }
 type Preview struct {
+	ThreadRootID     *string   `json:"thread_root_id,omitempty"`
 	ID               string    `json:"id"`
 	ActorID          string    `json:"actor_id"`
 	ActorDisplayName string    `json:"actor_display_name"`
@@ -156,7 +157,7 @@ func (s *Service) List(ctx context.Context, user identity.User) ([]Chat, error) 
 		SELECT c.id, c.kind, c.visibility, c.name, c.topic, cm.role, c.created_at, c.archived_at,
 			COALESCE(c.name, peer.display_name, 'Direct chat'), COALESCE(peer.id::text, c.id::text), COALESCE(peer.avatar_version, CASE WHEN c.avatar_file_id IS NULL THEN 0 ELSE c.avatar_version END), cm.notify_level, cm.muted_until,
 			peer.id, peer.display_name, peer.handle::text, peer.title, peer.about, peer.type, peer.status_emoji, peer.status_text, peer.status_expires_at, peer.avatar_version, peer.away,
-			last.id, last.actor_id, last.actor_name, left(last.body, 280), last.created_seq, last.created_at, last.deleted, last.voice_duration_ms,
+			last.id, last.actor_id, last.actor_name, left(last.body, 280), last.created_seq, last.created_at, last.deleted, last.voice_duration_ms, last.thread_root_id,
 			COALESCE(last.created_seq, 0), c.last_message_at
 		FROM chats c JOIN chat_members cm ON cm.chat_id = c.id
 		LEFT JOIN LATERAL (SELECT a.id,a.display_name,a.handle,a.title,a.about,a.type,a.avatar_version,
@@ -165,7 +166,7 @@ func (s *Service) List(ctx context.Context, user identity.User) ([]Chat, error) 
 			actor_shown_status_expires_at(a.org_id, a.id, now(), CASE WHEN a.status_expires_at IS NULL OR a.status_expires_at>now() THEN a.status_expires_at END) status_expires_at,
 			actor_away_public(a.org_id, a.id, now()) away
 			FROM chat_members other JOIN actors a ON a.id=other.actor_id WHERE other.chat_id=c.id AND other.actor_id<>$1 LIMIT 1) peer ON c.kind='direct'
-		LEFT JOIN LATERAL (SELECT m.id,m.actor_id,a.display_name actor_name,m.body,m.created_seq,m.created_at,false deleted,
+		LEFT JOIN LATERAL (SELECT m.id,m.actor_id,a.display_name actor_name,m.body,m.created_seq,m.created_at,false deleted,m.thread_root_id,
 			(SELECT f.voice_duration_ms FROM message_files mf JOIN files f ON f.org_id=mf.org_id AND f.id=mf.file_id WHERE mf.message_id=m.id AND f.voice_duration_ms IS NOT NULL AND f.status<>'deleted' LIMIT 1) voice_duration_ms
 			FROM messages m JOIN actors a ON a.id=m.actor_id WHERE m.chat_id=c.id AND m.deleted_at IS NULL AND agent_may_read($1,m.actor_id) ORDER BY m.created_seq DESC LIMIT 1) last ON true
 		WHERE cm.actor_id = $1 AND c.org_id = $2 AND c.archived_at IS NULL
@@ -228,7 +229,7 @@ func (s *Service) Get(ctx context.Context, user identity.User, chatID string) (C
 		SELECT c.id, c.kind, c.visibility, c.name, c.topic, cm.role, c.created_at, c.archived_at,
 			COALESCE(c.name, peer.display_name, 'Direct chat'), COALESCE(peer.id::text, c.id::text), COALESCE(peer.avatar_version, CASE WHEN c.avatar_file_id IS NULL THEN 0 ELSE c.avatar_version END), cm.notify_level, cm.muted_until,
 			peer.id, peer.display_name, peer.handle::text, peer.title, peer.about, peer.type, peer.status_emoji, peer.status_text, peer.status_expires_at, peer.avatar_version, peer.away,
-			last.id, last.actor_id, last.actor_name, left(last.body, 280), last.created_seq, last.created_at, last.deleted, last.voice_duration_ms,
+			last.id, last.actor_id, last.actor_name, left(last.body, 280), last.created_seq, last.created_at, last.deleted, last.voice_duration_ms, last.thread_root_id,
 			COALESCE(last.created_seq, 0), c.last_message_at
 		FROM chats c JOIN chat_members cm ON cm.chat_id = c.id
 		LEFT JOIN LATERAL (SELECT a.id,a.display_name,a.handle,a.title,a.about,a.type,a.avatar_version,
@@ -237,7 +238,7 @@ func (s *Service) Get(ctx context.Context, user identity.User, chatID string) (C
 			actor_shown_status_expires_at(a.org_id, a.id, now(), CASE WHEN a.status_expires_at IS NULL OR a.status_expires_at>now() THEN a.status_expires_at END) status_expires_at,
 			actor_away_public(a.org_id, a.id, now()) away
 			FROM chat_members other JOIN actors a ON a.id=other.actor_id WHERE other.chat_id=c.id AND other.actor_id<>$1 LIMIT 1) peer ON c.kind='direct'
-		LEFT JOIN LATERAL (SELECT m.id,m.actor_id,a.display_name actor_name,m.body,m.created_seq,m.created_at,false deleted,
+		LEFT JOIN LATERAL (SELECT m.id,m.actor_id,a.display_name actor_name,m.body,m.created_seq,m.created_at,false deleted,m.thread_root_id,
 			(SELECT f.voice_duration_ms FROM message_files mf JOIN files f ON f.org_id=mf.org_id AND f.id=mf.file_id WHERE mf.message_id=m.id AND f.voice_duration_ms IS NOT NULL AND f.status<>'deleted' LIMIT 1) voice_duration_ms
 			FROM messages m JOIN actors a ON a.id=m.actor_id WHERE m.chat_id=c.id AND m.deleted_at IS NULL AND agent_may_read($1,m.actor_id) ORDER BY m.created_seq DESC LIMIT 1) last ON true
 		WHERE cm.actor_id = $1 AND c.org_id = $2 AND c.id = $3 AND c.archived_at IS NULL`, user.ActorID, user.OrgID, chatID)
@@ -268,16 +269,17 @@ func scanChat(row rowScanner) (Chat, error) {
 	var lastAt *time.Time
 	var deleted *bool
 	var lastVoice *int32
+	var lastThread *string
 	if err := row.Scan(&chat.ID, &chat.Kind, &chat.Visibility, &chat.Name, &chat.Topic,
 		&chat.Role, &chat.CreatedAt, &chat.ArchivedAt, &chat.DisplayName, &chat.AvatarSeed, &chat.AvatarVersion, &chat.NotifyLevel, &chat.MutedUntil,
-		&peerID, &peerName, &peerHandle, &peerTitle, &peerAbout, &peerType, &peerStatusEmoji, &peerStatusText, &peerStatusExpiresAt, &peerAvatarVersion, &peerAway, &lastID, &lastActorID, &lastActorName, &lastBody, &lastSeq, &lastAt, &deleted, &lastVoice, &chat.LastActivitySeq, &chat.LastMessageAt); err != nil {
+		&peerID, &peerName, &peerHandle, &peerTitle, &peerAbout, &peerType, &peerStatusEmoji, &peerStatusText, &peerStatusExpiresAt, &peerAvatarVersion, &peerAway, &lastID, &lastActorID, &lastActorName, &lastBody, &lastSeq, &lastAt, &deleted, &lastVoice, &lastThread, &chat.LastActivitySeq, &chat.LastMessageAt); err != nil {
 		return Chat{}, err
 	}
 	if peerID != nil {
 		chat.DirectPeer = &Actor{ID: *peerID, DisplayName: *peerName, Handle: *peerHandle, Title: *peerTitle, About: *peerAbout, Type: *peerType, StatusEmoji: *peerStatusEmoji, StatusText: *peerStatusText, StatusExpiresAt: peerStatusExpiresAt, AvatarVersion: *peerAvatarVersion, Away: peerAway}
 	}
 	if lastID != nil {
-		chat.LastMessage = &Preview{ID: *lastID, ActorID: *lastActorID, ActorDisplayName: *lastActorName, Body: *lastBody, CreatedSeq: *lastSeq, CreatedAt: *lastAt, Deleted: *deleted, VoiceDurationMs: lastVoice}
+		chat.LastMessage = &Preview{ID: *lastID, ActorID: *lastActorID, ActorDisplayName: *lastActorName, Body: *lastBody, CreatedSeq: *lastSeq, CreatedAt: *lastAt, Deleted: *deleted, VoiceDurationMs: lastVoice, ThreadRootID: lastThread}
 	}
 	return chat, nil
 }

@@ -13,11 +13,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { PinOff } from "lucide-react-native";
 import { useTranslation } from "react-i18next";
 import { useStore } from "zustand";
-import {
-  chatRights,
-  formatListTime,
-  messagePlainText,
-} from "@comamessenger/core";
+import { chatRights, formatListTime, quotePreview } from "@comamessenger/core";
 import { spacing } from "@comamessenger/tokens";
 import { useTheme } from "@/lib/theme";
 import { messageOf } from "@/lib/errors";
@@ -99,10 +95,11 @@ export function PinnedScreen({ chatID }: { chatID: string }) {
               : t("participant"));
           const text = !item.message
             ? t("pinnedUnavailable")
-            : item.message.deleted_at
-              ? t("previewDeleted")
-              : messagePlainText(item.message.body).trim() ||
-                t("previewAttachment");
+            : quotePreview(item.message, {
+                deleted: t("previewDeleted"),
+                attachment: t("previewAttachment"),
+                voice: t("voiceMessage"),
+              });
           const time = formatListTime(
             item.message?.created_at ?? item.pin.pinned_at,
             i18n.language,

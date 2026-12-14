@@ -368,6 +368,7 @@ func main() {
 	}
 	go webhookService.Run(realtimeCtx, time.Hour, logger)
 	userStateService := userstate.NewService(pool, int(cfg.Messaging.MaxBodyBytes), afterCommit)
+	userStateService.SetReadPublisher(ephemeralService.PeerRead)
 	pushService := push.NewService(pool, cfg.Push)
 	pushWorker := push.NewWorker(logger, pool, cfg.Push, realtimeHub.ActorActiveIn, mailService)
 	pushWorker.SetAppURL(cfg.PublicAppURL)

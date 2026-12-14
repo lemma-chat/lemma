@@ -3073,6 +3073,147 @@ async function mockVoiceChat(
   return downloads;
 }
 
+test("hidden tabs defer read receipts until visible", async ({ page }) => {
+  const reads: string[] = [];
+  page.on("request", (request) => {
+    if (request.url().endsWith(`/chats/${chat.id}/read`))
+      reads.push(request.url());
+  });
+  await mockMessenger(page, { chatPatch: { kind: "group" } });
+  await page.addInitScript(() =>
+    Object.defineProperty(document, "visibilityState", {
+      configurable: true,
+      get: () => "hidden",
+    }),
+  );
+  await page.goto(`/chat/${chat.id}`);
+  await expect(page.locator(".message-scroll--ready")).toBeVisible();
+  expect(reads).toHaveLength(0);
+  await page.evaluate(() => {
+    Object.defineProperty(document, "visibilityState", {
+      configurable: true,
+      get: () => "visible",
+    });
+    document.dispatchEvent(new Event("visibilitychange"));
+  });
+  await expect.poll(() => reads.length).toBe(1);
+});
+
+test("resync keeps the visible message anchored while history is fetched", async ({
+  page,
+}) => {
+  const runtime = await mockMessenger(page, {
+    messageCount: 42,
+    chatPatch: { kind: "group" },
+    unread: { last_read_seq: 42, unread_count: 0, mention_count: 0 },
+  });
+  await page.goto(`/chat/${chat.id}`);
+  const scroll = page.locator(".message-scroll--ready");
+  await expect(scroll).toBeVisible();
+  await scroll.evaluate((el) => {
+    el.scrollTop = el.scrollHeight / 3;
+  });
+  const top = () => scroll.evaluate((el) => el.scrollTop);
+  await expect.poll(top).toBeGreaterThan(50);
+  const initial = await top();
+  await page.setViewportSize({
+    ...page.viewportSize()!,
+    height: page.viewportSize()!.height - 64,
+  });
+  await expect.poll(top).toBe(initial);
+  let release!: () => void;
+  const held = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  let loading = false;
+  await page.route("**/api/v1/chats/*/messages?**", async (route) => {
+    loading = true;
+    await held;
+    await route.fallback();
+  });
+  try {
+    await runtime.emitEvent({ op: "resync_required", current_seq: 60 });
+    await expect.poll(() => loading).toBe(true);
+    await expect(scroll.locator("article").first()).toBeVisible();
+    expect(await top()).toBe(initial);
+  } finally {
+    release();
+  }
+  await expect.poll(() => runtime.chatRequests()).toBeGreaterThan(1);
+  await expect(scroll.locator("article").first()).toBeVisible();
+  expect(await top()).toBe(initial);
+});
+
+test("voice quotes and peer receipts update in the conversation and chat list", async ({
+  page,
+}) => {
+  const original = voiceMessage("voice-1", 3, 14_200);
+  const reply = {
+    ...message,
+    id: "reply-1",
+    actor_id: user.id,
+    client_msg_id: "reply-client",
+    created_seq: 4,
+    reply_to_id: original.id,
+    body: "Ок",
+  };
+  const runtime = await mockMessenger(page, {
+    chatPatch: {
+      kind: "group",
+      role: "member",
+      last_message: {
+        ...chat.last_message,
+        actor_id: user.id,
+        created_seq: 4,
+        body: reply.body,
+      },
+    },
+    history: [original, reply],
+    unread: { last_read_seq: 4, unread_count: 0, mention_count: 0 },
+  });
+  await page.goto("/chats");
+  const row = chatRow(page, /Объявления/);
+  await expect(row.getByRole("img", { name: "Отправлено" })).toBeVisible();
+  await row.click();
+  await expect(page.locator(".message__quote")).toContainText(
+    "Голосовое сообщение · 0:14",
+  );
+  const outgoing = page.locator("article.message").last();
+  await expect(outgoing.getByRole("img", { name: "Отправлено" })).toBeVisible();
+  await runtime.emitEvent({
+    op: "receipt.read",
+    chat_id: chat.id,
+    thread_root_id: null,
+    peer_read_seq: 4,
+  });
+  await expect(outgoing.getByRole("img", { name: "Прочитано" })).toBeVisible();
+  if (test.info().project.name === "desktop")
+    await expect(row.getByRole("img", { name: "Прочитано" })).toBeVisible();
+  const first = page.locator("article.message").first();
+  const menu = first.getByRole("button", { name: "Действия с сообщением" });
+  if (test.info().project.name === "phone") await menu.tap();
+  else {
+    await first.hover();
+    await menu.click();
+  }
+  // A reader following the latest message should keep seeing it when
+  // opening a reply. A reader in history must instead stay in history.
+  const scroll = page.locator(".message-scroll--ready");
+  await scroll.evaluate((el) => { el.scrollTop = el.scrollHeight; });
+  await expect.poll(() => scroll.evaluate((el) => el.scrollHeight - el.clientHeight - el.scrollTop)).toBeLessThan(2);
+  await page.getByRole("menuitem", { name: "Ответить", exact: true }).click();
+  await expect(page.locator(".composer__reply")).toContainText(
+    "Голосовое сообщение · 0:14",
+  );
+  await expect
+    .poll(() =>
+      page
+        .locator(".message-scroll")
+        .evaluate((el) => el.scrollHeight - el.clientHeight - el.scrollTop),
+    )
+    .toBeLessThan(2);
+});
+
 test("voice messages play one at a time with seek, speed and autoplay", async ({
   page,
 }) => {
@@ -3094,11 +3235,21 @@ test("voice messages play one at a time with seek, speed and autoplay", async ({
     { animations: "disabled" },
   );
 
+  const initialHeight = (await first.boundingBox())!.height;
   await first.getByRole("button", { name: "Слушать" }).click();
   await expect(first.getByRole("button", { name: "Пауза" })).toBeVisible();
   expect(downloads).toHaveLength(1);
   const speed = first.getByRole("button", { name: "Скорость 1×" });
   await expect(speed).toBeVisible();
+  if (test.info().project.name === "phone") {
+    const box = (await speed.boundingBox())!;
+    const wave = (await first.getByRole("slider").boundingBox())!;
+    expect(box.width).toBeGreaterThanOrEqual(44);
+    expect(box.height).toBeGreaterThanOrEqual(44);
+    expect(wave.height).toBeGreaterThanOrEqual(44);
+    expect(wave.x+wave.width).toBeLessThanOrEqual(box.x);
+    expect((await first.boundingBox())!.height).toBe(initialHeight);
+  }
   await speed.click();
   await expect(first.getByRole("button", { name: "Скорость 1,5×" })).toBeVisible();
   expect((await voicePlayers(page))[0]?.playbackRate).toBe(1.5);
@@ -3155,4 +3306,299 @@ test("voice message keeps contrast in the dark theme", async ({ page }) => {
     "voice-message-dark.png",
     { animations: "disabled" },
   );
+});
+
+test("history summaries render 50 rows without reading individual reactions", async ({
+  page,
+}) => {
+  const requests: string[] = [];
+  page.on("request", (req) => {
+    if (/\/messages\/[^/]+\/reactions$/.test(req.url()))
+      requests.push(req.url());
+  });
+  await mockMessenger(page, {
+    history: Array.from({ length: 50 }, (_, i) => ({
+      ...message,
+      id: "m" + i,
+      client_msg_id: "c" + i,
+      created_seq: i + 1,
+      body: "Row " + i,
+      reaction_summary: i === 49 ? [{ emoji: "👍", count: 2, own: true }] : [],
+    })),
+    unread: { last_read_seq: 50, unread_count: 0, mention_count: 0 },
+  });
+  await page.goto(`/chat/${chat.id}`);
+  await expect(page.locator(".reaction-chip--own")).toContainText("2");
+  await page.locator(".message-scroll--ready").evaluate((el) => {
+    el.scrollTop = 0;
+  });
+  await expect(page.getByText("Row 0", { exact: true })).toBeInViewport();
+  expect(requests).toEqual([]);
+});
+
+test("storage refusal preserves the draft and quote until a single retry", async ({
+  page,
+}) => {
+  const runtime = await mockMessenger(page, { chatPatch: { kind: "group" } });
+  await page.addInitScript(() => {
+    const put = IDBObjectStore.prototype.put;
+    let fail = true;
+    IDBObjectStore.prototype.put = function (...args) {
+      if (this.name === "outbox" && fail) {
+        fail = false;
+        throw new DOMException("full", "QuotaExceededError");
+      }
+      return put.apply(this, args);
+    };
+  });
+  await page.goto(`/chat/${chat.id}`);
+  const first = page.locator("article.message").first();
+  const menu = first.getByRole("button", { name: "Действия с сообщением" });
+  if (test.info().project.name === "phone") await menu.tap();
+  else {
+    await first.hover();
+    await menu.click();
+  }
+  await page.getByRole("menuitem", { name: "Ответить", exact: true }).click();
+  const composer = page.getByRole("textbox", { name: "Напишите сообщение…" });
+  await composer.fill("First draft");
+  const send = page.getByRole("button", { name: "Отправить", exact: true });
+  await send.click();
+  await expect(page.locator(".send-error")).toBeVisible();
+  await expect(composer).toHaveValue("First draft");
+  await expect(page.locator(".composer__reply")).toBeVisible();
+  expect(runtime.sent).toHaveLength(0);
+  await send.click();
+  await expect.poll(() => runtime.sent.length).toBe(1);
+  expect(runtime.sent[0]).toMatchObject({
+    body: "First draft",
+    reply_to_id: message.id,
+  });
+  await expect(composer).toHaveValue("");
+  await expect(page.locator(".composer__reply")).toHaveCount(0);
+});
+
+test("history retry retains input and does not loop", async ({ page }) => {
+  await mockMessenger(page, {
+    messageCount: 90,
+    paginate: true,
+    chatPatch: { kind: "group" },
+    unread: { last_read_seq: 90, unread_count: 0, mention_count: 0 },
+  });
+  let attempts = 0;
+  await page.route("**/api/v1/chats/*/messages?**", async (route) => {
+    if (
+      new URL(route.request().url()).searchParams.has("before_seq") &&
+      ++attempts === 1
+    )
+      return route.fulfill({
+        status: 503,
+        json: { code: "service_unavailable" },
+      });
+    return route.fallback();
+  });
+  await page.goto(`/chat/${chat.id}`);
+  const composer = page.getByRole("textbox", { name: "Напишите сообщение…" });
+  await composer.fill("Local text");
+  const scroll = page.locator(".message-scroll--ready");
+  await scroll.evaluate((el) => {
+    el.scrollTop = 0;
+  });
+  await expect(
+    page.getByText("Не удалось загрузить предыдущие сообщения"),
+  ).toBeVisible();
+  expect(attempts).toBe(1);
+  await page.getByRole("button", { name: "Повторить" }).click();
+  await expect.poll(() => attempts).toBe(2);
+  await expect(composer).toHaveValue("Local text");
+  await expect(page.locator(".history-retry")).toHaveCount(0);
+  await scroll.evaluate((el) => {
+    el.scrollTop = 0;
+  });
+  await expect(page.getByText("Message 1", { exact: true })).toHaveCount(1);
+});
+
+test("history jump uses only context and can return to the actual latest page", async ({
+  page,
+}) => {
+  const history = Array.from({ length: 300 }, (_, i) => ({
+    ...message,
+    id: "m" + i,
+    client_msg_id: "c" + i,
+    body: "Row " + i,
+    created_seq: i + 1,
+    reaction_summary: [],
+  }));
+  const latest: Array<Record<string, unknown>> = history
+    .slice(-50)
+    .map((item) =>
+      item.id === "m299" ? { ...item, reply_to_id: "m30" } : item,
+    );
+  const runtime = await mockMessenger(page, {
+    history: latest,
+    unread: { last_read_seq: 300, unread_count: 0, mention_count: 0 },
+  });
+  let pages = 0;
+  page.on("request", (req) => {
+    if (req.url().includes("/chats/" + chat.id + "/messages?")) pages++;
+  });
+  await page.route("**/messages/*/context**", (route) => {
+    const target = new URL(route.request().url()).pathname.split("/").at(-2);
+    return route.fulfill({
+      json: {
+        messages: target === "m30" ? history.slice(5, 56) : latest,
+        target_id: target,
+        has_earlier: true,
+        has_later: target === "m30",
+      },
+    });
+  });
+  await page.goto(`/chat/${chat.id}?message=m30`);
+  await expect(page.locator("#message-m30")).toBeInViewport();
+  expect(pages).toBe(0);
+  const live = {
+    ...message,
+    id: "new-live",
+    client_msg_id: "new-live",
+    body: "Arrived while reading",
+    created_seq: 301,
+  };
+  latest.push(live);
+  await runtime.emitEvent({
+    op: "event",
+    seq: 301,
+    type: "message.created",
+    occurred_at: live.created_at,
+    actor_id: live.actor_id,
+    chat_id: chat.id,
+    subject_id: live.id,
+    data: live,
+  });
+  await expect(page.locator("#message-m30")).toBeInViewport();
+  await expect(page.getByText(live.body)).toHaveCount(0);
+  await page.getByRole("button", { name: "К последнему сообщению" }).click();
+  await expect(page.locator("#message-m299")).toBeInViewport();
+  await expect(page.getByText(live.body)).toBeInViewport();
+  await page.locator("#message-m299 .message__quote").click();
+  await expect(page.locator("#message-m30")).toBeInViewport();
+  await page.getByRole("button", { name: "Вернуться к ответу" }).click();
+  await expect(page.locator("#message-m299")).toBeInViewport();
+});
+
+for (const role of ["member", "admin"])
+  test("chat intro respects " + role, async ({ page }) => {
+    await mockMessenger(page, { chatPatch: { kind: "group", role } });
+    await page.goto(`/chat/${chat.id}`);
+    const intro = page.locator(".chat-intro");
+    await intro
+      .getByRole("button", {
+        name: role === "member" ? "Участники" : "Добавить участников",
+      })
+      .click();
+    const dialog = page.getByRole("dialog");
+    await expect(dialog).toBeVisible();
+    await expect(dialog.locator(".actor-picker input")).toHaveCount(
+      role === "member" ? 0 : 1,
+    );
+    if (role === "admin")
+      await expect(dialog.locator(".actor-picker input")).toBeFocused();
+  });
+
+test("invitation handoff keeps the browser signed in and never forwards the token", async ({
+  page,
+}) => {
+  await mockMessenger(page);
+  await page.route("**/api/v1/invitations/*/accept", (route) =>
+    route.fulfill({
+      status: 201,
+      json: {
+        access_token: "test",
+        access_expires_at: "2099-01-01T00:00:00Z",
+        user,
+      },
+    }),
+  );
+  await page.goto("/invite/redeemed-test-token");
+  await page.locator('[name="display_name"]').fill("Анна");
+  await page.locator('[name="handle"]').fill("anna");
+  await page.locator('[name="password"]').fill("example-password");
+  await page.locator('button[type="submit"]').click();
+  await expect(page).toHaveURL(/\/chats/);
+  const handoff = page.getByRole("dialog", { name: "Вы в браузере" });
+  if (test.info().project.name === "phone") {
+    await expect(handoff).toContainText(new URL(page.url()).origin);
+    await expect(
+      handoff.getByRole("button", { name: "Открыть Lemma" }),
+    ).toBeVisible();
+    await expect(handoff.getByRole("link")).not.toHaveAttribute(
+      "href",
+      /redeemed-test-token/,
+    );
+    await handoff.getByRole("button", { name: "Остаться здесь" }).click();
+  }
+  await expect(handoff).toHaveCount(0);
+  await chatRow(page, /Объявления/).click();
+  await expect(page.locator("article.message").first()).toBeVisible();
+  await expect(handoff).toHaveCount(0);
+});
+
+test("a failed send can be cancelled without a second POST", async ({
+  page,
+}) => {
+  const runtime = await mockMessenger(page, {
+    chatPatch: { kind: "group" },
+    sendFailures: 1,
+  });
+  await page.goto(`/chat/${chat.id}`);
+  await page
+    .getByRole("textbox", { name: "Напишите сообщение…" })
+    .fill("cancel this message");
+  await page.getByRole("button", { name: "Отправить", exact: true }).click();
+  await page.getByRole("button", { name: "Отменить отправку" }).click();
+  await expect(
+    page.getByText("cancel this message", { exact: true }),
+  ).toHaveCount(0);
+  await page.evaluate(() => window.dispatchEvent(new Event("online")));
+  await expect
+    .poll(() =>
+      page.evaluate(async () => {
+        const db = await new Promise<IDBDatabase>((resolve) => {
+          const request = indexedDB.open("coma-client");
+          request.onsuccess = () => resolve(request.result);
+        });
+        const count = db.transaction("outbox").objectStore("outbox").count();
+        return new Promise<number>((resolve) => {
+          count.onsuccess = () => {
+            db.close();
+            resolve(count.result);
+          };
+        });
+      }),
+    )
+    .toBe(0);
+  expect(runtime.sent).toHaveLength(0);
+});
+
+test("voice and message controls stay separate at 320 px with larger text", async ({page}) => {
+  await page.setViewportSize({width:320,height:680});
+  await mockVoiceChat(page);
+  await page.goto(`/chat/${chat.id}`);
+  await page.addStyleTag({content:".message__meta strong, .voice-message__meta {font-size: 15px !important}"});
+  const voice = page.getByRole("group",{name:"Голосовое сообщение, 0:14"});
+  const button = voice.getByRole("button",{name:"Слушать"});
+  await button.click();
+  const play = await voice.getByRole("button",{name:"Пауза"}).boundingBox();
+  const seek = await voice.getByRole("slider").boundingBox();
+  const speed = await voice.getByRole("button",{name:"Скорость 1×"}).boundingBox();
+  const menu = await page.locator("article.message").first().getByRole("button",{name:"Действия с сообщением"}).boundingBox();
+  for (const box of [play,seek,speed,menu]) {
+    expect(box!.width).toBeGreaterThanOrEqual(44);
+    expect(box!.height).toBeGreaterThanOrEqual(44);
+    expect(box!.x + box!.width).toBeLessThanOrEqual(320);
+  }
+  expect(play!.x + play!.width).toBeLessThanOrEqual(seek!.x);
+  expect(seek!.x + seek!.width).toBeLessThanOrEqual(speed!.x);
+  expect(speed!.x + speed!.width).toBeLessThanOrEqual(menu!.x);
+  await voice.getByRole("slider").press("ArrowRight");
+  await expect(voice).toContainText("0:05 / 0:14");
 });

@@ -145,14 +145,14 @@ func TestRenderInvitation(t *testing.T) {
 	if !strings.Contains(rendered.Text, "https://chat.example.ru/invite/"+token) || !strings.Contains(rendered.Text, "23 ноября 2026 года") {
 		t.Fatalf("text: %s", rendered.Text)
 	}
-	if !strings.HasSuffix(rendered.FromName, "через Lemma") || strings.ContainsAny(rendered.Subject, "\r\n") {
+	if rendered.FromName != "Lemma Chat" || strings.ContainsAny(rendered.Subject, "\r\n") {
 		t.Fatalf("headers: %q %q", rendered.FromName, rendered.Subject)
 	}
 	if strings.Contains(rendered.HTML, ">https://chat.example.ru/invite/") || !strings.Contains(rendered.HTML, "Ссылка ведёт на сайт chat.example.ru") {
 		t.Fatal("HTML shows the raw link instead of its site")
 	}
 	plain := Render(invitation())
-	if plain.Subject != "Иван Петров приглашает вас в пространство «Ромашка»" || plain.FromName != "Ромашка через Lemma" {
+	if plain.Subject != "Иван Петров приглашает вас в пространство «Ромашка»" || plain.FromName != "Lemma Chat" {
 		t.Fatalf("subject %q from %q", plain.Subject, plain.FromName)
 	}
 	if !strings.Contains(plain.Text, "в Lemma") || !strings.Contains(plain.HTML, ">Lemma</td>") {
@@ -162,7 +162,7 @@ func TestRenderInvitation(t *testing.T) {
 	message = invitation()
 	message.Locale, message.WorkspaceName = "en", "Coma"
 	english := Render(message)
-	if english.FromName != "Coma via Lemma" || !strings.Contains(english.Text, "the «Coma» workspace in Lemma") {
+	if english.FromName != "Lemma Chat" || !strings.Contains(english.Text, "the «Coma» workspace in Lemma") {
 		t.Fatalf("invitation branding = %q, %s", english.FromName, english.Text)
 	}
 

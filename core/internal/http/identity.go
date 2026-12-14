@@ -885,6 +885,8 @@ func (h *identityHandlers) acceptInvitation(w standardhttp.ResponseWriter, r *st
 	tokens, err := h.service.AcceptInvitation(r.Context(), chi.URLParam(r, "token"), input, h.requestDevice(r))
 	if err != nil {
 		switch {
+		case errors.Is(err, identity.ErrHandleTaken):
+			h.writeError(w, r, standardhttp.StatusUnprocessableEntity, "handle_taken", err.Error())
 		case errors.Is(err, identity.ErrInvitationInvalid):
 			h.writeError(w, r, standardhttp.StatusGone, "invitation_invalid", "Invitation is invalid or has expired.")
 		case identity.IsValidationError(err):

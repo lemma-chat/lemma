@@ -20,12 +20,12 @@ type Rendered struct {
 }
 
 type texts struct {
-	fallbackInviter, via, footer, linkHost string
+	fallbackInviter, footer, linkHost string
 }
 
 var localized = map[string]texts{
-	"ru": {fallbackInviter: "Коллега", via: "через Lemma", footer: "Письмо отправила почта Lemma по запросу пространства «%s». Ящик не принимает ответы.", linkHost: "Ссылка ведёт на сайт %s"},
-	"en": {fallbackInviter: "A colleague", via: "via Lemma", footer: "Sent by Lemma mail on behalf of the «%s» workspace. Replies to this address are not read.", linkHost: "The link opens %s"},
+	"ru": {fallbackInviter: "Коллега", footer: "Письмо отправила почта Lemma по запросу пространства «%s». Ящик не принимает ответы.", linkHost: "Ссылка ведёт на сайт %s"},
+	"en": {fallbackInviter: "A colleague", footer: "Sent by Lemma mail on behalf of the «%s» workspace. Replies to this address are not read.", linkHost: "The link opens %s"},
 }
 
 var monthsRU = [...]string{"января", "февраля", "марта", "апреля", "мая", "июня", "июля", "августа", "сентября", "октября", "ноября", "декабря"}
@@ -230,7 +230,7 @@ func Render(m Message) Rendered {
 		Text:     renderText(blocks, footer),
 		HTML:     renderHTML(subject, preview, blocks, footer),
 		Preview:  preview,
-		FromName: workspace + " " + words.via,
+		FromName: "Lemma Chat",
 	}
 }
 

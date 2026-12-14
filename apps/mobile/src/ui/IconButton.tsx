@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import {
+  Platform,
   Pressable,
   StyleSheet,
   type StyleProp,
@@ -12,7 +13,7 @@ export type IconButtonVariant = "plain" | "soft" | "accent" | "danger";
 /**
  * Round icon button from the design system. Plain and danger are transparent,
  * soft sits on the selected tint, accent is the primary action in a
- * conversation. The touch target is never smaller than 40 pt.
+ * conversation. The touch target is never smaller than 44 pt (48 dp on Android).
  */
 export function IconButton({
   label,
@@ -62,7 +63,7 @@ export function IconButton({
       icon: theme.danger,
     },
   }[variant];
-  const slop = Math.max(0, (44 - size) / 2);
+  const slop = Math.max(0, ((Platform.OS === "android" ? 48 : 44) - size) / 2);
   return (
     <Pressable
       testID={testID}

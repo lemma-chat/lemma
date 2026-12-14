@@ -26,7 +26,7 @@ import {
   SkeletonRow,
   cx,
 } from "../ui";
-import { getLocalDraft, setLocalDraft, syncDraft } from "../lib/drafts";
+import { useComposerDraft } from "./useComposerDraft";
 import { formatAgePhrase, minuteGap } from "../lib/format";
 import { messageMentionFields } from "@comamessenger/core";
 import { noteDepartmentSend, useMentionStructure } from "../org/mentions";
@@ -90,7 +90,15 @@ export function ThreadPanel({
     queryFn: () => api.threads(),
   });
   const [followOverride, setFollowOverride] = useState<boolean | null>(null);
-  const [body, setBody] = useState(() => getLocalDraft(chat.id, rootID));
+  const {
+    body,
+    updateText,
+    clearText,
+    submit,
+    sendError,
+    setSendError,
+    onBlur,
+  } = useComposerDraft(chat.id, rootID);
   const awayHints = useAwayMentionHints(body, members);
   const mentionAwayNote = useMentionAwayNote();
   const [scheduling, setScheduling] = useState<ScheduleDraft | null>(null);
@@ -117,6 +125,58 @@ export function ThreadPanel({
   const participantCount = new Set(replies.map((message) => message.actor_id))
     .size;
   const lastReply = replies[replies.length - 1];
+  // The last reply can be below the fold when a long thread opens.
+  const latestSeq = lastReply?.created_seq;
+  const latestID = lastReply?.id;
+  useEffect(() => {
+    if (
+      !latestID ||
+      !latestSeq ||
+      latestSeq >= Number.MAX_SAFE_INTEGER ||
+      latestSeq <= (unreadThread?.last_read_seq ?? 0)
+    )
+      return;
+    const target = document.getElementById(`thread-message-${latestID}`);
+    if (!target) return;
+    let visible = false;
+    let requested = false;
+    const mark = () => {
+      if (!visible || requested || document.visibilityState !== "visible")
+        return;
+      requested = true;
+      void api
+        .markThreadRead(rootID, latestSeq)
+        .then(() => {
+          const { unread, setUnread } = store.getState();
+          setUnread({
+            ...unread,
+            threads: unread.threads.map((item) =>
+              item.thread_root_id === rootID && item.last_read_seq < latestSeq
+                ? {
+                    ...item,
+                    last_read_seq: latestSeq,
+                    unread_count: 0,
+                    mention_count: 0,
+                  }
+                : item,
+            ),
+          });
+        })
+        .catch(() => {
+          requested = false;
+        });
+    };
+    const observer = new IntersectionObserver(([entry]) => {
+      visible = Boolean(entry?.isIntersecting);
+      mark();
+    });
+    observer.observe(target);
+    document.addEventListener("visibilitychange", mark);
+    return () => {
+      observer.disconnect();
+      document.removeEventListener("visibilitychange", mark);
+    };
+  }, [api, store, rootID, latestID, latestSeq, unreadThread?.last_read_seq]);
   // Replies past the reader's marker — the "new" separator goes before the first of them.
   const firstUnreadID =
     isPage && unreadThread && unreadThread.unread_count > 0
@@ -126,14 +186,6 @@ export function ThreadPanel({
       : undefined;
   const canModerate =
     hasPermission(user, "chats.moderate") || canManageChat(chat);
-
-  useEffect(() => {
-    const timer = setTimeout(() => {
-      setLocalDraft(chat.id, rootID, body);
-      void syncDraft(api, chat.id, rootID, body);
-    }, 600);
-    return () => clearTimeout(timer);
-  }, [api, body, chat.id, rootID]);
 
   async function toggleFollow() {
     const next = !following;
@@ -163,23 +215,28 @@ export function ThreadPanel({
     };
   }
   function clearComposer() {
-    setBody("");
+    clearText();
     setReply(null);
-    setLocalDraft(chat.id, rootID, "");
-    coordinator.typing(chat.id, false, rootID);
   }
+
   async function send(silent = false) {
     const draft = composed();
     if (!draft) return;
-    clearComposer();
-    const clientMsgID = crypto.randomUUID();
-    noteDepartmentSend(clientMsgID, draft.mentioned_department_ids);
-    noteAwaySend(chat.id, clientMsgID, awayHints);
-    await outbox.enqueue(chat.id, {
-      client_msg_id: clientMsgID,
-      ...draft,
-      ...(silent ? { silent: true } : {}),
-    });
+    await submit(
+      async () => {
+        const clientMsgID = crypto.randomUUID();
+        noteDepartmentSend(clientMsgID, draft.mentioned_department_ids);
+        noteAwaySend(chat.id, clientMsgID, awayHints);
+        await outbox.queue(chat.id, {
+          client_msg_id: clientMsgID,
+          ...draft,
+          ...(silent ? { silent: true } : {}),
+        });
+      },
+      () => {
+        setReply((current) => (current === reply ? null : current));
+      },
+    );
   }
   const refresh = () => void query.refetch();
 
@@ -301,7 +358,12 @@ export function ThreadPanel({
                   chatName={chatName}
                   onReply={() => setReply(root)}
                   onJump={() => undefined}
-                  onRetry={() => void outbox.flush()}
+                  onRetry={(id) =>
+                    void outbox.retry(id).catch(() => setSendError(true))
+                  }
+                  onCancelSend={(id) =>
+                    void outbox.cancel(id).catch(() => setSendError(true))
+                  }
                   onThread={() => undefined}
                   onChanged={refresh}
                   domIDPrefix="thread-message"
@@ -339,37 +401,42 @@ export function ThreadPanel({
               const previous = replies[index - 1];
               const row = (
                 <Fragment key={message.id}>
-                <MessageRow
-                  message={message}
-                  members={members}
-                  replyMessage={messages.find(
-                    (item) => item.id === message.reply_to_id,
-                  )}
-                  author={members.find(
-                    (item) => item.actor_id === message.actor_id,
-                  )}
-                  own={message.actor_id === user.id}
-                  canModerate={canModerate}
-                  canPin={canManageChat(chat)}
-                  grouped={
-                    previous?.actor_id === message.actor_id &&
-                    minuteGap(previous.created_at, message.created_at) < 5
-                  }
-                  chatName={chatName}
-                  compact
-                  onReply={() => setReply(message)}
-                  onJump={(id) =>
-                    document
-                      .getElementById(`thread-message-${id}`)
-                      ?.scrollIntoView({ block: "center" })
-                  }
-                  onRetry={() => void outbox.flush()}
-                  onThread={() => undefined}
-                  onChanged={refresh}
-                  domIDPrefix="thread-message"
-                  showThreadIndicator={false}
-                />
-                <AwayMentionNote message={message} />
+                  <MessageRow
+                    message={message}
+                    members={members}
+                    replyMessage={messages.find(
+                      (item) => item.id === message.reply_to_id,
+                    )}
+                    author={members.find(
+                      (item) => item.actor_id === message.actor_id,
+                    )}
+                    own={message.actor_id === user.id}
+                    canModerate={canModerate}
+                    canPin={canManageChat(chat)}
+                    grouped={
+                      previous?.actor_id === message.actor_id &&
+                      minuteGap(previous.created_at, message.created_at) < 5
+                    }
+                    chatName={chatName}
+                    compact
+                    onReply={() => setReply(message)}
+                    onJump={(id) =>
+                      document
+                        .getElementById(`thread-message-${id}`)
+                        ?.scrollIntoView({ block: "center" })
+                    }
+                    onRetry={(id) =>
+                      void outbox.retry(id).catch(() => setSendError(true))
+                    }
+                    onCancelSend={(id) =>
+                      void outbox.cancel(id).catch(() => setSendError(true))
+                    }
+                    onThread={() => undefined}
+                    onChanged={refresh}
+                    domIDPrefix="thread-message"
+                    showThreadIndicator={false}
+                  />
+                  <AwayMentionNote message={message} />
                 </Fragment>
               );
               if (message.id !== firstUnreadID) return row;
@@ -401,6 +468,11 @@ export function ThreadPanel({
           </>
         )}
       </div>
+      {sendError && (
+        <div role="alert" className="send-error">
+          {t("queueFailed")}
+        </div>
+      )}
       <Composer
         compact
         awayHints={awayHints}
@@ -410,11 +482,8 @@ export function ThreadPanel({
         structure={orgStructure}
         authorID={user.id}
         body={body}
-        setBody={(next) => {
-          setBody(next);
-          coordinator.typing(chat.id, Boolean(next), rootID);
-        }}
-        onBlur={() => void syncDraft(api, chat.id, rootID, body)}
+        setBody={updateText}
+        onBlur={onBlur}
         onSend={() => void send()}
         onSendSilent={() => void send(true)}
         onSchedule={() => setScheduling(composed())}

@@ -29,14 +29,14 @@ Team ID передаётся через `APPLE_TEAM_ID`. Числовой Apple 
       App Store Connect для автоматической подписи и загрузки.
       [Права App ID и App Groups](https://developer.apple.com/help/account/identifiers/enable-app-capabilities/)
 - [x] В [App Store Connect](https://appstoreconnect.apple.com/apps/6818282256) сохранено имя **Lemma — командный чат** для текущей локализации `ru`. Имя Lemma занято другой учётной записью. На устройстве остаётся Lemma.
-- [x] Версия в Expo совпадает с версией черновика App Store `1.0`. К карточке привязана сборка 16. Выбран ручной выпуск.
+- [x] В App Review отправлена версия `1.0` (16). 14 декабря Apple подтвердила приём, статус «Ожидание проверки». Выбран автоматический выпуск после одобрения.
       [Редактирование карточки](https://developer.apple.com/help/app-store-connect/create-an-app-record/view-and-edit-app-information/)
       · [Привязка сборки к версии](https://developer.apple.com/help/app-store-connect/manage-builds/upload-builds/)
 - [x] Сохранены описание, категории, шесть скриншотов iPhone, возрастная анкета, права на контент,
       [поддержка](https://lemma.chat/support/), [сайт](https://lemma.chat/), [политика](https://lemma.chat/privacy/),
       данные для App Review и подключение к отдельному серверу. Приложение бесплатно.
-- [ ] Сверить и завершить App Privacy, проверить декларации для ЕС и материкового Китая.
-      Перед отправкой повторить вход на чистой установке. [Материалы выпуска](../store/README.md).
+- [x] App Privacy опубликована. Доступность включена в 174 регионах, материковый Китай исключён.
+- [ ] Дождаться решения по DSA для ЕС и [решения App Review](https://appstoreconnect.apple.com/apps/6818282256/distribution/reviewsubmissions). [Материалы выпуска](../store/README.md).
 - [x] В экспортированном IPA 1.0 (14) проверены подпись, идентификаторы, общий App Group и production APNs. Версия и номер расширения совпадают с приложением. Символы dSYM сохранены отдельно.
 - [x] Сборка 1.0 (14) прошла обработку TestFlight. Внутренняя группа получает обновления автоматически. При загрузке Apple выдала предупреждение 90725 о переходе на iOS 27 SDK с апреля 2027 года.
 - [x] На iPhone со сборкой 14 пришёл push с иконкой Lemma и запасным текстом «Тестовое уведомление».
@@ -59,12 +59,16 @@ Team ID передаётся через `APPLE_TEAM_ID`. Числовой Apple 
 - [x] 14 декабря 2026 года на iPhone после обновления до 1.0 (16) Lemma закрыли
       смахиванием. Уведомление «Лем проснулся 🐴» пришло с расшифрованным текстом.
       По нажатию приложение запустилось и открыло «Важные» (`/important`).
+- [x] 14 декабря 2026 года сборка 1.0 (16) отправлена на TestFlight App Review
+      для внешней группы Lemma Public Beta. Для ревью используется отдельная
+      демосреда Apple. Основная заявка в App Store остаётся в очереди.
+- [ ] После одобрения проверить публичную ссылку Open to Anyone без дополнительного
+      лимита. Установка через TestFlight не даёт доступа к пространствам Lemma.
 - [ ] Для следующей сборки использовать существующий
       [процесс мобильных релизов](mobile-store-builds.md). Сверить следующий номер
       TestFlight и entitlement `aps-environment=production` у подписанного приложения,
       а также общий App Group у обоих targets. После обработки назначить сборку
-      внутренней группе. Для внешней группы заполнить сведения о тестировании и
-      пройти TestFlight App Review для первой внешней сборки.
+      внутренней группе. Перед внешним тестированием обновить описание проверок.
       [Внутренние тестировщики](https://developer.apple.com/help/app-store-connect/test-a-beta-version/add-internal-testers/)
       · [Внешние тестировщики](https://developer.apple.com/help/app-store-connect/test-a-beta-version/invite-external-testers/)
 - [ ] Сверить на push relay production-ключ APNs действующей команды с доступом

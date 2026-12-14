@@ -16,6 +16,7 @@ export type MediaSend = {
   body: string;
   jobIDs: string[];
   createdAt: string;
+  failed?: boolean;
 };
 
 type Deliver = (files: FileMetadata[]) => Promise<void>;
@@ -45,18 +46,34 @@ export function queueMediaSend(
 function check(id: string) {
   const item = useMediaSends.getState().items[id];
   const deliver = deliveries.get(id);
-  if (!item || !deliver || delivering.has(id)) return;
+  if (!item || item.failed || !deliver || delivering.has(id)) return;
   const jobs = item.jobIDs.map((jobID) => useUploadJobs.getState().jobs[jobID]);
   if (jobs.some((job) => !job || job.status !== "ready" || !job.file)) return;
   delivering.add(id);
   const files = jobs.map((job) => job!.file!);
   void deliver(files)
-    .catch(() => undefined)
-    .finally(() => {
-      delivering.delete(id);
-      forget(id);
-      forgetUploads(item.jobIDs);
-    });
+    .then(
+      () => {
+        forget(id);
+        forgetUploads(item.jobIDs);
+      },
+      () => {
+        if (deliveries.has(id))
+          useMediaSends.setState((state) => ({
+            items: { ...state.items, [id]: { ...item, failed: true } },
+          }));
+      },
+    )
+    .finally(() => delivering.delete(id));
+}
+
+export function retryMediaSend(id: string) {
+  const item = useMediaSends.getState().items[id];
+  if (!item?.failed) return;
+  useMediaSends.setState((state) => ({
+    items: { ...state.items, [id]: { ...item, failed: false } },
+  }));
+  check(id);
 }
 
 function forget(id: string) {

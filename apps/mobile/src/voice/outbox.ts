@@ -1,7 +1,6 @@
 import { useMemo } from "react";
 import { AppState } from "react-native";
 import { create } from "zustand";
-import type { StoreApi } from "zustand";
 import { Directory, File, Paths } from "expo-file-system";
 import {
   VOICE_MAX_BYTES,
@@ -9,7 +8,6 @@ import {
   voiceWaveform,
   type FileMetadata,
   type MessengerAPI,
-  type MessengerState,
   type Outbox,
 } from "@comamessenger/core";
 import { uploadFile } from "@/files/upload";
@@ -48,7 +46,6 @@ export type VoiceOutboxItem = {
 export type VoiceSender = {
   api: MessengerAPI;
   outbox: Outbox;
-  store: StoreApi<MessengerState>;
   userID: string;
 };
 
@@ -192,48 +189,29 @@ async function send(id: string) {
   }
   controllers.delete(id);
   if (!useOutboxStore.getState().items[id]) return;
-  showFileWhileSending(deps.store, item, file);
-  const message = deps.outbox.enqueue(item.chatID, {
-    client_msg_id: item.id,
-    body: "",
-    body_format: "plain",
-    reply_to_id: item.replyToID ?? undefined,
-    thread_root_id: item.threadRootID ?? undefined,
-    file_ids: [file.id],
-  });
+  try {
+    await deps.outbox.queue(
+      item.chatID,
+      {
+        client_msg_id: item.id,
+        body: "",
+        body_format: "plain",
+        reply_to_id: item.replyToID ?? undefined,
+        thread_root_id: item.threadRootID ?? undefined,
+        file_ids: [file.id],
+      },
+      { files: [file] },
+    );
+  } catch {
+    // Leave both the recording and its metadata available for retry.
+    patch(id, { status: "failed" });
+    return;
+  }
   // The message is in the persistent outbox once enqueue stored it; the
   // recording becomes the cached copy of the file for playback.
   const recording = audioFile(id);
   if (recording.exists) adoptRecording(file.id, recording.uri);
   forget(id);
-  await message.catch(() => undefined);
-}
-
-/**
- * The regular outbox shows a sending message without files; the voice is
- * filled in as soon as that placeholder appears.
- */
-function showFileWhileSending(
-  store: StoreApi<MessengerState>,
-  item: VoiceOutboxItem,
-  file: FileMetadata,
-) {
-  const unsubscribe = store.subscribe((state) => {
-    const pending = state.messages[item.chatID]?.find(
-      (message) =>
-        message.client_msg_id === item.id &&
-        message.delivery !== undefined &&
-        message.delivery !== "sent",
-    );
-    if (!pending) return;
-    stop();
-    if (!pending.files?.length) state.optimistic({ ...pending, files: [file] });
-  });
-  const timer = setTimeout(() => stop(), 15_000);
-  function stop() {
-    clearTimeout(timer);
-    unsubscribe();
-  }
 }
 
 export function retryVoice(id: string) {

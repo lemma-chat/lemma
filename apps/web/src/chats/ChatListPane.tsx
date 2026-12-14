@@ -6,6 +6,7 @@ import {
   chatRequestBadge,
   chatTaskBadge,
   toggleChatInFolder,
+  typingScope,
   type Chat,
 } from "@comamessenger/core";
 import { useWorkplaceFeatures } from "../requests/format";
@@ -76,6 +77,7 @@ export function ChatListPane({
     togglePinnedChat,
     openDialog,
   } = useMessenger();
+  const peerReads = useStore(store, (state) => state.peerReads);
   const chatMap = useStore(store, (state) => state.chats);
   const unread = useStore(store, (state) => state.unread);
   const presence = useStore(store, (state) => state.presence);
@@ -265,6 +267,11 @@ export function ChatListPane({
                   key={chat.id}
                   chat={chat}
                   ownID={user.id}
+                  peerReadSeq={
+                    peerReads[
+                      typingScope(chat.id, chat.last_message?.thread_root_id)
+                    ]
+                  }
                   selected={chat.id === selectedID}
                   unreadCount={counts?.unread_count ?? 0}
                   mentionCount={counts?.mention_count ?? 0}

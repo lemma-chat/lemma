@@ -7,6 +7,7 @@ import {
   AccessibilityInfo,
   ActivityIndicator,
   Alert,
+  AppState,
   Platform,
   Pressable,
   StyleSheet,
@@ -17,7 +18,7 @@ import {
 import { SafeAreaView } from "react-native-safe-area-context";
 import { KeyboardAvoidingView } from "react-native-keyboard-controller";
 import { FlashList, type FlashListRef } from "@shopify/flash-list";
-import { router } from "expo-router";
+import { router, useFocusEffect } from "expo-router";
 import * as Clipboard from "expo-clipboard";
 import * as Haptics from "expo-haptics";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -48,6 +49,7 @@ import {
   grantsPermission,
   insertMention,
   messagePlainText,
+  quotePreview,
   savedKeys,
   typingScope,
   type ActionViewer,
@@ -65,7 +67,7 @@ import { Avatar } from "@/ui/Avatar";
 import { Notice } from "@/ui/Notice";
 import { ScreenHeader } from "@/ui/ScreenHeader";
 import { Text } from "@/ui/Text";
-import { ConnectionBanner } from "@/messenger/ConnectionBanner";
+import { useConnectionNotice } from "@/messenger/useConnectionNotice";
 import { attachmentLimit, useAttachments } from "@/files/useAttachments";
 import { chatMedia } from "@/media/items";
 import { MediaViewerHost } from "@/media/MediaViewer";
@@ -186,6 +188,7 @@ export function ConversationView({
   } | null>(null);
   const [remindPending, setRemindPending] = useState(false);
   const [reminderOpen, setReminderOpen] = useState(Boolean(reminderID));
+  const connectionNotice = useConnectionNotice();
   const { store } = useMessenger();
   const features = useStore(store, (state) => state.features);
   const workplace = workplaceFeatures(features);
@@ -386,10 +389,28 @@ export function ConversationView({
     } else list.current?.scrollToEnd({ animated: true });
   }
 
-  // New messages while the reader follows the bottom count as read.
-  useEffect(() => {
-    if (atBottom.current && rows.length) markRead();
-  }, [markRead, rows.length]);
+  // A mounted chat behind a thread or the app switcher is not being read.
+  const visible = useRef(false);
+  useFocusEffect(
+    useCallback(() => {
+      const update = () => {
+        visible.current = AppState.currentState === "active";
+        if (
+          visible.current &&
+          atBottom.current &&
+          rows.length &&
+          !conversation.loading
+        )
+          markRead();
+      };
+      update();
+      const subscription = AppState.addEventListener("change", update);
+      return () => {
+        visible.current = false;
+        subscription.remove();
+      };
+    }, [markRead, rows.length, conversation.loading]),
+  );
 
   function onScroll(event: NativeSyntheticEvent<NativeScrollEvent>) {
     const { contentOffset, contentSize, layoutMeasurement } = event.nativeEvent;
@@ -400,9 +421,13 @@ export function ConversationView({
       atBottom.current = bottom;
       setShowJump(!bottom);
     }
-    if (bottom) markRead();
+    if (bottom && visible.current) markRead();
   }
 
+  useEffect(() => {
+    if (conversation.draftError) setNotice(t("queueFailed"));
+  }, [conversation.draftError, t]);
+  const saving = useRef(false);
   async function sendOrSave(options: { silent?: boolean } = {}) {
     if (context?.kind === "edit") {
       const message = context.message;
@@ -413,29 +438,40 @@ export function ConversationView({
       return;
     }
     const replyTo = context?.kind === "reply" ? context.message : null;
-    setContext(null);
-    const taken = attachments.detach();
-    const hints = awayHints;
-    const draft = conversation.takeDraft(replyTo, options);
-    // «Анна в отпуске … · видно только вам» under the sent message.
-    noteAwaySend(chatID, draft.clientMsgID, hints);
-    if (taken.some((item) => item.status !== "ready")) {
-      // Still uploading: the message waits in the feed as a bubble with
-      // the upload progress and goes out once every file is up.
-      queueMediaSend(
-        {
-          chatID,
-          threadRootID,
-          body: draft.content,
-          jobIDs: taken.map((item) => item.id),
-        },
-        draft.deliver,
-      );
-    } else {
-      await draft.deliver(taken.map((item) => item.file!));
-      forgetUploads(taken.map((item) => item.id));
+    if (saving.current) return;
+    saving.current = true;
+    const taken = attachments.items;
+    try {
+      const hints = awayHints;
+      const draft = conversation.takeDraft(replyTo, options);
+      // «Анна в отпуске … · видно только вам» under the sent message.
+      noteAwaySend(chatID, draft.clientMsgID, hints);
+      if (taken.some((item) => item.status !== "ready")) {
+        // Still uploading: the message waits in the feed as a bubble with
+        // the upload progress and goes out once every file is up.
+        queueMediaSend(
+          {
+            chatID,
+            threadRootID,
+            body: draft.content,
+            jobIDs: taken.map((item) => item.id),
+          },
+          draft.deliver,
+        );
+      } else {
+        await draft.deliver(taken.map((item) => item.file!));
+        forgetUploads(taken.map((item) => item.id));
+      }
+      attachments.detach();
+      draft.clear();
+      setContext((current) => (current === context ? null : current));
+      if (options.silent) setNotice(t("scheduledSilentSent"));
+    } catch {
+      Alert.alert(t("queueFailed"));
+      return;
+    } finally {
+      saving.current = false;
     }
-    if (options.silent) setNotice(t("scheduledSilentSent"));
     list.current?.scrollToEnd({ animated: true });
   }
 
@@ -775,7 +811,11 @@ export function ConversationView({
       ? {
           kind: "reply",
           author: authorName(context.message.actor_id),
-          text: messagePlainText(context.message.body),
+          text: quotePreview(context.message, {
+            deleted: t("previewDeleted"),
+            attachment: t("previewAttachment"),
+            voice: t("voiceMessage"),
+          }),
         }
       : context?.kind === "edit"
         ? { kind: "edit", text: messagePlainText(context.message.body) }
@@ -786,39 +826,41 @@ export function ConversationView({
   // "agent · thinking" through the status itself.
   const groupAgents = chat?.kind !== "direct" ? agents : [];
   const live = Boolean(groupAgents.length || conversation.typingNames.length);
-  const subtitle = groupAgents.length ? (
-    groupAgents.length === 1 ? (
-      t("agentWorking", { name: authorName(groupAgents[0]!.actorID) })
-    ) : (
-      t("agentsWorking", { count: groupAgents.length })
-    )
-  ) : inThread ? (
-    conversation.typingNames.length ? (
-      conversation.typingNames.length === 1 ? (
-        t("typingOne", { name: conversation.typingNames[0] })
+  const subtitle =
+    connectionNotice ??
+    (groupAgents.length ? (
+      groupAgents.length === 1 ? (
+        t("agentWorking", { name: authorName(groupAgents[0]!.actorID) })
       ) : (
-        t("typingMany", { count: conversation.typingNames.length })
+        t("agentsWorking", { count: groupAgents.length })
       )
+    ) : inThread ? (
+      conversation.typingNames.length ? (
+        conversation.typingNames.length === 1 ? (
+          t("typingOne", { name: conversation.typingNames[0] })
+        ) : (
+          t("typingMany", { count: conversation.typingNames.length })
+        )
+      ) : (
+        title
+      )
+    ) : chat ? (
+      <ChatStatusLine
+        input={{
+          locale: i18n.language === "en" ? "en" : "ru",
+          viewerID: user.id,
+          chat,
+          members,
+          actions: conversation.typingActions,
+          presence: conversation.presence,
+          lastSeen: conversation.lastSeen,
+          agentStatuses: conversation.agentStatuses,
+          away: awayOverrides,
+        }}
+      />
     ) : (
-      title
-    )
-  ) : chat ? (
-    <ChatStatusLine
-      input={{
-        locale: i18n.language === "en" ? "en" : "ru",
-        viewerID: user.id,
-        chat,
-        members,
-        actions: conversation.typingActions,
-        presence: conversation.presence,
-        lastSeen: conversation.lastSeen,
-        agentStatuses: conversation.agentStatuses,
-        away: awayOverrides,
-      }}
-    />
-  ) : (
-    ""
-  );
+      ""
+    ));
   const replyCount = Math.max(root?.thread_reply_count ?? 0, feed.length);
 
   const daySeparator = (iso: string) => (
@@ -880,17 +922,18 @@ export function ConversationView({
               subtitle
             ) : subtitle ? (
               <Text
-                tone={live ? "primary" : "muted"}
+                tone={live && !connectionNotice ? "primary" : "muted"}
                 size={12.5}
                 numberOfLines={1}
-                accessibilityLiveRegion={live ? "polite" : "none"}
+                accessibilityLiveRegion={
+                  live || connectionNotice ? "polite" : "none"
+                }
               >
                 {subtitle}
               </Text>
             ) : undefined
           }
         />
-        <ConnectionBanner />
         {!inThread && reminderOpen && focusMessageID ? (
           <ReminderStrip
             onDone={() => {
@@ -955,23 +998,48 @@ export function ConversationView({
                   if (atBottom.current && !focused)
                     list.current?.scrollToEnd({ animated: false });
                 }}
-                onStartReached={() => void conversation.loadOlder()}
+                onStartReached={() => {
+                  if (!conversation.olderFailed) void conversation.loadOlder();
+                }}
                 onScroll={onScroll}
                 scrollEventThrottle={100}
                 keyboardDismissMode={dismissKeyboardOnDrag}
                 keyboardShouldPersistTaps="handled"
                 contentContainerStyle={styles.feed}
                 ListHeaderComponent={
-                  inThread && replyCount > 0 ? (
-                    <View style={styles.threadDivider}>
-                      <Text tone="muted" size={12} weight="semibold">
-                        {t("threadReplies", { count: replyCount })}
-                      </Text>
-                      <View
-                        style={[styles.line, { backgroundColor: theme.border }]}
-                      />
-                    </View>
-                  ) : null
+                  <>
+                    {conversation.olderFailed && (
+                      <Pressable
+                        accessibilityRole="button"
+                        onPress={() => void conversation.loadOlder()}
+                        style={{
+                          minHeight: 48,
+                          alignItems: "center",
+                          justifyContent: "center",
+                        }}
+                      >
+                        <Text tone="muted" size={13}>
+                          {t("earlierFailed")}
+                        </Text>
+                        <Text tone="primary" weight="semibold">
+                          {t("retry")}
+                        </Text>
+                      </Pressable>
+                    )}
+                    {inThread && replyCount > 0 ? (
+                      <View style={styles.threadDivider}>
+                        <Text tone="muted" size={12} weight="semibold">
+                          {t("threadReplies", { count: replyCount })}
+                        </Text>
+                        <View
+                          style={[
+                            styles.line,
+                            { backgroundColor: theme.border },
+                          ]}
+                        />
+                      </View>
+                    ) : null}
+                  </>
                 }
                 ListFooterComponent={
                   <>
@@ -1075,6 +1143,7 @@ export function ConversationView({
                           onThread={openThread}
                           onActions={setMenuFor}
                           onRetry={conversation.retryOutbox}
+                          onCancelSend={conversation.cancelSend}
                           members={members}
                           viewer={viewer}
                           onUpdated={conversation.applyMessage}
@@ -1325,6 +1394,7 @@ export function ConversationView({
                 onThread={openThread}
                 onActions={() => undefined}
                 onRetry={conversation.retryOutbox}
+                onCancelSend={conversation.cancelSend}
               />
             ) : null
           }

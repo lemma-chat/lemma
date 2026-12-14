@@ -1969,6 +1969,7 @@ const (
 	ErrorCodeFileConflict                 ErrorCode = "file_conflict"
 	ErrorCodeFileNotFound                 ErrorCode = "file_not_found"
 	ErrorCodeForbidden                    ErrorCode = "forbidden"
+	ErrorCodeHandleTaken                  ErrorCode = "handle_taken"
 	ErrorCodeIdempotencyConflict          ErrorCode = "idempotency_conflict"
 	ErrorCodeIntegrationInUse             ErrorCode = "integration_in_use"
 	ErrorCodeIntegrationUsageChanged      ErrorCode = "integration_usage_changed"
@@ -2112,6 +2113,8 @@ func (e ErrorCode) Valid() bool {
 	case ErrorCodeFileNotFound:
 		return true
 	case ErrorCodeForbidden:
+		return true
+	case ErrorCodeHandleTaken:
 		return true
 	case ErrorCodeIdempotencyConflict:
 		return true
@@ -3551,6 +3554,21 @@ func (e RealtimeOrgUpdatedEventV1Reason) Valid() bool {
 	case RealtimeOrgUpdatedEventV1ReasonPersonStatus:
 		return true
 	case RealtimeOrgUpdatedEventV1ReasonPosition:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for RealtimePeerReadFrameV1Op.
+const (
+	ReceiptRead RealtimePeerReadFrameV1Op = "receipt.read"
+)
+
+// Valid indicates whether the value is a known member of the RealtimePeerReadFrameV1Op enum.
+func (e RealtimePeerReadFrameV1Op) Valid() bool {
+	switch e {
+	case ReceiptRead:
 		return true
 	default:
 		return false
@@ -6686,6 +6704,9 @@ type ChatUnread struct {
 	LastReadSeq  int64              `json:"last_read_seq"`
 	MentionCount int64              `json:"mention_count"`
 
+	// PeerReadSeq Highest position read by another current chat member in this feed. Zero when nobody else has read it.
+	PeerReadSeq *int64 `json:"peer_read_seq,omitempty"`
+
 	// PollsWaiting Open polls with a due date in the chat the person may vote in and has not voted in. Absent on servers without message_polls. The chat list shows no mark for them.
 	PollsWaiting *int64 `json:"polls_waiting,omitempty"`
 
@@ -7779,8 +7800,15 @@ type Message struct {
 	Poll *MessagePoll `json:"poll,omitempty"`
 
 	// PollViewer REST only (feed pages, create and context responses, «Ждут вас»), next to poll: what the reading person may see and do, with the counts when they may see the results. Never in realtime frames, which the whole chat shares; clients load it with getPoll when needed.
-	PollViewer *PollViewer         `json:"poll_viewer,omitempty"`
-	ReplyToId  *openapi_types.UUID `json:"reply_to_id,omitempty"`
+	PollViewer *PollViewer `json:"poll_viewer,omitempty"`
+
+	// ReactionSummary Emoji counts and the current viewer's choices on history and context pages. An empty array means no reactions.
+	ReactionSummary *[]struct {
+		Count int    `json:"count"`
+		Emoji string `json:"emoji"`
+		Own   bool   `json:"own"`
+	} `json:"reaction_summary,omitempty"`
+	ReplyToId *openapi_types.UUID `json:"reply_to_id,omitempty"`
 
 	// Request Present on messages of type request: the request as every reader sees it, without recipients or anyone's answers. Also in realtime message.* frames.
 	Request *MessageRequest `json:"request,omitempty"`
@@ -7984,13 +8012,14 @@ type MessagePollStatus string
 
 // MessagePreview defines model for MessagePreview.
 type MessagePreview struct {
-	ActorDisplayName string             `json:"actor_display_name"`
-	ActorId          openapi_types.UUID `json:"actor_id"`
-	Body             string             `json:"body"`
-	CreatedAt        time.Time          `json:"created_at"`
-	CreatedSeq       int64              `json:"created_seq"`
-	Deleted          bool               `json:"deleted"`
-	Id               openapi_types.UUID `json:"id"`
+	ActorDisplayName string              `json:"actor_display_name"`
+	ActorId          openapi_types.UUID  `json:"actor_id"`
+	Body             string              `json:"body"`
+	CreatedAt        time.Time           `json:"created_at"`
+	CreatedSeq       int64               `json:"created_seq"`
+	Deleted          bool                `json:"deleted"`
+	Id               openapi_types.UUID  `json:"id"`
+	ThreadRootId     *openapi_types.UUID `json:"thread_root_id,omitempty"`
 
 	// VoiceDurationMs Set when the message is a voice recording; lists show "Voice message · 0:14".
 	VoiceDurationMs *int `json:"voice_duration_ms,omitempty"`
@@ -8735,6 +8764,17 @@ type RealtimeOrgUpdatedEventV1 struct {
 
 // RealtimeOrgUpdatedEventV1Reason defines model for RealtimeOrgUpdatedEventV1.Reason.
 type RealtimeOrgUpdatedEventV1Reason string
+
+// RealtimePeerReadFrameV1 defines model for RealtimePeerReadFrameV1.
+type RealtimePeerReadFrameV1 struct {
+	ChatId       openapi_types.UUID        `json:"chat_id"`
+	Op           RealtimePeerReadFrameV1Op `json:"op"`
+	PeerReadSeq  int                       `json:"peer_read_seq"`
+	ThreadRootId *openapi_types.UUID       `json:"thread_root_id"`
+}
+
+// RealtimePeerReadFrameV1Op defines model for RealtimePeerReadFrameV1.Op.
+type RealtimePeerReadFrameV1Op string
 
 // RealtimePollNotifiedEventV1 data of poll.notified, sent to one person only (audience_actor_id; subject_id is the message id): the reason for a push about a poll. Never carries the question, the options or counts. kinds: reminded — a person of the chat who has not voted, «Напомнить не ответившим» by the author (frame actor_id is the author); closed_expired — the author, the poll closed by its due date (frame actor_id null), only when the author is active, still in the chat and the chat is not archived.
 type RealtimePollNotifiedEventV1 struct {
@@ -9667,6 +9707,9 @@ type ThreadUnread struct {
 	ChatId       openapi_types.UUID `json:"chat_id"`
 	LastReadSeq  int64              `json:"last_read_seq"`
 	MentionCount int64              `json:"mention_count"`
+
+	// PeerReadSeq Highest position read by another current chat member in this feed. Zero when nobody else has read it.
+	PeerReadSeq  *int64             `json:"peer_read_seq,omitempty"`
 	ThreadRootId openapi_types.UUID `json:"thread_root_id"`
 	UnreadCount  int64              `json:"unread_count"`
 }
@@ -10402,6 +10445,9 @@ type ListChatTasksParamsState string
 // DeleteDraftParams defines parameters for DeleteDraft.
 type DeleteDraftParams struct {
 	ThreadRootId *openapi_types.UUID `form:"thread_root_id,omitempty" json:"thread_root_id,omitempty"`
+
+	// ExpectedVersion If present, a newer draft on another device is preserved.
+	ExpectedVersion *int `form:"expected_version,omitempty" json:"expected_version,omitempty"`
 }
 
 // DownloadFileParams defines parameters for DownloadFile.

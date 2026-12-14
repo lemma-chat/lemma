@@ -1,6 +1,8 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { parseInviteDeepLink } from "./inviteLinks";
 import { displayServer, normalizeServerURL, parseServerInput } from "./server";
+
+afterEach(() => vi.unstubAllGlobals());
 
 describe("normalizeServerURL", () => {
   it("defaults to HTTPS and strips trailing slashes and default ports", () => {
@@ -14,6 +16,7 @@ describe("normalizeServerURL", () => {
   });
 
   it("allows plain HTTP only for local development hosts", () => {
+    vi.stubGlobal("__DEV__", true);
     expect(normalizeServerURL("http://localhost:8080")).toBe(
       "http://localhost:8080",
     );
@@ -21,6 +24,29 @@ describe("normalizeServerURL", () => {
       "http://10.0.2.2:8080",
     );
     expect(normalizeServerURL("http://chat.acme.ru")).toBeNull();
+  });
+
+  it("blocks HTTP in release builds, including invitations and saved development addresses", () => {
+    vi.stubGlobal("__DEV__", false);
+    for (const host of [
+      "localhost",
+      "127.0.0.1",
+      "[::1]",
+      "10.0.2.2",
+      "chat.acme.ru",
+    ]) {
+      const server = `http://${host}:8080`;
+      expect(normalizeServerURL(server)).toBeNull();
+      expect(parseServerInput(`${server}/invite/test`)).toBeNull();
+      expect(
+        parseInviteDeepLink(
+          `coma://invite?server=${encodeURIComponent(server)}&token=test`,
+        ),
+      ).toBeNull();
+      expect(normalizeServerURL(`https://${host}:8080`)).toBe(
+        `https://${host}:8080`,
+      );
+    }
   });
 
   it("rejects values that are not an instance address", () => {
@@ -38,6 +64,7 @@ describe("normalizeServerURL", () => {
 
 describe("parseServerInput", () => {
   it("extracts the server and token from an invitation link", () => {
+    vi.stubGlobal("__DEV__", false);
     expect(parseServerInput("https://chat.acme.ru/invite/AbC_12-x")).toEqual({
       serverURL: "https://chat.acme.ru",
       inviteToken: "AbC_12-x",
@@ -61,4 +88,17 @@ describe("parseInviteDeepLink", () => {
     expect(parseInviteDeepLink("coma://invite?server=chat.acme.ru")).toBeNull();
     expect(parseInviteDeepLink("https://chat.acme.ru/invite/x")).toBeNull();
   });
+});
+
+it("opens only the HTTPS workspace after the browser redeemed the invite", () => {
+  vi.stubGlobal("__DEV__", false);
+  expect(
+    parseInviteDeepLink("coma://workspace?server=https%3A%2F%2Fchat.test"),
+  ).toEqual({ serverURL: "https://chat.test" });
+  expect(
+    parseInviteDeepLink("coma://workspace?server=https://chat.test&token=old"),
+  ).toBeNull();
+  expect(
+    parseInviteDeepLink("coma://workspace?server=http://chat.test"),
+  ).toBeNull();
 });

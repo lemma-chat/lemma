@@ -48,6 +48,7 @@ type PutDraftInput struct {
 type ChatUnread struct {
 	ChatID       string `json:"chat_id"`
 	LastReadSeq  int64  `json:"last_read_seq"`
+	PeerReadSeq  int64  `json:"peer_read_seq"`
 	UnreadCount  int64  `json:"unread_count"`
 	MentionCount int64  `json:"mention_count"`
 	// RequestsWaiting and RequestsNextDueAt: requests of the chat waiting
@@ -67,6 +68,7 @@ type ThreadUnread struct {
 	ThreadRootID string `json:"thread_root_id"`
 	ChatID       string `json:"chat_id"`
 	LastReadSeq  int64  `json:"last_read_seq"`
+	PeerReadSeq  int64  `json:"peer_read_seq"`
 	UnreadCount  int64  `json:"unread_count"`
 	MentionCount int64  `json:"mention_count"`
 }
@@ -87,10 +89,17 @@ type Service struct {
 	pool         *pgxpool.Pool
 	maxBodyBytes int
 	afterCommit  func(orgID string, highWatermark int64)
+	afterRead    func(context.Context, identity.User, string, *string, int64)
 }
 
 func NewService(pool *pgxpool.Pool, maxBodyBytes int, afterCommit func(string, int64)) *Service {
 	return &Service{pool: pool, maxBodyBytes: maxBodyBytes, afterCommit: afterCommit}
+}
+
+// SetReadPublisher installs the best-effort peer notification before serving requests.
+// The durable read.marked event remains private to the reader's other sessions.
+func (s *Service) SetReadPublisher(publish func(context.Context, identity.User, string, *string, int64)) {
+	s.afterRead = publish
 }
 
 func (s *Service) MarkChatRead(ctx context.Context, user identity.User, sessionID, chatID string, lastReadSeq int64) (ReadMarker, bool, error) {
@@ -148,6 +157,9 @@ func (s *Service) MarkChatRead(ctx context.Context, user identity.User, sessionI
 	}
 	if advanced {
 		s.notify(user.OrgID, seq)
+		if s.afterRead != nil {
+			s.afterRead(ctx, user, result.ChatID, result.ThreadRootID, result.LastReadSeq)
+		}
 	}
 	return result, advanced, nil
 }
@@ -210,6 +222,9 @@ func (s *Service) MarkThreadRead(ctx context.Context, user identity.User, sessio
 	}
 	if advanced {
 		s.notify(user.OrgID, seq)
+		if s.afterRead != nil {
+			s.afterRead(ctx, user, result.ChatID, result.ThreadRootID, result.LastReadSeq)
+		}
 	}
 	return result, advanced, nil
 }
@@ -309,7 +324,7 @@ func (s *Service) PutDraft(ctx context.Context, user identity.User, sessionID, c
 	return result, created, nil
 }
 
-func (s *Service) DeleteDraft(ctx context.Context, user identity.User, sessionID, chatID string, threadRootID *string) (bool, error) {
+func (s *Service) DeleteDraft(ctx context.Context, user identity.User, sessionID, chatID string, threadRootID *string, expected *int) (bool, error) {
 	if err := validateID("chat_id", chatID); err != nil {
 		return false, err
 	}
@@ -331,11 +346,20 @@ func (s *Service) DeleteDraft(ctx context.Context, user identity.User, sessionID
 	if err := requireMembership(ctx, tx, user, chatID); err != nil {
 		return false, err
 	}
-	command, err := tx.Exec(ctx, `DELETE FROM drafts WHERE org_id=$1 AND actor_id=$2 AND chat_id=$3 AND scope_id=$4`, user.OrgID, user.ActorID, chatID, scopeID)
+	command, err := tx.Exec(ctx, `DELETE FROM drafts WHERE org_id=$1 AND actor_id=$2 AND chat_id=$3 AND scope_id=$4 AND ($5::integer IS NULL OR version=$5)`, user.OrgID, user.ActorID, chatID, scopeID, expected)
 	if err != nil {
 		return false, fmt.Errorf("delete draft: %w", err)
 	}
 	removed := command.RowsAffected() == 1
+	if !removed && expected != nil {
+		var exists bool
+		if err := tx.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM drafts WHERE org_id=$1 AND actor_id=$2 AND chat_id=$3 AND scope_id=$4)`, user.OrgID, user.ActorID, chatID, scopeID).Scan(&exists); err != nil {
+			return false, err
+		}
+		if exists {
+			return false, ErrVersionConflict
+		}
+	}
 	seq := int64(0)
 	if removed {
 		seq, err = nextSequence(ctx, tx, user.OrgID)
@@ -382,6 +406,9 @@ func (s *Service) ListDrafts(ctx context.Context, user identity.User) ([]Draft, 
 func (s *Service) Unread(ctx context.Context, user identity.User) (UnreadSnapshot, error) {
 	chatRows, err := s.pool.Query(ctx, `
 		SELECT c.id,COALESCE(cr.last_read_seq,0),
+            COALESCE((SELECT max(r.last_read_seq) FROM chat_reads r
+                JOIN chat_members peer ON peer.org_id=r.org_id AND peer.chat_id=c.id AND peer.actor_id=r.actor_id
+                WHERE r.org_id=$1 AND r.chat_id=c.id AND r.actor_id<>$2),0),
 			count(m.id) FILTER (WHERE m.created_seq>COALESCE(cr.last_read_seq,0) AND m.actor_id<>$2 AND m.deleted_at IS NULL),
 			count(m.id) FILTER (WHERE m.created_seq>COALESCE(cr.last_read_seq,0) AND m.actor_id<>$2 AND m.deleted_at IS NULL AND ($2=ANY(m.mentioned_actor_ids) OR `+requestRecipient+`))
 		FROM chats c JOIN chat_members cm ON cm.org_id=c.org_id AND cm.chat_id=c.id AND cm.actor_id=$2
@@ -394,7 +421,7 @@ func (s *Service) Unread(ctx context.Context, user identity.User) (UnreadSnapsho
 	chats := make([]ChatUnread, 0)
 	for chatRows.Next() {
 		var item ChatUnread
-		if err := chatRows.Scan(&item.ChatID, &item.LastReadSeq, &item.UnreadCount, &item.MentionCount); err != nil {
+		if err := chatRows.Scan(&item.ChatID, &item.LastReadSeq, &item.PeerReadSeq, &item.UnreadCount, &item.MentionCount); err != nil {
 			chatRows.Close()
 			return UnreadSnapshot{}, fmt.Errorf("scan chat unread: %w", err)
 		}
@@ -407,6 +434,9 @@ func (s *Service) Unread(ctx context.Context, user identity.User) (UnreadSnapsho
 	chatRows.Close()
 	threadRows, err := s.pool.Query(ctx, `
 		SELECT root.id,root.chat_id,COALESCE(tr.last_read_seq,root.created_seq),
+            COALESCE((SELECT max(r.last_read_seq) FROM thread_reads r
+                JOIN chat_members peer ON peer.org_id=r.org_id AND peer.chat_id=root.chat_id AND peer.actor_id=r.actor_id
+                WHERE r.org_id=$1 AND r.thread_root_id=root.id AND r.actor_id<>$2),0),
 			count(reply.id) FILTER (WHERE reply.created_seq>COALESCE(tr.last_read_seq,root.created_seq) AND reply.actor_id<>$2 AND reply.deleted_at IS NULL),
 			count(reply.id) FILTER (WHERE reply.created_seq>COALESCE(tr.last_read_seq,root.created_seq) AND reply.actor_id<>$2 AND reply.deleted_at IS NULL AND $2=ANY(reply.mentioned_actor_ids))
 		FROM thread_followers tf JOIN messages root ON root.org_id=tf.org_id AND root.id=tf.thread_root_id
@@ -422,7 +452,7 @@ func (s *Service) Unread(ctx context.Context, user identity.User) (UnreadSnapsho
 	threads := make([]ThreadUnread, 0)
 	for threadRows.Next() {
 		var item ThreadUnread
-		if err := threadRows.Scan(&item.ThreadRootID, &item.ChatID, &item.LastReadSeq, &item.UnreadCount, &item.MentionCount); err != nil {
+		if err := threadRows.Scan(&item.ThreadRootID, &item.ChatID, &item.LastReadSeq, &item.PeerReadSeq, &item.UnreadCount, &item.MentionCount); err != nil {
 			return UnreadSnapshot{}, fmt.Errorf("scan thread unread: %w", err)
 		}
 		threads = append(threads, item)

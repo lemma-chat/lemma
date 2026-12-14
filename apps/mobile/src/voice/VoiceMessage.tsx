@@ -143,6 +143,7 @@ export function VoiceMessage({
           onAccessibilityAction={onAdjust}
         >
           <Waveform
+            style={{ minHeight: 48 }}
             waveform={file.voice.waveform}
             progress={progress}
             color={bar}
@@ -156,29 +157,6 @@ export function VoiceMessage({
                 is read out with it in the seek bar's value. */}
             {listening ? elapsedLabel : totalLabel}
           </Text>
-          {listening && (
-            <Pressable
-              testID="voice-speed"
-              accessibilityRole="button"
-              accessibilityLabel={t("voiceSpeed", { rate: rateLabel })}
-              hitSlop={10}
-              onPress={cycleVoiceRate}
-              style={[
-                styles.speed,
-                {
-                  backgroundColor: own ? theme.ownTrack : theme.surfaceSelected,
-                },
-              ]}
-            >
-              <Text
-                size={11}
-                weight="bold"
-                style={{ color: own ? theme.onOwn : theme.foreground }}
-              >
-                {rateLabel}
-              </Text>
-            </Pressable>
-          )}
           {state.failed && (
             <Text
               size={11.5}
@@ -192,6 +170,28 @@ export function VoiceMessage({
           {trailing ? <View style={styles.trailing}>{trailing}</View> : null}
         </View>
       </View>
+      {listening && (
+        <Pressable
+          testID="voice-speed"
+          accessibilityRole="button"
+          accessibilityLabel={t("voiceSpeed", { rate: rateLabel })}
+          onPress={cycleVoiceRate}
+          style={[
+            styles.speed,
+            {
+              backgroundColor: own ? theme.ownTrack : theme.surfaceSelected,
+            },
+          ]}
+        >
+          <Text
+            size={11}
+            weight="bold"
+            style={{ color: own ? theme.onOwn : theme.foreground }}
+          >
+            {rateLabel}
+          </Text>
+        </Pressable>
+      )}
     </View>
   );
 }
@@ -215,13 +215,19 @@ const styles = StyleSheet.create({
   body: { flex: 1, minWidth: 0 },
   meta: {
     flexDirection: "row",
+    flexWrap: "wrap",
     alignItems: "center",
     gap: 6,
     marginTop: 2,
     minHeight: 18,
   },
   tabular: { fontVariant: ["tabular-nums"] },
-  // Prototype `.spd`: 11 px bold, padding 1px 6px, radius 8.
-  speed: { borderRadius: 8, paddingHorizontal: 6, paddingVertical: 1 },
+  speed: {
+    borderRadius: 24,
+    minWidth: 48,
+    minHeight: 48,
+    alignItems: "center",
+    justifyContent: "center",
+  },
   trailing: { marginLeft: "auto" },
 });

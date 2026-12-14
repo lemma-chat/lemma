@@ -18,6 +18,7 @@ import {
   sortChats,
   upsertFolder,
   unreadByChat,
+  typingScope,
   type ChatFolder,
   type ChatListTab,
 } from "@comamessenger/core";
@@ -29,7 +30,7 @@ import { ChatRow } from "@/chats/ChatRow";
 import { FolderSheet } from "@/chats/FolderSheet";
 import { FolderTabs } from "@/chats/FolderTabs";
 import { useChatDrafts } from "@/chats/useChatDrafts";
-import { ConnectionBanner } from "@/messenger/ConnectionBanner";
+import { useConnectionNotice } from "@/messenger/useConnectionNotice";
 import { Notice } from "@/ui/Notice";
 import { IconButton } from "@/ui/IconButton";
 import { TabHeader } from "@/ui/TabHeader";
@@ -56,6 +57,8 @@ export default function ChatsScreen() {
     folders,
     saveFolders,
   } = useMessenger();
+  const peerReads = useStore(store, (state) => state.peerReads);
+  const connectionNotice = useConnectionNotice();
   const chatMap = useStore(store, (state) => state.chats);
   const unread = useStore(store, (state) => state.unread);
   const presence = useStore(store, (state) => state.presence);
@@ -122,7 +125,7 @@ export default function ChatsScreen() {
   return (
     <View style={[styles.screen, { backgroundColor: theme.surface }]}>
       <TabHeader
-        title={t("tabChats")}
+        title={connectionNotice ?? t("tabChats")}
         leading={<WorkspaceMark name={user.organization_name} size={34} />}
         trailing={
           <IconButton
@@ -162,7 +165,6 @@ export default function ChatsScreen() {
           onEditFolder={(folder) => setEditor({ folder })}
         />
       </TabHeader>
-      <ConnectionBanner />
       <FlatList
         testID="chat-list"
         data={chats}
@@ -175,6 +177,11 @@ export default function ChatsScreen() {
                 testID={`chat-row-${index}`}
                 chat={item}
                 ownID={user.id}
+                peerReadSeq={
+                  peerReads[
+                    typingScope(item.id, item.last_message?.thread_root_id)
+                  ]
+                }
                 unreadCount={count?.unread_count ?? 0}
                 mentionCount={count?.mention_count ?? 0}
                 requestsWaiting={count?.requests_waiting ?? 0}

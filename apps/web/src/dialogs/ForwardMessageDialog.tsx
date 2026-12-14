@@ -1,14 +1,14 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useStore } from "zustand";
-import { chatAvatarSource, messagePlainText, type ClientMessage } from "@comamessenger/core";
+import { chatAvatarSource, quotePreview, type ClientMessage } from "@comamessenger/core";
 import { Avatar, Button, CheckMark, Dialog, EmptyState, Field, SearchField, cx } from "../ui";
 import { isReadOnly, titleOf } from "../lib/chats";
 import { useMessenger } from "../shell/MessengerContext";
 import { useToast } from "../shell/ToastProvider";
 
 export function ForwardMessageDialog({
-  message,
+  message: original,
   authorName,
   chatName,
   onClose,
@@ -21,6 +21,7 @@ export function ForwardMessageDialog({
   const { t } = useTranslation();
   const { api, user, store } = useMessenger();
   const { toast } = useToast();
+  const message = useStore(store, state => original && (state.messages[original.chat_id]?.find(item => item.id === original.id) ?? original));
   const chatMap = useStore(store, (state) => state.chats);
   const [query, setQuery] = useState("");
   const [selected, setSelected] = useState<Set<string>>(() => new Set());
@@ -38,7 +39,7 @@ export function ForwardMessageDialog({
           ? t("chatMetaGroup")
           : t("chatMetaChannel");
   async function submit() {
-    if (!selected.size || sending) return;
+    if (message.deleted_at != null || !selected.size || sending) return;
     setSending(true);
     const targets = [...selected];
     const results = await Promise.all(
@@ -83,7 +84,7 @@ export function ForwardMessageDialog({
           <Button onClick={onClose} disabled={sending}>
             {t("cancel")}
           </Button>
-          <Button variant="primary" pending={sending} disabled={!selected.size} onClick={() => void submit()}>
+          <Button variant="primary" pending={sending} disabled={message.deleted_at != null || !selected.size} onClick={() => void submit()}>
             {t("forwardSelected", { count: selected.size })}
           </Button>
         </>
@@ -94,7 +95,7 @@ export function ForwardMessageDialog({
           {authorName}
           {chatName ? ` · ${chatName}` : ""}
         </strong>
-        <span className="clamp-2">{messagePlainText(message.body)}</span>
+        <span className="clamp-2">{quotePreview(message, {deleted: t("previewDeleted"), attachment: t("previewAttachment"), voice: t("previewVoice")})}</span>
       </blockquote>
       <SearchField value={query} onChange={setQuery} placeholder={t("forwardWhere")} clearLabel={t("clearSearch")} />
       <div className="forward-dialog__list" role="listbox" aria-multiselectable aria-label={t("forwardWhere")}>

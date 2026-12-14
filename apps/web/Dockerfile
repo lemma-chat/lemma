@@ -28,6 +28,8 @@ COPY apps/web/docker/templates/ /etc/nginx/templates/
 COPY apps/web/docker/coma-security-headers.conf /etc/nginx/coma-security-headers.conf
 COPY --chmod=0755 apps/web/docker/15-coma-config.envsh /docker-entrypoint.d/15-coma-config.envsh
 COPY --from=build /workspace/apps/web/dist /usr/share/nginx/html
+ARG COMA_COMMIT=unknown
+LABEL org.opencontainers.image.revision=$COMA_COMMIT
 
 # Empty: the API is on the same origin (Core behind the same reverse proxy).
 # Otherwise its origin, for example https://api.example.com.

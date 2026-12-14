@@ -1,4 +1,5 @@
 import { createStore, type StoreApi } from "zustand/vanilla";
+import type { MessengerAPI } from "./api";
 import { completeMessage } from "./messageShape";
 import { parseInstant, type TypingAction } from "./presenceText";
 import {
@@ -36,6 +37,7 @@ import type {
   ClientMessage,
   DurableEvent,
   MessageTask,
+  PeerReadFrame,
   PollState,
   RealtimeState,
   RequestState,
@@ -46,6 +48,8 @@ export type MessengerState = {
   chats: Record<string, Chat>;
   messages: Record<string, ClientMessage[]>;
   unread: UnreadSnapshot;
+  peerReads: Record<string, number>;
+  applyPeerRead(frame: PeerReadFrame): void;
   typing: Record<string, string[]>;
   /**
    * What each person is doing, by scope: the chat ID for the chat itself,
@@ -93,6 +97,7 @@ export type MessengerState = {
   prependMessages(chatID: string, messages: ClientMessage[]): void;
   optimistic(message: ClientMessage): void;
   reconcile(message: ClientMessage): void;
+  cancelled(clientMsgID: string): void;
   retrying(clientMsgID: string): void;
   failed(clientMsgID: string, code: string): void;
   apply(event: DurableEvent): boolean;
@@ -184,7 +189,7 @@ export type MessengerState = {
   setAgentStatus(value: AgentStatusState): void;
   applyMessageStream(value: MessageStreamFrame): void;
   clearAgentEphemeral(): void;
-  resetDurable(checkpoint: number): void;
+  resetDurable(checkpoint: number, snapshot?: DurableSnapshot): void;
 };
 export type TypingActionState = { action: TypingAction; expiresAt: number };
 export function typingScope(chatID: string, threadRootID?: string | null) {
@@ -276,6 +281,7 @@ export function createMessengerStore(checkpoint = 0): StoreApi<MessengerState> {
     chats: {},
     messages: {},
     unread: emptyUnread,
+    peerReads: {},
     typing: {},
     typingActions: {},
     presence: {},
@@ -308,7 +314,10 @@ export function createMessengerStore(checkpoint = 0): StoreApi<MessengerState> {
           earlyTasks: early.early,
           messages: {
             ...state.messages,
-            [chatID]: uniqueSorted([...early.messages]),
+            [chatID]: uniqueSorted([...early.messages,
+              ...(state.messages[chatID] ?? []).filter(row => row.delivery && row.delivery !== "sent" &&
+                  !early.messages.some(item => item.client_msg_id === row.client_msg_id))
+            ]),
           },
         };
       }),
@@ -356,6 +365,14 @@ export function createMessengerStore(checkpoint = 0): StoreApi<MessengerState> {
           messages: reconcileMessage(state.messages, early.messages[0]!),
         };
       }),
+    cancelled: (clientMsgID) => set((state) => {
+      const messages = {...state.messages};
+      for (const [chatID, items] of Object.entries(messages)) {
+        if (items.some(item => item.client_msg_id === clientMsgID && item.delivery === "failed"))
+          messages[chatID] = items.filter(item => item.client_msg_id !== clientMsgID || item.delivery !== "failed");
+      }
+      return {messages};
+    }),
     retrying: (clientMsgID) =>
       set((state) => ({
         messages: mapMessages(state.messages, (item) =>
@@ -665,7 +682,19 @@ export function createMessengerStore(checkpoint = 0): StoreApi<MessengerState> {
       }
       return true;
     },
-    setUnread: (unread) => set({ unread }),
+    applyPeerRead: (frame) =>
+      set((state) => {
+        const key = typingScope(frame.chat_id, frame.thread_root_id);
+        if ((state.peerReads[key] ?? 0) >= frame.peer_read_seq) return state;
+        return {
+          peerReads: { ...state.peerReads, [key]: frame.peer_read_seq },
+        };
+      }),
+    setUnread: (unread) =>
+      set((state) => ({
+        unread,
+        peerReads: receiptPositions(unread, state.peerReads),
+      })),
     setRealtime: (realtime) => set({ realtime }),
     setActive: (activeChatID) => set({ activeChatID }),
     setTyping: (chatID, actorID, active, options = {}) => {
@@ -805,20 +834,106 @@ export function createMessengerStore(checkpoint = 0): StoreApi<MessengerState> {
         );
     },
     clearAgentEphemeral: () => set({ agentStatuses: {}, messageStreams: {} }),
-    resetDurable: (value) =>
-      set({
-        chats: {},
-        messages: {},
-        unread: emptyUnread,
-        agentStatuses: {},
-        messageStreams: {},
-        requestViewers: {},
-        earlyTasks: {},
-        pollViewers: {},
-        awayOverrides: {},
-        checkpoint: value,
+    resetDurable: (value, snapshot) =>
+      set((state) => {
+        const unread = snapshot?.unread ?? emptyUnread;
+        const chats = Object.fromEntries(
+          (snapshot?.chats ?? []).map((chat) => [chat.id, chat]),
+        );
+        const items = snapshot?.items ?? [];
+        const messages: Record<string, ClientMessage[]> = {};
+        if (snapshot?.active && chats[snapshot.active])
+          messages[snapshot.active] = uniqueSorted(
+            items.map((item) => withoutViewer(completeMessage(item))),
+          );
+        // Requests still in flight have no server row yet.
+        for (const [id, rows] of Object.entries(state.messages)) {
+          if (!chats[id]) continue;
+          const pending = rows.filter(
+            (row) =>
+              row.delivery &&
+              row.delivery !== "sent" &&
+              !messages[id]?.some(
+                (item) => item.client_msg_id === row.client_msg_id,
+              ),
+          );
+          if (pending.length)
+            messages[id] = [...(messages[id] ?? []), ...pending];
+        }
+        return {
+          chats,
+          messages,
+          unread,
+          peerReads: receiptPositions(unread),
+          agentStatuses: {},
+          messageStreams: {},
+          requestViewers: absorbViewers({}, items),
+          earlyTasks: {},
+          pollViewers: absorbPollViewers({}, items),
+          awayOverrides: {},
+          checkpoint: value,
+        };
       }),
   }));
+}
+type DurableSnapshot = {
+  chats: Chat[];
+  unread: UnreadSnapshot;
+  active: string | null;
+  items: ClientMessage[];
+};
+
+/** Keep the previous screen intact until all authorized data is ready.
+ * Re-fetch as many pages as the reader had opened, even after a long sleep. */
+export async function restoreSnapshot(
+  api: Pick<MessengerAPI, "messages">,
+  store: StoreApi<MessengerState>,
+  checkpoint: number,
+  chats: Chat[],
+  unread: UnreadSnapshot,
+) {
+  for (;;) {
+    const { activeChatID: active, messages } = store.getState();
+    const items: ClientMessage[] = [];
+    if (active && chats.some((chat) => chat.id === active)) {
+      const count =
+        messages[active]?.filter(
+          (row) =>
+            !row.thread_root_id && (!row.delivery || row.delivery === "sent"),
+        ).length ?? 0;
+      let beforeSeq: number | undefined;
+      do {
+        const page = await api.messages(active, { limit: 50, beforeSeq });
+        items.unshift(...page.messages);
+        if (
+          !page.next_before_seq ||
+          !page.messages.length ||
+          page.next_before_seq === beforeSeq
+        )
+          break;
+        beforeSeq = page.next_before_seq;
+      } while (items.length < count);
+    }
+    if (store.getState().activeChatID !== active) continue;
+    store.getState().resetDurable(checkpoint, { chats, unread, active, items });
+    return;
+  }
+}
+
+// A snapshot already in flight can arrive after a newer socket receipt.
+function receiptPositions(
+  unread: UnreadSnapshot,
+  previous: Record<string, number> = {},
+) {
+  const result: Record<string, number> = {};
+  for (const item of [...unread.chats, ...unread.threads]) {
+    const key = typingScope(
+      item.chat_id,
+      "thread_root_id" in item ? item.thread_root_id : null,
+    );
+    result[key] = Math.max(item.peer_read_seq ?? 0, previous[key] ?? 0);
+  }
+  return result;
 }
 function expiryDelay(expiresAt: string, cap = 60_000): number {
   const at = parseInstant(expiresAt);

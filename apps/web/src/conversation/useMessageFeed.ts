@@ -1,4 +1,10 @@
-import { useCallback, useEffect, useRef, useState, type RefObject } from "react";
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type RefObject,
+} from "react";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { useStore } from "zustand";
 import type { ClientMessage, MessengerAPI } from "@comamessenger/core";
@@ -25,14 +31,28 @@ export function useMessageFeed({
   chatID,
   scroller,
   whenReady,
+  obscured = false,
 }: {
   api: MessengerAPI;
   store: MessengerStore;
   chatID: string;
   scroller: RefObject<HTMLDivElement | null>;
   whenReady(): Promise<void>;
+  obscured?: boolean;
 }) {
-  const messages = useStore(store, (state) => state.messages[chatID] ?? emptyMessages);
+  const messages = useStore(
+    store,
+    (state) => state.messages[chatID] ?? emptyMessages,
+  );
+  const routeTarget = new URLSearchParams(window.location.search).get(
+    "message",
+  );
+  const [reload, setReload] = useState(0);
+  const [endSeq, setEndSeq] = useState<number | null>(null);
+  const [returnID, setReturnID] = useState<string | null>(null);
+  const [previousError, setPreviousError] = useState(false);
+  const [jumpError, setJumpError] = useState(false);
+  const generation = useRef(0);
   const [hasMore, setHasMore] = useState(true);
   const [loadingPrevious, setLoadingPrevious] = useState(false);
   const [loadError, setLoadError] = useState(false);
@@ -45,65 +65,133 @@ export function useMessageFeed({
   const initialPositioned = useRef(false);
   const pendingInitialPosition = useRef<{
     chatID: string;
+    target?: string;
     hasUnread: boolean;
     lastReadSeq: number;
   } | null>(null);
   const previousVisibleLength = useRef(0);
   const lastReadRequested = useRef(0);
 
-  const visible = messages.filter((item) => !item.thread_root_id);
+  const visible = messages.filter(
+    (item) =>
+      !item.thread_root_id && (endSeq === null || item.created_seq <= endSeq),
+  );
   const virtual = useVirtualizer({
     count: visible.length,
+    getItemKey: (index) => visible[index]!.id,
     getScrollElement: () => scroller.current,
     estimateSize: () => 68,
     overscan: 12,
   });
 
-  useEffect(() => {
-    initialPositioned.current = false;
-    previousVisibleLength.current = 0;
-    pendingInitialPosition.current = null;
-    atBottom.current = true;
-    setNewBelow(0);
-    setShowScrollDown(false);
-    setFeedReady(false);
-    setLoadError(false);
-    let active = true;
-    setHasMore(true);
-    void Promise.all([api.messages(chatID, { limit: 50 }), whenReady()])
-      .then(([page]) => {
-        if (!active) return;
+  // A deep link and the latest page are alternative entry points. Only the
+  // most recent navigation may commit data or move the virtualized list.
+  const openPage = useCallback(
+    async (target?: string, initial = false, source?: string) => {
+      const ticket = ++generation.current;
+      setJumpError(false);
+      setPreviousError(false);
+      try {
+        const [page] = await Promise.all([
+          target
+            ? api.messageContext(target)
+            : api.messages(chatID, { limit: 50 }),
+          whenReady(),
+        ]);
+        if (ticket !== generation.current) return;
+        if (
+          target &&
+          !page.messages.some(
+            (item) =>
+              item.id === target &&
+              item.chat_id === chatID &&
+              !item.thread_root_id,
+          )
+        )
+          throw new Error("Missing message");
         const unread = store
           .getState()
           .unread.chats.find((item) => item.chat_id === chatID);
         const lastReadSeq = unread?.last_read_seq ?? 0;
         setUnreadAnchor(lastReadSeq);
         lastReadRequested.current = lastReadSeq;
+        initialPositioned.current = false;
+        atBottom.current = false;
+        const later = "has_later" in page && page.has_later;
+        setEndSeq(
+          later
+            ? Math.max(...page.messages.map((item) => item.created_seq))
+            : null,
+        );
+        setHasMore(
+          "has_earlier" in page
+            ? page.has_earlier
+            : page.next_before_seq != null,
+        );
+        setReturnID(source ?? null);
+        setNewBelow(0);
+        setShowScrollDown(later);
         pendingInitialPosition.current = {
           chatID,
-          hasUnread: Boolean(unread?.unread_count),
+          target,
+          hasUnread: initial && !target && Boolean(unread?.unread_count),
           lastReadSeq,
         };
         store.getState().replaceMessages(chatID, page.messages);
-        setHasMore(page.next_before_seq != null);
-        if (page.messages.length === 0) {
+        if (!page.messages.length) {
+          pendingInitialPosition.current = null;
           initialPositioned.current = true;
+          atBottom.current = true;
           setFeedReady(true);
         }
-      })
-      .catch(() => {
-        if (!active) return;
-        setLoadError(true);
-        setFeedReady(true);
-      });
+      } catch {
+        if (ticket !== generation.current) return;
+        if (initial) {
+          setLoadError(true);
+          setFeedReady(true);
+        } else setJumpError(true);
+      }
+    },
+    [api, chatID, store, whenReady],
+  );
+
+  useEffect(() => {
+    initialPositioned.current = false;
+    pendingInitialPosition.current = null;
+    atBottom.current = false;
+    setFeedReady(false);
+    setLoadError(false);
+    void openPage(routeTarget ?? undefined, true);
     return () => {
-      active = false;
+      generation.current++;
     };
-  }, [api, chatID, store, whenReady]);
+  }, [openPage, routeTarget, reload]);
+
+  // Opening a quote, wrapping the draft or showing the keyboard changes the
+  // viewport without adding a message. Follow the end only for readers there.
+  useEffect(() => {
+    const element = scroller.current;
+    if (!element || !feedReady) return;
+    const observer = new ResizeObserver(() => {
+      if (
+        initialPositioned.current &&
+        atBottom.current &&
+        !loadingPreviousRef.current
+      )
+        element.scrollTop = element.scrollHeight;
+    });
+    observer.observe(element);
+    if (element.firstElementChild) observer.observe(element.firstElementChild);
+    return () => observer.disconnect();
+  }, [scroller, feedReady]);
 
   const latestSeq = visible.at(-1)?.created_seq ?? 0;
   const markLatestRead = useCallback(() => {
     if (
+      endSeq !== null ||
+      !initialPositioned.current ||
+      obscured ||
+      document.visibilityState !== "visible" ||
       !latestSeq ||
       latestSeq >= Number.MAX_SAFE_INTEGER ||
       latestSeq <= lastReadRequested.current
@@ -115,36 +203,64 @@ export function useMessageFeed({
       .then(() =>
         store.getState().setUnread({
           ...store.getState().unread,
-          chats: store.getState().unread.chats.map((item) =>
-            item.chat_id === chatID
-              ? { ...item, unread_count: 0, mention_count: 0, last_read_seq: latestSeq }
-              : item,
-          ),
+          chats: store
+            .getState()
+            .unread.chats.map((item) =>
+              item.chat_id === chatID
+                ? {
+                    ...item,
+                    unread_count: 0,
+                    mention_count: 0,
+                    last_read_seq: latestSeq,
+                  }
+                : item,
+            ),
         }),
       )
       .catch(() => {
         if (lastReadRequested.current === latestSeq)
           lastReadRequested.current = unreadAnchor;
       });
-  }, [api, chatID, latestSeq, store, unreadAnchor]);
+  }, [api, chatID, latestSeq, store, unreadAnchor, obscured, endSeq]);
+
+  useEffect(() => {
+    const resume = () => {
+      if (initialPositioned.current && atBottom.current) markLatestRead();
+    };
+    resume();
+    document.addEventListener("visibilitychange", resume);
+    return () => document.removeEventListener("visibilitychange", resume);
+  }, [markLatestRead]);
 
   useEffect(() => {
     const pending = pendingInitialPosition.current;
     if (!pending || pending.chatID !== chatID || !visible.length) return;
+    const ticket = generation.current;
     pendingInitialPosition.current = null;
     requestAnimationFrame(() =>
       requestAnimationFrame(() => {
         const element = scroller.current;
-        if (!element) return;
+        if (!element || ticket !== generation.current) return;
         const finishPositioning = () => {
-          const distance = element.scrollHeight - element.scrollTop - element.clientHeight;
-          atBottom.current = distance < 64;
+          if (ticket !== generation.current) return;
+          const distance =
+            element.scrollHeight - element.scrollTop - element.clientHeight;
+          atBottom.current = endSeq === null && distance < 64;
           setShowScrollDown(!atBottom.current);
           initialPositioned.current = true;
           setFeedReady(true);
           if (atBottom.current) markLatestRead();
         };
-        if (pending.hasUnread) {
+        if (pending.target) {
+          const target = pending.target;
+          const index = visible.findIndex((item) => item.id === target);
+          if (index >= 0) virtual.scrollToIndex(index, { align: "center" });
+          requestAnimationFrame(() => {
+            if (ticket !== generation.current) return;
+            highlight(target);
+            requestAnimationFrame(finishPositioning);
+          });
+        } else if (pending.hasUnread) {
           let lastReadIndex = -1;
           for (let index = visible.length - 1; index >= 0; index -= 1) {
             if (visible[index]!.created_seq <= pending.lastReadSeq) {
@@ -158,7 +274,10 @@ export function useMessageFeed({
             align: pending.lastReadSeq > 0 ? "center" : "start",
           });
           requestAnimationFrame(() => {
-            document.getElementById(`message-${targetID}`)?.scrollIntoView({ block: "center" });
+            if (ticket !== generation.current) return;
+            document
+              .getElementById(`message-${targetID}`)
+              ?.scrollIntoView({ block: "center" });
             requestAnimationFrame(finishPositioning);
           });
         } else {
@@ -167,12 +286,17 @@ export function useMessageFeed({
         }
       }),
     );
-  }, [chatID, markLatestRead, scroller, virtual, visible]);
+  }, [chatID, endSeq, markLatestRead, scroller, virtual, visible]);
 
   useEffect(() => {
     const previous = previousVisibleLength.current;
     previousVisibleLength.current = visible.length;
-    if (!initialPositioned.current || visible.length <= previous) return;
+    if (
+      !initialPositioned.current ||
+      loadingPreviousRef.current ||
+      visible.length <= previous
+    )
+      return;
     const added = visible.length - previous;
     if (atBottom.current)
       requestAnimationFrame(() => {
@@ -187,47 +311,61 @@ export function useMessageFeed({
     }
   }, [markLatestRead, scroller, visible.length]);
 
-  useEffect(() => {
-    const target = new URLSearchParams(window.location.search).get("message");
-    if (!target) return;
-    void api.messageContext(target).then((window) => {
-      store.getState().replaceMessages(chatID, window.messages);
-      requestAnimationFrame(() => highlight(target));
-    });
-  }, [api, chatID, store]);
-
   async function loadPrevious() {
     if (loadingPreviousRef.current || !hasMore) return;
-    const first = visible.find((item) => item.created_seq < Number.MAX_SAFE_INTEGER);
+    const first = visible.find(
+      (item) => item.created_seq < Number.MAX_SAFE_INTEGER,
+    );
     if (!first) return;
+    const ticket = generation.current;
     loadingPreviousRef.current = true;
+    setPreviousError(false);
     setLoadingPrevious(true);
-    const previousHeight = scroller.current?.scrollHeight ?? 0;
+    const element = scroller.current;
+    const anchor =
+      element &&
+      Array.from(element.querySelectorAll<HTMLElement>("article.message")).find(
+        (row) =>
+          row.getBoundingClientRect().bottom >
+          element.getBoundingClientRect().top,
+      );
+    const anchorTop = anchor?.getBoundingClientRect().top;
+    const previousHeight = element?.scrollHeight ?? 0;
     try {
       const page = await api.messages(chatID, { beforeSeq: first.created_seq });
+      if (ticket !== generation.current) return;
+      previousVisibleLength.current = visible.length + page.messages.length;
       store.getState().prependMessages(chatID, page.messages);
       setHasMore(page.next_before_seq != null);
       requestAnimationFrame(() => {
-        if (scroller.current)
-          scroller.current.scrollTop += scroller.current.scrollHeight - previousHeight;
+        if (ticket !== generation.current || !element) return;
+        element.scrollTop += element.scrollHeight - previousHeight;
+        requestAnimationFrame(() => {
+          if (ticket !== generation.current || !anchor || anchorTop == null)
+            return;
+          const row = document.getElementById(anchor.id);
+          if (row && element.contains(row))
+            element.scrollTop += row.getBoundingClientRect().top - anchorTop;
+        });
       });
+    } catch {
+      if (ticket === generation.current) setPreviousError(true);
     } finally {
       loadingPreviousRef.current = false;
       setLoadingPrevious(false);
     }
   }
 
-  async function jump(messageID: string) {
-    const window = await api.messageContext(messageID);
-    store.getState().replaceMessages(chatID, window.messages);
-    requestAnimationFrame(() =>
-      document.getElementById(`message-${messageID}`)?.scrollIntoView({ block: "center" }),
-    );
+  function jump(messageID: string, source?: string) {
+    return openPage(messageID, false, source);
   }
 
   function onScroll(element: HTMLDivElement) {
-    if (element.scrollTop < 96) void loadPrevious();
-    atBottom.current = element.scrollHeight - element.scrollTop - element.clientHeight < 64;
+    if (!initialPositioned.current) return;
+    if (!previousError && element.scrollTop < 96) void loadPrevious();
+    atBottom.current =
+      endSeq === null &&
+      element.scrollHeight - element.scrollTop - element.clientHeight < 64;
     setShowScrollDown(!atBottom.current);
     if (atBottom.current) {
       setNewBelow(0);
@@ -236,25 +374,17 @@ export function useMessageFeed({
   }
 
   function scrollToBottom() {
-    scroller.current?.scrollTo({ top: scroller.current.scrollHeight, behavior: "smooth" });
+    if (endSeq !== null || loadError) {
+      setLoadError(false);
+      void openPage();
+      return;
+    }
+    setReturnID(null);
+    scroller.current?.scrollTo({
+      top: scroller.current.scrollHeight,
+      behavior: "smooth",
+    });
     setNewBelow(0);
-  }
-
-  function retryInitial() {
-    setLoadError(false);
-    setFeedReady(false);
-    void api
-      .messages(chatID, { limit: 50 })
-      .then((page) => {
-        pendingInitialPosition.current = { chatID, hasUnread: false, lastReadSeq: unreadAnchor };
-        store.getState().replaceMessages(chatID, page.messages);
-        setHasMore(page.next_before_seq != null);
-        if (page.messages.length === 0) setFeedReady(true);
-      })
-      .catch(() => {
-        setLoadError(true);
-        setFeedReady(true);
-      });
   }
 
   return {
@@ -271,6 +401,11 @@ export function useMessageFeed({
     onScroll,
     scrollToBottom,
     jump,
-    retryInitial,
+    retryInitial: () => setReload((value) => value + 1),
+    returnID,
+    jumpError,
+    previousError,
+    loadPrevious,
+    hasLater: endSeq !== null,
   };
 }

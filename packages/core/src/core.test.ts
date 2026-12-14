@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { createMessengerStore } from "./store";
+import { restoreSnapshot, createMessengerStore } from "./store";
 import { parseMarkdown } from "./markdown";
 import {
   decodeMentions,
@@ -10,7 +10,13 @@ import {
   updateMentionText,
 } from "./mentions";
 import { compactUUID, expandUUID } from "./links";
-import { chatAvatarSource, chatPreview, formatListTime } from "./chats";
+import {
+  quotePreview,
+  outgoingPreview,
+  chatAvatarSource,
+  chatPreview,
+  formatListTime,
+} from "./chats";
 import { feedRows } from "./feed";
 import { resolvedMentionActorIDs } from "./mentions";
 import type { Chat } from "./types";
@@ -33,6 +39,124 @@ const message: ClientMessage = {
   mentioned_actor_ids: [],
   thread_reply_count: 0,
 };
+describe("conversation continuity", () => {
+  const labels = { deleted: "Deleted", attachment: "File", voice: "Voice" };
+  const voice = {
+    ...message,
+    body: "",
+    files: [{ voice: { duration_ms: 14200 } }],
+  } as Message;
+  const chat = {
+    id: "chat",
+    last_message: { actor_id: "actor", created_seq: 3 },
+  } as Chat;
+  const counts = {
+    chats: [
+      {
+        chat_id: "chat",
+        last_read_seq: 10,
+        unread_count: 0,
+        mention_count: 0,
+        peer_read_seq: 2,
+      },
+    ],
+    threads: [],
+  };
+  it("quotes voice duration but never leaks a deleted recording", () => {
+    expect(quotePreview(voice, labels)).toBe("Voice · 0:14");
+    expect(
+      quotePreview({ ...voice, deleted_at: message.created_at }, labels),
+    ).toBe("Deleted");
+    expect(quotePreview({ ...voice, body: "**caption**" }, labels)).toBe(
+      "caption",
+    );
+    expect(quotePreview({ ...voice, files: [] }, labels)).toBe("File");
+    const file = {...voice, files:[{name:"brief.pdf"}]} as Message;
+    expect(quotePreview(file,labels)).toBe("brief.pdf");
+    expect(quotePreview({...file,body:"caption"},labels)).toBe("caption");
+    expect(quotePreview({...file,deleted_at:message.created_at},labels)).toBe("Deleted");
+  });
+  it("keeps chat and thread receipts separate and ignores stale snapshots", () => {
+    const store = createMessengerStore();
+    const receipt = {
+      op: "receipt.read" as const,
+      chat_id: "chat",
+      thread_root_id: null,
+      peer_read_seq: 3,
+    };
+    store.getState().setUnread(counts);
+    const status = () =>
+      outgoingPreview(chat, "actor", store.getState().peerReads.chat);
+    expect(status()).toBe("sent");
+    store.getState().applyPeerRead({ ...receipt, thread_root_id: "root" });
+    expect(status()).toBe("sent");
+    store.getState().applyPeerRead(receipt);
+    store.getState().applyPeerRead({ ...receipt, peer_read_seq: 1 });
+    store.getState().setUnread(counts);
+    expect(status()).toBe("read");
+    expect(outgoingPreview(chat, "other", 3)).toBeNull();
+  });
+  it("replaces a complete snapshot once, in order, retaining the outbox and dropping revoked chats", async () => {
+    const store = createMessengerStore();
+    store.getState().replaceChats([chat]);
+    store.getState().setActive("chat");
+    store.getState().replaceMessages("chat", [message]);
+    store
+      .getState()
+      .optimistic({
+        ...message,
+        id: "pending",
+        client_msg_id: "pending",
+        delivery: "sending",
+        created_seq: Number.MAX_SAFE_INTEGER,
+      });
+    const observe = vi.fn();
+    store.subscribe(observe);
+    const api = {
+      messages: vi.fn(async () => ({
+        messages: [
+          { ...message, id: "b", client_msg_id: "b", created_seq: 4 },
+          message,
+        ],
+      })),
+    };
+    const loading = restoreSnapshot(api, store, 10, [chat], counts);
+    expect(observe).not.toHaveBeenCalled();
+    await loading;
+    expect(observe).toHaveBeenCalledTimes(1);
+    expect(store.getState().messages.chat?.map((m) => m.id)).toEqual([
+      "a",
+      "b",
+      "pending",
+    ]);
+    await restoreSnapshot(api, store, 11, [], { chats: [], threads: [] });
+    expect(api.messages).toHaveBeenCalledTimes(1);
+    expect(store.getState().messages).toEqual({});
+    expect(store.getState().peerReads).toEqual({});
+  });
+  it("keeps the previous checkpoint and feed if refresh fails", async () => {
+    const store = createMessengerStore(1);
+    store.getState().replaceChats([chat]);
+    store.getState().setActive("chat");
+    store.getState().replaceMessages("chat", [message]);
+    const before = store.getState();
+    await expect(
+      restoreSnapshot(
+        {
+          messages: async () => {
+            throw new Error("offline");
+          },
+        },
+        store,
+        10,
+        [chat],
+        counts,
+      ),
+    ).rejects.toThrow("offline");
+    expect(store.getState()).toBe(before);
+  });
+});
+
 describe("domain store", () => {
   it("applies durable events idempotently and reconciles client_msg_id", () => {
     const store = createMessengerStore();
@@ -422,6 +546,60 @@ describe("compact deep links", () => {
 });
 
 describe("realtime coordinator", () => {
+  it("acknowledges the last event in a burst and never reconnects a stopped socket", async () => {
+    vi.useFakeTimers();
+    try {
+      const socket = {
+        readyState: 1,
+        send: vi.fn(),
+        close: vi.fn(),
+        onopen: null,
+        onmessage: null as null | ((raw: { data: string }) => void),
+        onclose: null as null | ((event: { code: number }) => void),
+      };
+      const factory = vi.fn(() => socket);
+      const peerRead = vi.fn();
+      const coordinator = new RealtimeCoordinator(
+        { token: () => "t", websocketURL: () => "ws://test" } as MessengerAPI,
+        { get: async () => 5, set: async () => {}, clear: async () => {} },
+        factory,
+        { state: vi.fn(), event: () => true, peerRead, resync: async () => {} },
+      );
+      coordinator.start();
+      await vi.advanceTimersByTimeAsync(0);
+      const emit = (value: unknown) =>
+        socket.onmessage?.({ data: JSON.stringify(value) });
+      emit({ op: "hello", current_seq: 5, ack_interval_ms: 1000 });
+      for (const seq of [6, 7, 8]) emit({ op: "event", seq });
+      emit({
+        op: "receipt.read",
+        chat_id: "chat",
+        thread_root_id: null,
+        peer_read_seq: 8,
+      });
+      emit({
+        op: "receipt.read",
+        chat_id: "chat",
+        thread_root_id: null,
+        peer_read_seq: -1,
+      });
+      await vi.advanceTimersByTimeAsync(1000);
+      expect(peerRead).toHaveBeenCalledTimes(1);
+      expect(
+        socket.send.mock.calls
+          .map(([value]) => JSON.parse(value))
+          .filter((f) => f.op === "ack"),
+      ).toEqual([{ op: "ack", seq: 8 }]);
+      socket.onclose?.({ code: 1006 });
+      coordinator.stop();
+      coordinator.start();
+      await vi.advanceTimersByTimeAsync(2000);
+      expect(factory).toHaveBeenCalledTimes(2);
+      coordinator.stop();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
   it("authenticates from the persisted checkpoint and ACKs duplicate delivery", async () => {
     let checkpoint = 5;
     const sent: string[] = [];

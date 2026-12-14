@@ -18,7 +18,7 @@ import {
   currentAway,
   visibleSubstitute,
   hasTask,
-  messagePlainText,
+  quotePreview,
   nextPinIndex,
   pendingSummary,
   selectSlotItem,
@@ -50,10 +50,11 @@ const lastSlots = new Map<string, Slot>();
 
 /** Pinned messages with their text, in the order the server gives them. */
 function useSlotPins(chatID: string) {
+  const { t, i18n } = useTranslation();
   const { api, store } = useMessenger();
   return useQuery({
     // Under ["pins", chatID]: pinning and unpinning invalidate it too.
-    queryKey: ["pins", chatID, "slot"],
+    queryKey: ["pins", chatID, "slot", i18n.language],
     staleTime: 30_000,
     queryFn: async (): Promise<SlotPin[]> => {
       const pins = await api.pins(chatID);
@@ -62,8 +63,9 @@ function useSlotPins(chatID: string) {
           const loaded = store
             .getState()
             .messages[chatID]?.find((item) => item.id === pin.message_id);
-          let message: Pick<Message, "body" | "task" | "files"> | undefined =
-            loaded;
+          let message:
+            | Pick<Message, "body" | "task" | "files" | "deleted_at">
+            | undefined = loaded;
           if (!message)
             try {
               const context = await api.messageContext(pin.message_id, 0);
@@ -73,13 +75,16 @@ function useSlotPins(chatID: string) {
             } catch {
               message = undefined;
             }
-          const text = message?.task
-            ? message.task.title
-            : message
-              ? messagePlainText(message.body).trim() ||
-                message.files[0]?.name ||
-                ""
-              : "";
+          const text =
+            message?.task && !message.deleted_at
+              ? message.task.title
+              : message
+                ? quotePreview(message, {
+                    deleted: t("previewDeleted"),
+                    attachment: t("previewAttachment"),
+                    voice: t("previewVoice"),
+                  })
+                : "";
           return { messageID: pin.message_id, text };
         }),
       );
@@ -182,7 +187,10 @@ export function ChatSlot({
   // A direct chat with someone away (decision 10): "Instead of Anna — Marina".
   const peerAway =
     people.on && peer && peer.type !== "agent"
-      ? { ...peer, away: currentAway(peer.actor_id, peer.away, people.overrides) }
+      ? {
+          ...peer,
+          away: currentAway(peer.actor_id, peer.away, people.overrides),
+        }
       : null;
   const away = peerAway
     ? awaySlot(

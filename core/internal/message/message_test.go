@@ -361,6 +361,43 @@ func TestMessageCoreIntegration(t *testing.T) {
 		}
 		assertCount(t, pool, `SELECT count(*) FROM reactions WHERE message_id = $1 AND emoji = '👍'`, 1, item.ID)
 		assertCount(t, pool, `SELECT count(*) FROM events WHERE subject_id = $1 AND type = 'reaction.added'`, 1, item.ID)
+		page, err := service.List(ctx, fixture.member, item.ChatID, ListOptions{Limit: 50})
+		if err != nil {
+			t.Fatal(err)
+		}
+		found := false
+		for _, row := range page.Messages {
+			if row.ReactionSummary == nil {
+				t.Fatal("missing reaction summary")
+			}
+			if row.ID == item.ID {
+				found = true
+				groups := *row.ReactionSummary
+				if len(groups) != 1 || !groups[0].Own || groups[0].Count != 1 || groups[0].Emoji != "👍" {
+					t.Fatalf("member summary: %+v", groups)
+				}
+			}
+		}
+		if !found {
+			t.Fatal("missing reacted message")
+		}
+		window, err := service.Context(ctx, fixture.owner, item.ID, 3)
+		if err != nil {
+			t.Fatal(err)
+		}
+		found = false
+		for _, row := range window.Messages {
+			if row.ID != item.ID {
+				continue
+			}
+			found = true
+			if row.ReactionSummary == nil || len(*row.ReactionSummary) != 1 || (*row.ReactionSummary)[0].Own {
+				t.Fatalf("owner summary: %+v", row.ReactionSummary)
+			}
+		}
+		if !found {
+			t.Fatal("context missing reacted message")
+		}
 		reactions, err := service.ListReactions(ctx, fixture.owner, item.ID)
 		if err != nil || len(reactions) != 1 || reactions[0].Emoji != "👍" {
 			t.Fatalf("ListReactions() reactions=%+v error=%v", reactions, err)

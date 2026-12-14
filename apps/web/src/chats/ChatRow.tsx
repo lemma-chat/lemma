@@ -1,7 +1,8 @@
 import { useRef, useState, type MouseEvent, type PointerEvent } from "react";
-import { BellOff, ListChecks, MessageSquareMore, Pin } from "lucide-react";
+import { BellOff, Check, CheckCheck, ListChecks, MessageSquareMore, Pin } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import {
+  outgoingPreview,
   chatAvatarSource,
   chatPreview as corePreview,
   formatRequestDueDay,
@@ -33,6 +34,7 @@ export function chatPreview(
 export function ChatRow({
   chat,
   ownID,
+  peerReadSeq,
   selected,
   unreadCount,
   mentionCount,
@@ -52,6 +54,7 @@ export function ChatRow({
 }: {
   chat: Chat;
   ownID: string;
+  peerReadSeq?: number;
   selected: boolean;
   unreadCount: number;
   mentionCount: number;
@@ -77,6 +80,8 @@ export function ChatRow({
   const longPressed = useRef(false);
   const title = titleOf(chat, [], ownID);
   const muted = isChatMuted(chat);
+  const status = outgoingPreview(chat, ownID, peerReadSeq);
+  const Receipt = status === "read" ? CheckCheck : Check;
   const preview = chatPreview(chat, ownID, t);
   const peer = chat.direct_peer;
   const time = chat.last_message_at ?? chat.created_at;
@@ -147,6 +152,13 @@ export function ChatRow({
           <span className="chat-row__top">
             <strong className="truncate">{title}</strong>
             {muted && <BellOff className="chat-row__muted" aria-label={t("muted")} />}
+            {status && (
+              <Receipt
+                className="message-receipt"
+                role="img"
+                aria-label={t(status === "read" ? "deliveryRead" : "deliverySent")}
+              />
+            )}
             <time
               className={cx("chat-row__time", mentionCount > 0 && "chat-row__time--mention")}
               dateTime={time}
