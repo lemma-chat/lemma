@@ -474,6 +474,23 @@ func TestMessageCoreIntegration(t *testing.T) {
 		if _, _, err := service.PutPin(ctx, fixture.member, item.ID); !errors.Is(err, ErrForbidden) {
 			t.Fatalf("member PutPin() error = %v, want ErrForbidden", err)
 		}
+		admin := fixture.member
+		admin.OrgRole = "admin"
+		if _, err := pool.Exec(ctx, `UPDATE actors SET org_role = 'admin' WHERE id = $1`, admin.ActorID); err != nil {
+			t.Fatal(err)
+		}
+		if _, created, err := service.PutPin(ctx, admin, item.ID); err != nil || !created {
+			t.Fatalf("workspace admin pin: %v, %v", created, err)
+		}
+		if removed, err := service.DeletePin(ctx, admin, item.ID); err != nil || !removed {
+			t.Fatalf("workspace admin unpin: %v, %v", removed, err)
+		}
+		if _, err := pool.Exec(ctx, `UPDATE actors SET org_role = 'member' WHERE id = $1`, admin.ActorID); err != nil {
+			t.Fatal(err)
+		}
+		if _, _, err := service.PutPin(ctx, admin, item.ID); !errors.Is(err, ErrForbidden) {
+			t.Fatalf("stale workspace role pin: %v", err)
+		}
 		pin, created, err := service.PutPin(ctx, fixture.owner, item.ID)
 		if err != nil || !created || pin.PinnedBy != fixture.owner.ActorID {
 			t.Fatalf("PutPin() pin=%+v created=%v error=%v", pin, created, err)

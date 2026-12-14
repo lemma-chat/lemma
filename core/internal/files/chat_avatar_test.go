@@ -183,7 +183,10 @@ func TestChatAvatarPermissionsTypesDirectChatsAndRemoval(t *testing.T) {
 	}
 	assertUsage(t, pool, 0, 0)
 
-	again, err := service.PutChatAvatar(t.Context(), owner, testAvatarChatID, "image/png", bytes.NewReader(pngData))
+	if _, err := pool.Exec(t.Context(), `INSERT INTO chat_members (chat_id,actor_id,org_id,role) VALUES ($1,$2,$3,'member')`, testAvatarChatID, plainAdmin.ActorID, testOrgID); err != nil {
+		t.Fatal(err)
+	}
+	again, err := service.PutChatAvatar(t.Context(), plainAdmin, testAvatarChatID, "image/png", bytes.NewReader(pngData))
 	if err != nil {
 		t.Fatal(err)
 	}

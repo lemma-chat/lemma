@@ -4,6 +4,7 @@ import { productName } from "./branding";
 
 export {
   canManageChat,
+  isChatAdmin,
   isChatMuted,
   isReadOnly,
   matchesFilter,

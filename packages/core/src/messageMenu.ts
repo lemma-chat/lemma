@@ -117,11 +117,6 @@ export function canMakeTask(
   );
 }
 
-/** Chat roles that may pin: the server's `chat.manage` action. */
-export function canPinIn(chatRole: string | undefined) {
-  return chatRole === "owner" || chatRole === "admin";
-}
-
 /** Translation key of the «remind» item: set one or change the one set. */
 export function remindLabelKey(reminded: boolean | undefined): string {
   return reminded ? "messageEditReminder" : "messageRemindMe";

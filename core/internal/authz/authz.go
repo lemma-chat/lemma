@@ -8,6 +8,7 @@ const (
 	ChatRead         Action = "chat.read"
 	ChatManage       Action = "chat.manage"
 	MemberManage     Action = "member.manage"
+	MessageModerate  Action = "message.moderate"
 	MessagePublish   Action = "message.publish"
 	ThreadReply      Action = "thread.reply"
 	InvitationCreate Action = "invitation.create"
@@ -51,6 +52,9 @@ func Can(ctx Context, action Action) bool {
 	case ChatRead:
 		return ctx.ChatMember
 	case ChatManage, MemberManage:
+		return ctx.ChatMember && CanManageChat(ctx.ChatKind, ctx.ChatRole, ctx.OrgRole)
+	case MessageModerate:
+		// Moderating other people's content is a separate permission.
 		return ctx.ChatMember && (ctx.ChatRole == Owner || ctx.ChatRole == Admin)
 	case MessagePublish, ThreadReply:
 		if !ctx.ChatMember {
@@ -63,4 +67,14 @@ func Can(ctx Context, action Action) bool {
 	default:
 		return false
 	}
+}
+
+// CanManageChat does not grant membership or change the stored chat role.
+// A workspace administrator inherits management in groups and channels they
+// belong to. Cross-chat moderation is checked separately by its callers.
+func CanManageChat(kind ChatKind, chatRole, orgRole Role) bool {
+	if kind != Group && kind != Channel {
+		return false
+	}
+	return chatRole == Owner || chatRole == Admin || (chatRole == Member && (orgRole == Owner || orgRole == Admin))
 }

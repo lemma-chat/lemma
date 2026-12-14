@@ -1,7 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import {
   applySavedChange,
-  canPinIn,
   messageMenu,
   savedChange,
   isSavedLimitError,
@@ -171,8 +170,6 @@ describe("messageMenu", () => {
     expect(messageMenu({ ...base, persisted: false }).flat()).not.toContain(
       "save",
     );
-    expect(canPinIn("admin")).toBe(true);
-    expect(canPinIn("member")).toBe(false);
   });
 });
 

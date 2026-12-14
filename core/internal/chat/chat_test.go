@@ -82,8 +82,50 @@ func TestWorkspaceChatModeratorManagesNonOwnedChats(t *testing.T) {
 	if err := service.Archive(ctx, plainAdmin, groupID); !errors.Is(err, ErrNotFound) {
 		t.Fatalf("plain admin Archive() error = %v, want ErrNotFound", err)
 	}
+	// Administrators inherit management only in chats they actually joined.
+	title, topic, visibility := "Renamed", "Description", "public"
+	patch := UpdateInput{Name: &title, Topic: &topic, Visibility: &visibility}
+	if _, err := service.Update(ctx, plainAdmin, groupID, patch); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("admin outside private group: %v", err)
+	}
+	if _, err := pool.Exec(ctx, `INSERT INTO chat_members(chat_id,actor_id,org_id,role)
+		VALUES ($1,$2,$3,'member'),($1,$4,$3,'member')`, groupID, adminID, orgID, workspaceOwnerID); err != nil {
+		t.Fatal(err)
+	}
+	workspaceOwner := identity.User{ActorID: workspaceOwnerID, OrgID: orgID, OrgRole: "owner", Status: "active"}
+	for _, user := range []identity.User{plainAdmin, workspaceOwner} {
+		got, err := service.Update(ctx, user, groupID, patch)
+		if err != nil || got.Role != "member" || got.DisplayName != title || got.Topic != topic || got.Visibility != visibility {
+			t.Fatalf("%s edit = %+v, %v", user.OrgRole, got, err)
+		}
+		if err := service.RemoveMember(ctx, user, groupID, chatOwnerID); !errors.Is(err, ErrForbidden) {
+			t.Fatalf("remove chat owner: %v", err)
+		}
+		if _, err := service.UpdateMember(ctx, user, groupID, user.ActorID, UpdateMemberInput{Role: "owner"}); !errors.Is(err, ErrForbidden) {
+			t.Fatalf("claim ownership: %v", err)
+		}
+	}
+	if _, err := service.AddMember(ctx, plainAdmin, groupID, MemberInput{ActorID: targetID}); err != nil {
+		t.Fatal(err)
+	}
+	member := identity.User{ActorID: targetID, OrgID: orgID, OrgRole: "member", Status: "active"}
+	if _, err := service.Update(ctx, member, groupID, patch); !errors.Is(err, ErrForbidden) {
+		t.Fatalf("regular member edit: %v", err)
+	}
+	if _, err := service.UpdateMember(ctx, plainAdmin, groupID, targetID, UpdateMemberInput{Role: "admin"}); err != nil {
+		t.Fatal(err)
+	}
+	if err := service.RemoveMember(ctx, plainAdmin, groupID, targetID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := pool.Exec(ctx, `UPDATE actors SET org_role = 'member' WHERE id = $1`, adminID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := service.Update(ctx, plainAdmin, groupID, patch); !errors.Is(err, ErrConflict) {
+		t.Fatalf("stale workspace role: %v", err)
+	}
 	members, err := service.ListMembers(ctx, moderator, groupID)
-	if err != nil || len(members) != 1 || members[0].ActorID != chatOwnerID {
+	if err != nil || len(members) != 3 {
 		t.Fatalf("moderator ListMembers() = %+v, %v", members, err)
 	}
 	if _, err := service.AddMember(ctx, moderator, groupID, MemberInput{ActorID: targetID, Role: "owner"}); !errors.Is(err, ErrForbidden) {

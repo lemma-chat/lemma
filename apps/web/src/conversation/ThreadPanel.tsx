@@ -30,7 +30,7 @@ import { useComposerDraft } from "./useComposerDraft";
 import { formatAgePhrase, minuteGap } from "../lib/format";
 import { messageMentionFields } from "@comamessenger/core";
 import { noteDepartmentSend, useMentionStructure } from "../org/mentions";
-import { canManageChat, isReadOnly } from "../lib/chats";
+import { canManageChat, isChatAdmin, isReadOnly } from "../lib/chats";
 import { useIsMobile } from "../lib/useMediaQuery";
 import { useMessenger } from "../shell/MessengerContext";
 import { Composer } from "../composer/Composer";
@@ -185,7 +185,7 @@ export function ThreadPanel({
         )?.id
       : undefined;
   const canModerate =
-    hasPermission(user, "chats.moderate") || canManageChat(chat);
+    hasPermission(user, "chats.moderate") || isChatAdmin(chat);
 
   async function toggleFollow() {
     const next = !following;
@@ -353,7 +353,7 @@ export function ThreadPanel({
                   )}
                   own={root.actor_id === user.id}
                   canModerate={canModerate}
-                  canPin={canManageChat(chat)}
+                  canPin={canManageChat(chat, user.role)}
                   grouped={false}
                   chatName={chatName}
                   onReply={() => setReply(root)}
@@ -412,7 +412,7 @@ export function ThreadPanel({
                     )}
                     own={message.actor_id === user.id}
                     canModerate={canModerate}
-                    canPin={canManageChat(chat)}
+                    canPin={canManageChat(chat, user.role)}
                     grouped={
                       previous?.actor_id === message.actor_id &&
                       minuteGap(previous.created_at, message.created_at) < 5

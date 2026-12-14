@@ -1611,6 +1611,7 @@ paths:
         "404": { $ref: "#/components/responses/Error" }
     patch:
       operationId: updateChat
+      description: Group and channel members can edit the chat if they own or administer the chat or the workspace. Direct chats cannot be edited.
       security: [{ bearerAuth: [] }]
       parameters:
         - { $ref: "#/components/parameters/ChatId" }
@@ -1681,7 +1682,7 @@ paths:
         "404": { $ref: "#/components/responses/Error" }
     put:
       operationId: putChatAvatar
-      description: Chat owners and admins, or members with chats.moderate. Direct chats are rejected with 422.
+      description: Group and channel members who own or administer the chat or workspace can change its photo. Workspace moderators with chats.moderate can also change it without joining. Direct chats are rejected with 422.
       security: [{ bearerAuth: [] }]
       parameters: [{ $ref: "#/components/parameters/ChatId" }]
       requestBody:

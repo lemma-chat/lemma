@@ -522,7 +522,7 @@ export function ChatInfoScreen({ chatID }: { chatID: string }) {
       />
       <ScrollView contentContainerStyle={styles.content}>
         <View style={styles.identity}>
-          {rights.editAvatar ? (
+          {rights.edit ? (
             <ChatPhotoButton
               chat={chat}
               title={title}
@@ -606,6 +606,17 @@ export function ChatInfoScreen({ chatID }: { chatID: string }) {
         </View>
 
         <Group>
+          {rights.edit ? (
+            <>
+              <InfoRow
+                testID="chat-info-edit"
+                icon={Pencil}
+                label={t("editChat")}
+                onPress={() => router.push(`/chat/${chat.id}/edit`)}
+              />
+              <Divider />
+            </>
+          ) : null}
           <InfoRow
             testID="chat-info-notify"
             icon={Bell}
@@ -661,17 +672,6 @@ export function ChatInfoScreen({ chatID }: { chatID: string }) {
                 label={t("inFolders")}
                 meta={String(inFolders)}
                 onPress={() => setMenu("folders")}
-              />
-            </>
-          ) : null}
-          {rights.edit ? (
-            <>
-              <Divider />
-              <InfoRow
-                testID="chat-info-edit"
-                icon={Pencil}
-                label={t("editChat")}
-                onPress={() => router.push(`/chat/${chat.id}/edit`)}
               />
             </>
           ) : null}

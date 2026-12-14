@@ -13,6 +13,7 @@ import (
 	"net/http"
 	"strings"
 
+	"github.com/comamessenger/comamessenger/core/internal/authz"
 	"github.com/comamessenger/comamessenger/core/internal/id"
 	"github.com/comamessenger/comamessenger/core/internal/identity"
 	"github.com/comamessenger/comamessenger/core/internal/permission"
@@ -36,34 +37,34 @@ type chatAvatarState struct {
 	old        avatarFile
 }
 
-// lockChatAvatar loads the chat row for update and checks who may change it:
-// chat owners and admins, or workspace members with chats.moderate (the
-// workspace owner always has it), the same rule as archiving a chat.
+// lockChatAvatar applies the same management rule as archiving a chat.
 func lockChatAvatar(ctx context.Context, tx pgx.Tx, current identity.User, chatID string) (chatAvatarState, error) {
 	var state chatAvatarState
+	var orgRole string
 	var oldID, oldKey *string
 	var oldSize *int64
 	err := tx.QueryRow(ctx, `
-		SELECT c.kind, COALESCE(cm.role, ''), c.avatar_version, f.id, f.storage_key, f.size
+		SELECT c.kind, COALESCE(cm.role, ''), a.org_role, c.avatar_version, f.id, f.storage_key, f.size
 		FROM chats c
+		JOIN actors a ON a.org_id = c.org_id AND a.id = $3 AND a.status = 'active' AND a.deleted_at IS NULL
 		LEFT JOIN chat_members cm ON cm.org_id = c.org_id AND cm.chat_id = c.id AND cm.actor_id = $3
 		LEFT JOIN files f ON f.id = c.avatar_file_id AND f.org_id = c.org_id
 		WHERE c.org_id = $1 AND c.id = $2 AND c.archived_at IS NULL
-		FOR UPDATE OF c`, current.OrgID, chatID, current.ActorID).Scan(&state.kind, &state.role, &state.version, &oldID, &oldKey, &oldSize)
+		FOR UPDATE OF c FOR SHARE OF a`, current.OrgID, chatID, current.ActorID).Scan(&state.kind, &state.role, &orgRole, &state.version, &oldID, &oldKey, &oldSize)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return state, ErrNotFound
 	}
 	if err != nil {
 		return state, err
 	}
-	moderator := permission.Allows(current.OrgRole, current.Permissions, permission.ChatsModerate)
+	moderator := permission.Allows(orgRole, current.Permissions, permission.ChatsModerate)
 	if state.role == "" && (!moderator || state.kind == "direct") {
 		return state, ErrNotFound
 	}
 	if state.kind == "direct" {
 		return state, ErrDirectChat
 	}
-	if !moderator && state.role != "owner" && state.role != "admin" {
+	if !moderator && !authz.CanManageChat(authz.ChatKind(state.kind), authz.Role(state.role), authz.Role(orgRole)) {
 		return state, ErrForbidden
 	}
 	if oldID != nil && oldKey != nil && oldSize != nil {

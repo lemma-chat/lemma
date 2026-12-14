@@ -27,7 +27,7 @@ import {
   useForgetAwayNotes,
   useMentionAwayNote,
 } from "../status/AwayMentions";
-import { canManageChat, chatGlyph, isReadOnly, titleOf } from "../lib/chats";
+import { canManageChat, isChatAdmin, chatGlyph, isReadOnly, titleOf } from "../lib/chats";
 import { useIsMobile } from "../lib/useMediaQuery";
 import { useMessenger } from "../shell/MessengerContext";
 import { Composer } from "../composer/Composer";
@@ -167,7 +167,7 @@ export function Conversation({
   const readonly = chat ? isReadOnly(chat) : false;
   const canModerate =
     hasPermission(user, "chats.moderate") ||
-    (chat ? canManageChat(chat) : false);
+    (chat ? isChatAdmin(chat) : false);
   const visibleStreams = Object.values(messageStreams).filter(
     (item) => item.chatID === chatID && item.threadRootID === null,
   );
@@ -382,9 +382,8 @@ export function Conversation({
                 <ChatIntro
                   chat={chat}
                   title={title}
-                  onAddMembers={() =>
-                    setInfo(chat && canManageChat(chat) ? "add" : true)
-                  }
+                  onAddMembers={canManageChat(chat, user.role) ? () => setInfo("add") : undefined}
+                  onMembers={() => setInfo(true)}
                 />
               )}
               {feed.feedReady &&
@@ -432,7 +431,7 @@ export function Conversation({
                         )}
                         own={message.actor_id === user.id || !message.actor_id}
                         canModerate={canModerate}
-                        canPin={chat ? canManageChat(chat) : false}
+                        canPin={chat ? canManageChat(chat, user.role) : false}
                         grouped={grouped}
                         chatName={title}
                         pinned={pinnedIDs.has(message.id)}

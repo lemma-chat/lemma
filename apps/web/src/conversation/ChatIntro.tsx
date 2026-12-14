@@ -4,17 +4,19 @@ import { useTranslation } from "react-i18next";
 import type { Chat } from "@comamessenger/core";
 import { Avatar, Button } from "../ui";
 import { formatLongDate } from "../lib/format";
-import { canManageChat, chatGlyph } from "../lib/chats";
+import { chatGlyph } from "../lib/chats";
 
 /** Shown at the very top of history: who the chat is and when it started. */
 export function ChatIntro({
   chat,
   title,
   onAddMembers,
+  onMembers,
 }: {
   chat: Chat;
   title: string;
-  onAddMembers(): void;
+  onAddMembers?(): void;
+  onMembers(): void;
 }) {
   const { t } = useTranslation();
   return (
@@ -33,8 +35,8 @@ export function ChatIntro({
         {t("createdOn", { date: formatLongDate(chat.created_at) })}
       </p>
       {chat.kind !== "direct" && (
-        <Button size="sm" onClick={onAddMembers}>
-          {canManageChat(chat) ? (
+        <Button size="sm" onClick={onAddMembers ?? onMembers}>
+          {onAddMembers ? (
             <>
               <UserPlus />
               {t("addMembers")}

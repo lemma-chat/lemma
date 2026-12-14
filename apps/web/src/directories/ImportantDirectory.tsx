@@ -34,7 +34,7 @@ import {
   cx,
 } from "../ui";
 import { formatDay, formatListTime, minuteGap } from "../lib/format";
-import { canManageChat, titleOf } from "../lib/chats";
+import { canManageChat, isChatAdmin, titleOf } from "../lib/chats";
 import { useIsMobile, useIsNarrowDesktop } from "../lib/useMediaQuery";
 import { useMessenger } from "../shell/MessengerContext";
 import { useToast } from "../shell/ToastProvider";
@@ -432,7 +432,7 @@ function ImportantDetail({
     : item.chat.display_name;
   const canModerate =
     hasPermission(user, "chats.moderate") ||
-    (chat ? canManageChat(chat) : false);
+    (chat ? isChatAdmin(chat) : false);
   const messages = context.data?.messages ?? [item.message];
   const change = (saved: boolean) =>
     applySavedChange(queryClient, user.id, {
@@ -534,7 +534,7 @@ function ImportantDetail({
                         minuteGap(previous.created_at, message.created_at) < 5
                       }
                       chatName={chatName}
-                      canPin={chat ? canManageChat(chat) : false}
+                      canPin={chat ? canManageChat(chat, user.role) : false}
                       compact
                       onReply={jump}
                       onJump={jump}

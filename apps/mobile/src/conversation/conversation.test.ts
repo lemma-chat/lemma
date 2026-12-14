@@ -7,7 +7,7 @@ import {
   messageKey,
   messageMarks,
 } from "./bubbles";
-import { canPinIn, messageMenu, type MessageMenuFacts } from "./menuItems";
+import { messageMenu, type MessageMenuFacts } from "./menuItems";
 
 function message(id: string, actor: string, minute: number): ClientMessage {
   return {
@@ -144,10 +144,6 @@ describe("messageMenu", () => {
     expect(messageMenu({ ...base, canPin: true, pinned: true })[1]![1]).toBe(
       "unpin",
     );
-    expect(canPinIn("owner")).toBe(true);
-    expect(canPinIn("admin")).toBe(true);
-    expect(canPinIn("member")).toBe(false);
-    expect(canPinIn(undefined)).toBe(false);
   });
 
   it("has no thread item inside a thread and no text items without text", () => {

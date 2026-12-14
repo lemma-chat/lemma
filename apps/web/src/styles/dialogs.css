@@ -967,6 +967,21 @@
 .chat-info__member > .truncate {
   flex: 1;
 }
+.chat-info__actions {
+  appearance: none;
+  width: 44px;
+  height: 44px;
+  flex: none;
+  border: 0;
+  background: transparent;
+  text-align: center;
+  color: inherit;
+  cursor: pointer;
+}
+.chat-info__actions:hover {
+  background: var(--coma-surface-selected);
+  border-radius: 8px;
+}
 .chat-info__role {
   color: var(--coma-subtle);
   font-size: 12px;

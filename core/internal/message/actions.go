@@ -420,6 +420,21 @@ func (s *Service) DeleteReaction(ctx context.Context, user identity.User, messag
 	return removed, nil
 }
 
+// lockMessage already holds a shared lock on the active actor. Check the
+// current workspace role when pinning depends on inherited management.
+func requirePinManager(ctx context.Context, tx pgx.Tx, user identity.User, kind, role string) error {
+	if role == "member" && (user.OrgRole == "admin" || user.OrgRole == "owner") {
+		if err := tx.QueryRow(ctx, `SELECT org_role FROM actors WHERE org_id = $1 AND id = $2`,
+			user.OrgID, user.ActorID).Scan(&user.OrgRole); err != nil {
+			return fmt.Errorf("check pin manager: %w", err)
+		}
+	}
+	if !can(user, kind, role, authz.ChatManage) {
+		return ErrForbidden
+	}
+	return nil
+}
+
 func (s *Service) PutPin(ctx context.Context, user identity.User, messageID string) (Pin, bool, error) {
 	if err := validateUUID("message_id", messageID); err != nil {
 		return Pin{}, false, err
@@ -439,8 +454,8 @@ func (s *Service) PutPin(ctx context.Context, user identity.User, messageID stri
 	if message.DeletedAt != nil {
 		return Pin{}, false, ErrNotFound
 	}
-	if !can(user, kind, role, authz.ChatManage) {
-		return Pin{}, false, ErrForbidden
+	if err := requirePinManager(ctx, tx, user, kind, role); err != nil {
+		return Pin{}, false, err
 	}
 	result := Pin{MessageID: messageID, PinnedBy: user.ActorID}
 	err = tx.QueryRow(ctx, `
@@ -490,8 +505,8 @@ func (s *Service) DeletePin(ctx context.Context, user identity.User, messageID s
 	if err != nil {
 		return false, err
 	}
-	if !can(user, kind, role, authz.ChatManage) {
-		return false, ErrForbidden
+	if err := requirePinManager(ctx, tx, user, kind, role); err != nil {
+		return false, err
 	}
 	command, err := tx.Exec(ctx, `DELETE FROM message_pins WHERE org_id = $1 AND message_id = $2`, user.OrgID, messageID)
 	if err != nil {
