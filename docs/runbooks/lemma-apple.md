@@ -10,7 +10,7 @@
 | App Group приложения и расширения        | `group.com.comamessenger.app`                                       |
 | Expo slug                                | `coma`                                                              |
 | URL-схемы в iOS                          | `coma://`, `com.comamessenger.app://`, `exp+coma://` для dev client |
-| Версия в Expo и источник номера сборки   | `1.0`, `COMA_BUILD_NUMBER` из release-процесса                      |
+| Версия в Expo и источник номера сборки   | `1.0.1`, `COMA_BUILD_NUMBER` из release-процесса                    |
 | Публичный домен бренда                   | `lemma.chat`                                                        |
 | Действующий push relay для сборок        | `https://push.coma-chat.com`                                        |
 
@@ -29,14 +29,14 @@ Team ID передаётся через `APPLE_TEAM_ID`. Числовой Apple 
       App Store Connect для автоматической подписи и загрузки.
       [Права App ID и App Groups](https://developer.apple.com/help/account/identifiers/enable-app-capabilities/)
 - [x] В [App Store Connect](https://appstoreconnect.apple.com/apps/6818282256) сохранено имя **Lemma — командный чат** для текущей локализации `ru`. Имя Lemma занято другой учётной записью. На устройстве остаётся Lemma.
-- [x] В App Review отправлена версия `1.0` (16). 14 декабря Apple подтвердила приём, статус «Ожидание проверки». Выбран автоматический выпуск после одобрения.
+- [x] Apple одобрила [версию 1.0 (16)](https://apps.apple.com/app/id6818282256). 15 декабря 2026 года App Store Connect подтвердил `READY_FOR_DISTRIBUTION`.
       [Редактирование карточки](https://developer.apple.com/help/app-store-connect/create-an-app-record/view-and-edit-app-information/)
       · [Привязка сборки к версии](https://developer.apple.com/help/app-store-connect/manage-builds/upload-builds/)
 - [x] Сохранены описание, категории, шесть скриншотов iPhone, возрастная анкета, права на контент,
       [поддержка](https://lemma.chat/support/), [сайт](https://lemma.chat/), [политика](https://lemma.chat/privacy/),
       данные для App Review и подключение к отдельному серверу. Приложение бесплатно.
 - [x] App Privacy опубликована. Доступность включена в 174 регионах, материковый Китай исключён.
-- [ ] Дождаться решения по DSA для ЕС и [решения App Review](https://appstoreconnect.apple.com/apps/6818282256/distribution/reviewsubmissions). [Материалы выпуска](../store/README.md).
+- [ ] Проверить статус продавца в ЕС. На 15 декабря для 27 стран App Store Connect возвращает `TRADER_STATUS_NOT_PROVIDED`. [Материалы выпуска](../store/README.md).
 - [x] В экспортированном IPA 1.0 (14) проверены подпись, идентификаторы, общий App Group и production APNs. Версия и номер расширения совпадают с приложением. Символы dSYM сохранены отдельно.
 - [x] Сборка 1.0 (14) прошла обработку TestFlight. Внутренняя группа получает обновления автоматически. При загрузке Apple выдала предупреждение 90725 о переходе на iOS 27 SDK с апреля 2027 года.
 - [x] На iPhone со сборкой 14 пришёл push с иконкой Lemma и запасным текстом «Тестовое уведомление».
@@ -61,14 +61,14 @@ Team ID передаётся через `APPLE_TEAM_ID`. Числовой Apple 
       По нажатию приложение запустилось и открыло «Важные» (`/important`).
 - [x] 14 декабря 2026 года сборка 1.0 (16) отправлена на TestFlight App Review
       для внешней группы Lemma Public Beta. Для ревью используется отдельная
-      демосреда Apple. Основная заявка в App Store остаётся в очереди.
+      демосреда Apple. Эта проверка проходит отдельно от проверки для App Store.
 - [ ] После одобрения проверить публичную ссылку Open to Anyone без дополнительного
       лимита. Установка через TestFlight не даёт доступа к пространствам Lemma.
-- [ ] Для следующей сборки использовать существующий
+- [ ] Для [1.0.1](../store/ru/ios-1.0.1.md) использовать существующий
       [процесс мобильных релизов](mobile-store-builds.md). Сверить следующий номер
       TestFlight и entitlement `aps-environment=production` у подписанного приложения,
-      а также общий App Group у обоих targets. После обработки назначить сборку
-      внутренней группе. Перед внешним тестированием обновить описание проверок.
+      а также общий App Group у обоих targets. После обработки проверить, что внутренняя группа
+      получила сборку автоматически. Для этой версии согласован только внутренний тест.
       [Внутренние тестировщики](https://developer.apple.com/help/app-store-connect/test-a-beta-version/add-internal-testers/)
       · [Внешние тестировщики](https://developer.apple.com/help/app-store-connect/test-a-beta-version/invite-external-testers/)
 - [ ] Сверить на push relay production-ключ APNs действующей команды с доступом

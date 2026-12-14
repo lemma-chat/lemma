@@ -13,7 +13,7 @@ const config: ExpoConfig = {
   name: "Lemma",
   slug: "coma", // Keeps the Expo development client scheme exp+coma.
   scheme: "coma",
-  version: "1.0",
+  version: "1.0.1",
   orientation: "portrait",
   icon: "./assets/icon.png",
   userInterfaceStyle: "automatic",
