@@ -26,6 +26,8 @@ appId: com.comamessenger.app
     text: .*проверить аптечку в большом зале.*
     childOf:
       id: message-list
+- tapOn:
+    id: message-menu-more
 - extendedWaitUntil:
     visible:
       id: message-action-makeTask

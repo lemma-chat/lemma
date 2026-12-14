@@ -316,6 +316,10 @@
   line-height: 22px;
   overflow-wrap: anywhere;
 }
+.message__body a {
+  text-decoration: underline;
+  text-underline-offset: 0.14em;
+}
 .message__body > :first-child {
   margin-top: 0;
 }

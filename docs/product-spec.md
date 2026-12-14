@@ -426,7 +426,7 @@ GET    /events?since=seq               резервный long-poll
 
 ### 6.3 Desktop
 
-- Tauri оборачивает web, добавляет трей, бейдж, нативные уведомления, автообновление.
+- [План десктопа на Rust и Tauri 2](phases/07.2-desktop.md) объединяет веб-клиент с системными уведомлениями, треем, счётчиком непрочитанных и подписанными обновлениями.
 
 ---
 
@@ -512,7 +512,7 @@ GET    /events?since=seq               резервный long-poll
 - [ ] Docker-compose "одной командой", документация установки
 - [ ] Метрики, health, бэкапы, retention
 - [ ] Rate limiting, CSP, security-ревью
-- [ ] Desktop через Tauri
+- [ ] [Десктоп на Rust и Tauri 2](phases/07.2-desktop.md)
 - [ ] Первые пилоты у 2-3 команд, сбор обратной связи
 
 ### [Фаза 8. Публичный релиз v1.0](phases/08-public-release.md)

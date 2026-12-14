@@ -45,6 +45,8 @@ appId: com.comamessenger.app
     env:
       TEXT: ".*Свайп ${output.tag}.*"
 - tapOn:
+    id: message-menu-more
+- tapOn:
     id: message-action-thread
 - extendedWaitUntil:
     visible:

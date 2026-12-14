@@ -20,6 +20,8 @@ appId: com.comamessenger.app
     env:
       TEXT: ".*Тред ${output.tag}.*"
 - tapOn:
+    id: message-menu-more
+- tapOn:
     id: message-action-thread
 # The thread screen pins the root message above the replies.
 - extendedWaitUntil:
@@ -59,7 +61,15 @@ appId: com.comamessenger.app
     file: message-menu.yaml
     env:
       TEXT: ".*Тред ${output.tag}.*"
+- assertVisible:
+    id: message-menu-more
+- assertNotVisible:
+    id: message-action-delete
 - takeScreenshot: message-menu
+- tapOn:
+    id: message-menu-more
+- tapOn:
+    id: message-menu-back
 - tapOn:
     id: message-action-copyText
 - extendedWaitUntil:
@@ -69,6 +79,8 @@ appId: com.comamessenger.app
     file: message-menu.yaml
     env:
       TEXT: ".*Тред ${output.tag}.*"
+- tapOn:
+    id: message-menu-more
 - tapOn:
     id: message-action-details
 - extendedWaitUntil:
@@ -94,6 +106,8 @@ appId: com.comamessenger.app
     file: message-menu.yaml
     env:
       TEXT: ".*Тред ${output.tag}.*"
+- tapOn:
+    id: message-menu-more
 - tapOn:
     id: message-action-save
 - extendedWaitUntil:

@@ -1,4 +1,4 @@
-import { Fragment, type ReactNode } from "react";
+import { Fragment, useState, type ReactNode } from "react";
 import {
   Modal,
   Pressable,
@@ -10,6 +10,8 @@ import {
 import { BlurView } from "expo-blur";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import {
+  ArrowLeft,
+  Ellipsis,
   Flag,
   Ban,
   ShieldCheck,
@@ -33,7 +35,7 @@ import { useTranslation } from "react-i18next";
 import { radius, spacing } from "@comamessenger/tokens";
 import { useTheme } from "@/lib/theme";
 import { Text } from "@/ui/Text";
-import type { MessageMenuAction } from "./menuItems";
+import { mobileMessageActions, type MessageMenuAction } from "./menuItems";
 import { quickReactions } from "./reactions";
 
 const items: Record<
@@ -63,7 +65,7 @@ const items: Record<
 
 /**
  * Long-press menu: the background dims, the message stays in sight above a
- * card with quick reactions and the actions in the web client's order.
+ * card with pinned reactions and a scrollable page of actions.
  */
 export function MessageMenu({
   visible,
@@ -96,13 +98,37 @@ export function MessageMenu({
   const theme = useTheme();
   const scheme = useColorScheme();
   const insets = useSafeAreaInsets();
+  const [expanded, setExpanded] = useState(false);
+  const { primary, more } = mobileMessageActions(sections);
+  const showMore = expanded && more.length > 0;
+  const visibleSections = showMore ? more : [primary];
+  const switchPage = more.length > 0 && (
+    <Pressable
+      accessibilityRole="menuitem"
+      testID={showMore ? "message-menu-back" : "message-menu-more"}
+      onPress={() => setExpanded(!showMore)}
+      style={({ pressed }) => [
+        styles.item,
+        pressed && { backgroundColor: theme.surfaceSelected },
+      ]}
+    >
+      {showMore ? (
+        <ArrowLeft size={19} color={theme.muted} />
+      ) : (
+        <Ellipsis size={19} color={theme.muted} />
+      )}
+      <Text size={15} style={styles.label}>
+        {t(showMore ? "back" : "tabMore")}
+      </Text>
+    </Pressable>
+  );
   return (
     <Modal
       visible={visible}
       transparent
       animationType="fade"
       statusBarTranslucent
-      onRequestClose={onClose}
+      onRequestClose={showMore ? () => setExpanded(false) : onClose}
     >
       <BlurView
         intensity={24}
@@ -123,6 +149,8 @@ export function MessageMenu({
         style={[
           styles.stage,
           {
+            paddingLeft: insets.left,
+            paddingRight: insets.right,
             paddingTop: insets.top + spacing[3],
             paddingBottom: insets.bottom + spacing[5],
             alignItems: own ? "flex-end" : "flex-start",
@@ -181,41 +209,50 @@ export function MessageMenu({
               })}
             </View>
           )}
-          {sections.map((section, index) => (
-            <Fragment key={section.join()}>
-              {index > 0 && (
-                <View
-                  style={[styles.divider, { backgroundColor: theme.border }]}
-                />
-              )}
-              {section.map((action) => {
-                const item = items[action];
-                const Icon = item.icon;
-                const color = item.danger ? theme.danger : theme.muted;
-                return (
-                  <Pressable
-                    key={action}
-                    testID={`message-action-${action}`}
-                    accessibilityRole="menuitem"
-                    onPress={() => onAction(action)}
-                    style={({ pressed }) => [
-                      styles.item,
-                      pressed && { backgroundColor: theme.surfaceSelected },
-                    ]}
-                  >
-                    <Icon size={19} color={color} />
-                    <Text
-                      size={15}
-                      tone={item.danger ? "danger" : "default"}
-                      style={styles.label}
+          <ScrollView
+            key={showMore ? "more" : "primary"}
+            style={styles.actions}
+            bounces={false}
+            keyboardShouldPersistTaps="handled"
+          >
+            {showMore && switchPage}
+            {visibleSections.map((section, index) => (
+              <Fragment key={section.join()}>
+                {index > 0 && (
+                  <View
+                    style={[styles.divider, { backgroundColor: theme.border }]}
+                  />
+                )}
+                {section.map((action) => {
+                  const item = items[action];
+                  const Icon = item.icon;
+                  const color = item.danger ? theme.danger : theme.muted;
+                  return (
+                    <Pressable
+                      key={action}
+                      testID={`message-action-${action}`}
+                      accessibilityRole="menuitem"
+                      onPress={() => onAction(action)}
+                      style={({ pressed }) => [
+                        styles.item,
+                        pressed && { backgroundColor: theme.surfaceSelected },
+                      ]}
                     >
-                      {t(labelKeys?.[action] ?? item.label)}
-                    </Text>
-                  </Pressable>
-                );
-              })}
-            </Fragment>
-          ))}
+                      <Icon size={19} color={color} />
+                      <Text
+                        size={15}
+                        tone={item.danger ? "danger" : "default"}
+                        style={styles.label}
+                      >
+                        {t(labelKeys?.[action] ?? item.label)}
+                      </Text>
+                    </Pressable>
+                  );
+                })}
+              </Fragment>
+            ))}
+            {!showMore && switchPage}
+          </ScrollView>
         </View>
       </View>
     </Modal>
@@ -227,14 +264,18 @@ const styles = StyleSheet.create({
   preview: { flexGrow: 0, flexShrink: 1, alignSelf: "stretch" },
   previewContent: { flexGrow: 1, justifyContent: "flex-end" },
   card: {
-    width: 272,
-    maxWidth: "94%",
+    width: 292,
+    maxWidth: "93%",
+    maxHeight: "100%",
+    flexShrink: 0,
     marginHorizontal: 10,
     borderWidth: 1,
     borderRadius: radius.bubble,
     padding: 5,
   },
+  actions: { flexGrow: 0, flexShrink: 1 },
   quick: {
+    flexWrap: "wrap",
     flexDirection: "row",
     justifyContent: "space-between",
     paddingHorizontal: 3,
@@ -244,8 +285,8 @@ const styles = StyleSheet.create({
     borderBottomWidth: 1,
   },
   emoji: {
-    width: 40,
-    height: 40,
+    width: 44,
+    height: 44,
     borderRadius: radius.lg,
     alignItems: "center",
     justifyContent: "center",
@@ -255,6 +296,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
     gap: spacing[3],
     minHeight: 44,
+    paddingVertical: 7,
     paddingHorizontal: 10,
     borderRadius: 10,
   },

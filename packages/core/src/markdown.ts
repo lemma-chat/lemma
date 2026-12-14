@@ -1,3 +1,5 @@
+import { find } from "linkifyjs";
+
 export type MarkdownNode =
   | { type: "text"; value: string }
   | {
@@ -56,35 +58,87 @@ export function parseMarkdown(source: string): MarkdownNode[] {
   if (fence) result.push({ type: "codeblock", value: fence.join("\n") });
   return result;
 }
-function parseInline(source: string): MarkdownNode[] {
+// Link detection is local. Only accept web destinations, never custom schemes
+// or links with embedded credentials. Keep the user's original display text.
+function webAddress(href: string) {
+  if (!/^https?:\/\//i.test(href)) return false;
+  try {
+    const url = new URL(href);
+    return !!url.hostname && !url.username && !url.password;
+  } catch {
+    return false;
+  }
+}
+
+function autoLinks(source: string) {
+  if (!source.includes(".") && !source.includes("://")) return [];
+  return find(source, "url", { defaultProtocol: "https" }).flatMap(
+    ({ value, href, start }) => {
+      // Linkify can include a closing quote in the path of a Russian URL.
+      const label = value.replace(/[»”’…]+$/u, "");
+      const target = href.slice(0, href.length - (value.length - label.length));
+      if (!webAddress(target)) return [];
+      return [{ start, end: start + label.length, label, href: target }];
+    },
+  );
+}
+
+function parseInline(source: string, formatting = true): MarkdownNode[] {
   const nodes: MarkdownNode[] = [];
   const pattern =
     /(\*\*[^*]+\*\*|~~[^~]+~~|\+\+[^+]+\+\+|_[^_]+_|`[^`]+`|\[[^\]]+\]\(https?:\/\/[^\s)]+\)|@\[([^\]]+)\]\(([0-9a-f-]{36})\)|@(all|here)\b)/gi;
+  const links = autoLinks(source);
   let cursor = 0;
-  for (const match of source.matchAll(pattern)) {
-    const at = match.index ?? 0;
+  let index = 0;
+  let match = formatting ? pattern.exec(source) : null;
+  // Consume whichever starts first. A URL can contain Markdown delimiters
+  // (e.g. /a_b_c or /@here), and code and explicit links own their contents.
+  while (match || index < links.length) {
+    const url = links[index];
+    if (url && url.start < cursor) {
+      index++;
+      continue;
+    }
+    if (url && (!match || url.start < match.index)) {
+      if (url.start > cursor)
+        nodes.push({ type: "text", value: source.slice(cursor, url.start) });
+      nodes.push({
+        type: "link",
+        href: url.href,
+        children: [{ type: "text", value: url.label }],
+      });
+      cursor = url.end;
+      index++;
+      if (match && match.index < cursor) {
+        pattern.lastIndex = cursor;
+        match = pattern.exec(source);
+      }
+      continue;
+    }
+    if (!match) break;
+    const at = match.index;
     if (at > cursor)
       nodes.push({ type: "text", value: source.slice(cursor, at) });
     const value = match[0];
     if (value.startsWith("**"))
       nodes.push({
         type: "strong",
-        children: [{ type: "text", value: value.slice(2, -2) }],
+        children: parseInline(value.slice(2, -2), false),
       });
     else if (value.startsWith("_"))
       nodes.push({
         type: "emphasis",
-        children: [{ type: "text", value: value.slice(1, -1) }],
+        children: parseInline(value.slice(1, -1), false),
       });
     else if (value.startsWith("~~"))
       nodes.push({
         type: "strike",
-        children: [{ type: "text", value: value.slice(2, -2) }],
+        children: parseInline(value.slice(2, -2), false),
       });
     else if (value.startsWith("++"))
       nodes.push({
         type: "underline",
-        children: [{ type: "text", value: value.slice(2, -2) }],
+        children: parseInline(value.slice(2, -2), false),
       });
     else if (value.startsWith("`"))
       nodes.push({
@@ -100,13 +154,16 @@ function parseInline(source: string): MarkdownNode[] {
       });
     else {
       const link = /^\[([^\]]+)\]\(([^)]+)\)$/.exec(value)!;
-      nodes.push({
-        type: "link",
-        href: link[2]!,
-        children: [{ type: "text", value: link[1]! }],
-      });
+      if (webAddress(link[2]!)) {
+        nodes.push({
+          type: "link",
+          href: link[2]!,
+          children: [{ type: "text", value: link[1]! }],
+        });
+      } else nodes.push({ type: "text", value });
     }
     cursor = at + value.length;
+    match = pattern.exec(source);
   }
   if (cursor < source.length)
     nodes.push({ type: "text", value: source.slice(cursor) });

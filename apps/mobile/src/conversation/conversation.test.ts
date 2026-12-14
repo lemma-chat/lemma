@@ -7,7 +7,12 @@ import {
   messageKey,
   messageMarks,
 } from "./bubbles";
-import { messageMenu, type MessageMenuFacts } from "./menuItems";
+import {
+  messageMenu,
+  mobileMessageActions,
+  type MessageMenuFacts,
+  type MessageMenuAction,
+} from "./menuItems";
 
 function message(id: string, actor: string, minute: number): ClientMessage {
   return {
@@ -214,5 +219,42 @@ describe("own message on the first frame", () => {
     expect(isOwnMessage(legacy, "me")).toBe(true);
     expect(isOwnMessage({ ...legacy, delivery: undefined }, "me")).toBe(false);
     expect(isOwnMessage(message("x", "anna", 1), "me")).toBe(false);
+  });
+});
+
+describe("mobile message shortcuts", () => {
+  it("keeps moderation, thread and destructive actions under More", () => {
+    const actions: MessageMenuAction[][] = [
+      ["reply", "thread"],
+      ["save", "remind", "pin", "forward", "details"],
+      ["copyLink", "copyText"],
+      ["delete"],
+      ["report", "block"],
+    ];
+    const { primary, more } = mobileMessageActions(actions);
+    expect(primary).toEqual(["reply", "copyText", "forward"]);
+    expect(more).toEqual([
+      ["thread"],
+      ["save", "remind", "pin", "details"],
+      ["copyLink"],
+      ["delete"],
+      ["report", "block"],
+    ]);
+    expect([...primary, ...more.flat()].sort()).toEqual(actions.flat().sort());
+  });
+  it("uses the available star action for voice messages without text", () => {
+    for (const star of ["save", "unsave"] as const) {
+      expect(mobileMessageActions([["reply"], [star, "forward"]])).toEqual({
+        primary: ["reply", star, "forward"],
+        more: [],
+      });
+    }
+  });
+  it("doesn't add unavailable actions to pending messages", () => {
+    expect(mobileMessageActions([["copyText"]])).toEqual({
+      primary: ["copyText"],
+      more: [],
+    });
+    expect(mobileMessageActions([])).toEqual({ primary: [], more: [] });
   });
 });

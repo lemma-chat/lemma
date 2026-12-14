@@ -1,7 +1,8 @@
 import { Fragment, useMemo, type ReactNode } from "react";
-import { Linking, Platform, StyleSheet, View } from "react-native";
+import { Alert, Linking, Platform, StyleSheet, View } from "react-native";
 import { parseMarkdown, type MarkdownNode } from "@comamessenger/core";
 import { radius, spacing, type ThemeTokens } from "@comamessenger/tokens";
+import i18n from "@/i18n";
 import { useTheme } from "@/lib/theme";
 import { Text, fonts } from "@/ui/Text";
 
@@ -92,7 +93,11 @@ function inline(
           key={key}
           accessibilityRole="link"
           style={[styles.underline, { color: palette.accent }]}
-          onPress={() => void Linking.openURL(node.href)}
+          onPress={() => {
+            void Linking.openURL(node.href).catch(() =>
+              Alert.alert(i18n.t("openLinkFailed")),
+            );
+          }}
         >
           {children(node.children)}
         </Text>

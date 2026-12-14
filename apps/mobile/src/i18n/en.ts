@@ -274,6 +274,7 @@ export const en: Record<keyof typeof ru, string> = {
   reactionCount: "{emoji}: {count}",
   save: "Save",
   actionFailed: "That did not work. Try again",
+  openLinkFailed: "Could not open link",
   messageActions: "Message actions",
   scrollToBottom: "Jump to the latest message",
   loadFailed: "Could not load messages",

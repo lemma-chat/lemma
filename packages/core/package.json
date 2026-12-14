@@ -13,6 +13,7 @@
   },
   "dependencies": {
     "@comamessenger/protocol": "workspace:*",
+    "linkifyjs": "4.4.0",
     "zustand": "5.0.8"
   },
   "devDependencies": {
