@@ -972,6 +972,64 @@ async function mockMessenger(
   };
 }
 
+test("workspace owner as a group member can change the chat photo without editing the group", async ({
+  page,
+}) => {
+  await mockMessenger(page, {
+    chatPatch: { kind: "group", role: "member", avatar_version: 0 },
+  });
+  const changes: string[] = [];
+  const png = Buffer.from(
+    "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M/wHwAFAgH/lOK1vQAAAABJRU5ErkJggg==",
+    "base64",
+  );
+  await page.route(`**/api/v1/chats/${chat.id}/avatar`, (route) => {
+    const method = route.request().method();
+    if (method === "GET")
+      return route.fulfill({ contentType: "image/png", body: png });
+    changes.push(method);
+    return route.fulfill({
+      json: { chat_id: chat.id, avatar_version: method === "PUT" ? 1 : 0 },
+    });
+  });
+  await page.goto(`/chat/${chat.id}`);
+  await page.locator(".conversation-head__title").click();
+  const dialog = page.getByRole("dialog", { name: "О чате" });
+  await expect(
+    dialog.locator('[name="chat_name"], [name="chat_topic"]'),
+  ).toHaveCount(0);
+  const chooser = page.waitForEvent("filechooser");
+  await dialog
+    .getByRole("button", { name: "Сменить фото" })
+    .locator(".ui-avatar")
+    .click();
+  await (
+    await chooser
+  ).setFiles({ name: "avatar.png", mimeType: "image/png", buffer: png });
+  const remove = dialog.getByRole("button", { name: "Удалить фото" });
+  await expect(remove).toBeVisible();
+  await expect(dialog.locator(".chat-info__photo img")).toBeVisible();
+  await remove.click();
+  await expect(remove).toHaveCount(0);
+  await expect(dialog.locator(".chat-info__photo img")).toHaveCount(0);
+  expect(changes).toEqual(["PUT", "DELETE"]);
+});
+
+test("a regular group member has no chat photo controls", async ({ page }) => {
+  await mockMessenger(page, {
+    userPatch: { role: "member" },
+    chatPatch: { kind: "group", role: "member", avatar_version: 1 },
+  });
+  await page.goto(`/chat/${chat.id}`);
+  await page.locator(".conversation-head__title").click();
+  const dialog = page.getByRole("dialog", { name: "О чате" });
+  await expect(dialog).toBeVisible();
+  await expect(
+    dialog.getByRole("button", { name: /Сменить фото|Удалить фото/ }),
+  ).toHaveCount(0);
+  await expect(dialog.locator('input[type="file"]')).toHaveCount(0);
+});
+
 test("thread directory keeps every avatar circular", async ({ page }) => {
   await mockMessenger(page, {
     threads: [

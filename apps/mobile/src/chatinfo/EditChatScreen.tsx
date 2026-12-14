@@ -1,12 +1,11 @@
 import { useMemo, useState } from "react";
-import { Alert, Pressable, ScrollView, StyleSheet, View } from "react-native";
+import { ScrollView, StyleSheet, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { KeyboardAvoidingView } from "react-native-keyboard-controller";
 import { router } from "expo-router";
 import { useTranslation } from "react-i18next";
 import { useStore } from "zustand";
 import {
-  chatAvatarSource,
   chatNameMaxBytes,
   chatRights,
   newChatProblem,
@@ -16,16 +15,13 @@ import { useTheme } from "@/lib/theme";
 import { messageOf } from "@/lib/errors";
 import { useMessenger } from "@/messenger/MessengerProvider";
 import { useSignedIn } from "@/session/SessionProvider";
-import { ChatAvatar } from "@/chats/ChatAvatar";
 import { chatTitle } from "@/chats/ChatRow";
-import { ActionSheet } from "@/ui/ActionSheet";
 import { Button } from "@/ui/Button";
 import { Notice } from "@/ui/Notice";
 import { ScreenHeader } from "@/ui/ScreenHeader";
 import { SettingsGroup, SwitchRow } from "@/ui/Settings";
-import { Text } from "@/ui/Text";
 import { TextField } from "@/ui/TextField";
-import { ChatAvatarTooLarge, pickAndUploadChatAvatar } from "./chatAvatar";
+import { ChatPhotoButton } from "./ChatPhotoButton";
 import { useChatMembers, viewerOf } from "./queries";
 
 /** Name, description, openness and picture of a group or a channel. */
@@ -41,8 +37,6 @@ export function EditChatScreen({ chatID }: { chatID: string }) {
   const [topic, setTopic] = useState(chat?.topic ?? "");
   const [open, setOpen] = useState(chat?.visibility === "public");
   const [pending, setPending] = useState(false);
-  const [photoMenu, setPhotoMenu] = useState(false);
-  const [photoPending, setPhotoPending] = useState(false);
   const [error, setError] = useState("");
 
   if (!chat || !chatRights(chat, viewer, members).edit)
@@ -80,28 +74,6 @@ export function EditChatScreen({ chatID }: { chatID: string }) {
     }
   }
 
-  async function changePhoto(action: "change" | "remove") {
-    setPhotoMenu(false);
-    setPhotoPending(true);
-    try {
-      if (action === "remove") await api.deleteChatAvatar(chat!.id);
-      else {
-        // Let the sheet finish closing before the system picker appears.
-        await new Promise((resolve) => setTimeout(resolve, 400));
-        if (!(await pickAndUploadChatAvatar(api, chat!.id))) return;
-      }
-      await reload();
-    } catch (cause) {
-      Alert.alert(
-        cause instanceof ChatAvatarTooLarge
-          ? t("chatPhotoTooLarge")
-          : t("actionFailed"),
-      );
-    } finally {
-      setPhotoPending(false);
-    }
-  }
-
   return (
     <SafeAreaView
       testID="edit-chat"
@@ -114,26 +86,7 @@ export function EditChatScreen({ chatID }: { chatID: string }) {
           keyboardShouldPersistTaps="handled"
           contentContainerStyle={styles.form}
         >
-          <Pressable
-            testID="edit-chat-photo"
-            accessibilityRole="button"
-            accessibilityLabel={t("chatPhoto")}
-            accessibilityState={{ busy: photoPending }}
-            disabled={photoPending}
-            onPress={() => setPhotoMenu(true)}
-            style={styles.photo}
-          >
-            <ChatAvatar
-              name={title}
-              seed={chat.avatar_seed || chat.id}
-              size={80}
-              shape="square"
-              {...chatAvatarSource(chat)}
-            />
-            <Text tone="primary" weight="medium" size={15}>
-              {photoPending ? t("uploading") : t("chatPhoto")}
-            </Text>
-          </Pressable>
+          <ChatPhotoButton chat={chat} title={title} testID="edit-chat-photo" />
           <TextField
             testID="edit-chat-name"
             label={t("chatName")}
@@ -186,23 +139,6 @@ export function EditChatScreen({ chatID }: { chatID: string }) {
           />
         </ScrollView>
       </KeyboardAvoidingView>
-      <ActionSheet<"change" | "remove">
-        visible={photoMenu}
-        options={[
-          { value: "change", label: t("changePhoto") },
-          ...(chat.avatar_version > 0
-            ? [
-                {
-                  value: "remove" as const,
-                  label: t("removePhoto"),
-                  danger: true,
-                },
-              ]
-            : []),
-        ]}
-        onSelect={(action) => void changePhoto(action)}
-        onClose={() => setPhotoMenu(false)}
-      />
     </SafeAreaView>
   );
 }
@@ -211,5 +147,4 @@ const styles = StyleSheet.create({
   screen: { flex: 1 },
   grow: { flex: 1 },
   form: { padding: spacing[4], gap: spacing[4] },
-  photo: { alignItems: "center", gap: spacing[2], minHeight: 44 },
 });

@@ -19,6 +19,8 @@ export type ChatRole = "owner" | "admin" | "member";
 export type ChatRights = {
   /** Rename, change the description and openness: owners and admins of the chat. */
   edit: boolean;
+  /** The avatar endpoint also allows workspace moderators (files/chat_avatar.go). */
+  editAvatar: boolean;
   /** Add people: owners, admins and workspace moderators. */
   addMembers: boolean;
   /** Pin and unpin messages: the server's `chat.manage`. */
@@ -69,6 +71,7 @@ export function chatRights(
       : false;
   return {
     edit: manager,
+    editAvatar: manager || moderator,
     addMembers: manager || moderator,
     pin: managerRole(chat.role),
     leave: shared,

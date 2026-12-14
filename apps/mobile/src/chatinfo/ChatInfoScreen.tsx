@@ -65,6 +65,7 @@ import {
 } from "@/ui/MenuSheet";
 import { Notice } from "@/ui/Notice";
 import { ScreenHeader } from "@/ui/ScreenHeader";
+import { ChatPhotoButton } from "./ChatPhotoButton";
 import { useSharedCounts } from "./SharedScreen";
 import { Text } from "@/ui/Text";
 import { useAwayNow, useAwayOverrides } from "@/status/useAway";
@@ -521,20 +522,28 @@ export function ChatInfoScreen({ chatID }: { chatID: string }) {
       />
       <ScrollView contentContainerStyle={styles.content}>
         <View style={styles.identity}>
-          <ChatAvatar
-            name={title}
-            seed={chat.avatar_seed || chat.id}
-            size={88}
-            shape={chat.kind === "direct" ? "circle" : "square"}
-            agent={agentPeer}
-            online={
-              Boolean(peer) &&
-              !agentPeer &&
-              presence[peer!.actor_id] === "online"
-            }
-            ringColor={theme.canvas}
-            {...chatAvatarSource(chat)}
-          />
+          {rights.editAvatar ? (
+            <ChatPhotoButton
+              chat={chat}
+              title={title}
+              testID="chat-info-photo"
+            />
+          ) : (
+            <ChatAvatar
+              name={title}
+              seed={chat.avatar_seed || chat.id}
+              size={88}
+              shape={chat.kind === "direct" ? "circle" : "square"}
+              agent={agentPeer}
+              online={
+                Boolean(peer) &&
+                !agentPeer &&
+                presence[peer!.actor_id] === "online"
+              }
+              ringColor={theme.canvas}
+              {...chatAvatarSource(chat)}
+            />
+          )}
           <View style={styles.nameLine}>
             <Text
               testID="chat-info-title"
