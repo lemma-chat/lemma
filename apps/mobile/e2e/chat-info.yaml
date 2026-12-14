@@ -21,6 +21,8 @@ appId: com.comamessenger.app
 - assertVisible:
     id: chat-info-title
 - assertVisible:
+    id: chat-info-photo
+- assertVisible:
     id: chat-info-mute
 - assertVisible:
     id: chat-info-pin

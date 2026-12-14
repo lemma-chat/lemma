@@ -92,6 +92,7 @@ describe("chatRights", () => {
   it("lets a plain member only leave", () => {
     expect(chatRights(chat(), me)).toEqual({
       edit: false,
+      editAvatar: false,
       addMembers: false,
       pin: false,
       leave: true,
@@ -104,6 +105,7 @@ describe("chatRights", () => {
     for (const role of ["owner", "admin"] as const) {
       const rights = chatRights(chat({ role }), me);
       expect(rights.edit && rights.addMembers && rights.pin).toBe(true);
+      expect(rights.editAvatar).toBe(true);
       expect(rights.archive).toBe(true);
     }
   });
@@ -116,11 +118,28 @@ describe("chatRights", () => {
     expect(rights.pin).toBe(false);
   });
 
+  it.each(["group", "channel"] as const)(
+    "allows a workspace owner or moderator to change a %s photo without editing its details",
+    (kind) => {
+      const shared = chat({ kind, role: "member" });
+      for (const viewer of [{ ...me, orgRole: "owner" }, moderator]) {
+        expect(chatRights(shared, viewer)).toMatchObject({
+          editAvatar: true,
+          edit: false,
+        });
+      }
+      expect(chatRights(shared, { ...me, orgRole: "admin" }).editAvatar).toBe(
+        false,
+      );
+    },
+  );
+
   it("offers nothing in a direct chat", () => {
     const rights = chatRights(
       chat({ kind: "direct", role: "owner" }),
       moderator,
     );
+    expect(rights.editAvatar).toBe(false);
     expect(
       rights.edit || rights.addMembers || rights.leave || rights.archive,
     ).toBe(false);

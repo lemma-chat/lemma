@@ -1,9 +1,10 @@
-import { useEffect, useState } from "react";
-import { Pin } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { Camera, Pin } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import {
   chatAvatarSource,
+  chatRights,
   messagePlainText,
   type ActorSummary,
   type Chat,
@@ -22,7 +23,7 @@ import {
   Tag,
 } from "../ui";
 import { messageOf } from "../errors";
-import { canManageChat, titleOf } from "../lib/chats";
+import { titleOf } from "../lib/chats";
 import { formatListTime } from "../lib/format";
 import { useMessenger } from "../shell/MessengerContext";
 import { ActorPicker } from "./ActorPicker";
@@ -50,7 +51,12 @@ export function ChatInfoDialog({
 }) {
   const { t } = useTranslation();
   const { api, user, scheduleReload, navigate } = useMessenger();
-  const manageable = canManageChat(chat);
+  const { edit: manageable, editAvatar } = chatRights(chat, {
+    actorID: user.id,
+    orgRole: user.role,
+    permissions: user.permissions ?? [],
+  });
+  const photoInput = useRef<HTMLInputElement>(null);
   const title = titleOf(chat, members, user.id);
   const [name, setName] = useState(chat.name ?? chat.display_name);
   const [topic, setTopic] = useState(chat.topic);
@@ -149,23 +155,33 @@ export function ChatInfoDialog({
       }
     >
       <div className="chat-info__identity">
-        {manageable ? (
+        {editAvatar ? (
           <div className="chat-info__avatar">
-            <Avatar name={title} seed={chat.avatar_seed} {...avatarSource} size="xl" />
-            <label className="ui-button ui-button--ghost ui-button--sm">
+            <button
+              type="button"
+              className="chat-info__change-photo"
+              aria-label={t("chatAvatarChange")}
+              disabled={avatarPending}
+              onClick={() => photoInput.current?.click()}
+            >
+              <span className="chat-info__photo">
+                <Avatar name={title} seed={chat.avatar_seed} {...avatarSource} size="xl" />
+                <Camera aria-hidden="true" />
+              </span>
               {t("chatAvatarChange")}
-              <input
-                hidden
-                type="file"
-                accept="image/png,image/jpeg"
-                disabled={avatarPending}
-                onChange={(event) => {
-                  const file = event.target.files?.[0];
-                  if (file) void changeAvatar(file);
-                  event.target.value = "";
-                }}
-              />
-            </label>
+            </button>
+            <input
+              ref={photoInput}
+              hidden
+              type="file"
+              accept="image/png,image/jpeg"
+              disabled={avatarPending}
+              onChange={(event) => {
+                const file = event.target.files?.[0];
+                if (file) void changeAvatar(file);
+                event.target.value = "";
+              }}
+            />
             {avatarSource.avatarVersion > 0 && (
               <Button size="sm" variant="ghost" disabled={avatarPending} onClick={() => void changeAvatar(null)}>
                 {t("chatAvatarRemove")}

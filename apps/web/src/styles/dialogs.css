@@ -659,7 +659,7 @@
   gap: 16px;
 }
 .chat-info__identity > .ui-avatar,
-.chat-info__avatar > .ui-avatar {
+.chat-info__photo > .ui-avatar {
   --coma-avatar-size: 56px;
   font-size: 20px;
 }
@@ -670,8 +670,37 @@
   gap: 4px;
   max-width: 112px;
 }
-.chat-info__avatar .ui-button {
-  white-space: nowrap;
+.chat-info__change-photo {
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--coma-primary);
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+}
+.chat-info__change-photo:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
+.chat-info__photo {
+  position: relative;
+  display: flex;
+}
+.chat-info__photo > svg {
+  position: absolute;
+  right: -3px;
+  bottom: -2px;
+  width: 23px;
+  height: 23px;
+  padding: 3px;
+  border: 2px solid var(--coma-surface);
+  border-radius: 50%;
+  background: var(--coma-primary);
+  color: var(--coma-on-primary);
 }
 .chat-info__avatar-error {
   color: var(--coma-danger);
