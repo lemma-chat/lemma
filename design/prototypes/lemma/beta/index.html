@@ -1,0 +1,806 @@
+<!doctype html>
+<html lang="ru" data-type="software">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Закрытый тест Lemma для Android</title>
+    <meta
+      name="description"
+      content="Помогите проверить чаты, задачи и уведомления Lemma на Android. Как присоединиться к тестированию в Google Play и сообщить об ошибке."
+    />
+    <meta name="robots" content="noindex" />
+    <meta name="theme-color" content="#ffffff" />
+    <link rel="canonical" href="https://lemma.chat/beta/" />
+    <link rel="icon" href="/favicon.svg" />
+    <link
+      rel="preload"
+      as="font"
+      type="font/woff2"
+      href="onest-cyr.woff2"
+      crossorigin
+    />
+    <meta property="og:title" content="Попробуйте Lemma для Android" />
+    <meta
+      property="og:description"
+      content="Ищем участников для закрытого теста командного мессенджера. Нужны телефон с Android и 14 дней участия."
+    />
+    <meta property="og:url" content="https://lemma.chat/beta/" />
+    <meta property="og:type" content="website" />
+    <style>
+      @font-face {
+        font-family: Onest;
+        src: url(onest.woff2) format("woff2");
+        font-weight: 100 900;
+        font-display: swap;
+      }
+      @font-face {
+        font-family: Onest;
+        src: url(onest-cyr.woff2) format("woff2");
+        font-weight: 100 900;
+        font-display: swap;
+        unicode-range: U+0400-052F, U+2116;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      :root {
+        --blue: #174df2;
+        --quiet: #505563;
+        --ink: #151518;
+        --rule: #e5e6ea;
+      }
+      body {
+        margin: 0;
+        background: white;
+        color: var(--ink);
+        font:
+          450 16px/1.48 Onest,
+          Arial,
+          sans-serif;
+        letter-spacing: -0.018em;
+        -webkit-font-smoothing: antialiased;
+      }
+      .wrap {
+        width: min(1200px, 90%);
+        margin-inline: auto;
+      }
+      header,
+      footer,
+      .brand,
+      nav,
+      .qr-button,
+      .action,
+      footer div,
+      .kicker {
+        display: flex;
+        align-items: center;
+      }
+      header,
+      footer {
+        justify-content: space-between;
+        gap: 16px;
+      }
+      header {
+        min-height: 90px;
+      }
+      a,
+      button {
+        color: inherit;
+        font: inherit;
+        letter-spacing: inherit;
+        text-decoration: none;
+        cursor: pointer;
+        transition:
+          color 0.16s,
+          transform 0.16s,
+          background-color 0.16s;
+      }
+      button {
+        background: none;
+        padding: 0;
+        border: 0;
+      }
+      a:focus-visible,
+      button:focus-visible,
+      summary:focus-visible {
+        outline: 3px solid var(--blue);
+        outline-offset: 4px;
+      }
+      .brand {
+        gap: 6px;
+        font-size: 25px;
+        font-weight: 700;
+        letter-spacing: -0.065em;
+      }
+      .brand svg {
+        width: 32px;
+        height: 32px;
+      }
+      nav,
+      footer div {
+        gap: 24px;
+      }
+      nav,
+      .qr-button {
+        font-size: 15px;
+        font-weight: 520;
+      }
+      nav a,
+      footer a {
+        padding-block: 10px;
+      }
+      .qr-button {
+        border-radius: 32px;
+        background: #edf2ff;
+        color: #1542cf;
+        min-height: 48px;
+        padding: 11px 18px;
+        gap: 9px;
+      }
+      .qr-button svg {
+        width: 18px;
+        height: 18px;
+      }
+      .hero {
+        display: grid;
+        grid-template-columns: 1fr 1.04fr;
+        align-items: stretch;
+        gap: 6%;
+        padding: 12px 0 30px;
+        min-height: min(816px, calc(100svh - 90px));
+      }
+      .copy {
+        align-self: center;
+        padding-block: 8px;
+      }
+      .kicker {
+        margin: 0 0 20px;
+        gap: 10px;
+        font-size: 15px;
+        font-weight: 550;
+      }
+      .kicker:before {
+        content: "";
+        width: 10px;
+        height: 10px;
+        background: #0ca775;
+        border-radius: 50%;
+        box-shadow: 0 0 0 4px #e2f8ee;
+        margin-left: 4px;
+      }
+      h1,
+      h2,
+      p {
+        margin: 0;
+      }
+      h1 {
+        font-size: clamp(53px, 5.85vw, 74px);
+        font-weight: 610;
+        line-height: 0.99;
+        letter-spacing: -0.073em;
+      }
+      h1 span {
+        display: block;
+        color: var(--blue);
+      }
+      .lead {
+        font-size: clamp(17px, 1.43vw, 19px);
+        margin: 18px 0 26px;
+        color: var(--quiet);
+        max-width: 455px;
+      }
+      ol {
+        padding: 0;
+        list-style: none;
+        counter-reset: steps;
+        margin: 0;
+      }
+      li {
+        position: relative;
+        padding-left: 49px;
+        counter-increment: steps;
+      }
+      li:before {
+        content: counter(steps);
+        position: absolute;
+        left: 0;
+        top: -2px;
+        border-radius: 50%;
+        display: grid;
+        place-content: center;
+        width: 33px;
+        height: 33px;
+        background: #edf2ff;
+        font-size: 16px;
+        font-weight: 600;
+        color: var(--blue);
+      }
+      li + li {
+        margin-top: 23px;
+      }
+      li:not(:last-child):after {
+        content: "";
+        position: absolute;
+        top: 40px;
+        bottom: -16px;
+        left: 16px;
+        width: 1px;
+        background: var(--rule);
+      }
+      h2 {
+        font-size: 21px;
+        line-height: 1.3;
+        font-weight: 610;
+        letter-spacing: -0.045em;
+      }
+      li p {
+        max-width: 395px;
+        color: var(--quiet);
+        margin: 6px 0 0;
+        text-wrap: pretty;
+      }
+      .action {
+        gap: 10px;
+        width: fit-content;
+        min-height: 48px;
+        padding: 12px 22px;
+        margin-top: 14px;
+        color: white;
+        font-weight: 540;
+        background: var(--blue);
+        border-radius: 40px;
+        line-height: 1.2;
+      }
+      .action.secondary {
+        background: #edf2ff;
+        color: #1542cf;
+      }
+      .action svg {
+        fill: none;
+        stroke: currentColor;
+        stroke-width: 1.9;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+        width: 17px;
+        height: 17px;
+      }
+      .install-help {
+        max-width: 395px;
+        margin-top: 4px;
+        font-size: 15px;
+      }
+      .install-help summary {
+        cursor: pointer;
+        padding-block: 11px;
+        color: #1542cf;
+        font-weight: 550;
+      }
+      .install-help p {
+        margin-top: 0;
+        margin-bottom: 8px;
+      }
+      .scene {
+        isolation: isolate;
+        position: relative;
+        min-height: 580px;
+        display: grid;
+        place-items: center;
+        overflow: hidden;
+        border-radius: 38px;
+        background: #dceaff;
+        background: linear-gradient(155deg, #e9f2ff, #ccddff);
+      }
+      .scene:before,
+      .scene:after {
+        content: "";
+        position: absolute;
+        border-radius: 50%;
+        width: 160%;
+        aspect-ratio: 1;
+        top: 74%;
+        left: -60%;
+        background: #97beff;
+        z-index: -1;
+      }
+      .scene:after {
+        left: 9%;
+        top: 81%;
+        background: #638fff;
+      }
+      .phone {
+        width: min(60%, 343px);
+        position: relative;
+        transform: rotate(3deg);
+        border: 8px solid #14151a;
+        box-shadow:
+          0 0 0 2px #636778,
+          0 0 0 4px #dae3ef,
+          0 0 0 5px #7e899c,
+          6px 18px 20px #16387024,
+          8px 55px 60px #153d8b30;
+        border-radius: 38px;
+        background: white;
+        overflow: hidden;
+      }
+      .phone img {
+        width: 100%;
+        height: auto;
+        display: block;
+      }
+      .phone:after {
+        content: "";
+        position: absolute;
+        top: 2%;
+        left: 48.5%;
+        width: 3%;
+        aspect-ratio: 1;
+        background: #17171c;
+        border-radius: 50%;
+      }
+      .mascot {
+        position: absolute;
+        bottom: 6%;
+        left: 4%;
+        width: 33%;
+        transform: rotate(-4deg);
+        filter: drop-shadow(0 9px 8px #17428f33);
+      }
+      .nod {
+        transform-origin: 10px 14px;
+      }
+      .mascot .nod {
+        animation: nod 5s infinite;
+      }
+      .star {
+        position: absolute;
+        width: 9%;
+        left: 8%;
+        top: 20%;
+        fill: var(--blue);
+      }
+      .star.second {
+        width: 5%;
+        left: 18%;
+        top: 15%;
+        fill: white;
+      }
+      .star.third {
+        width: 8%;
+        left: auto;
+        right: 6%;
+        top: 65%;
+        fill: white;
+      }
+      @keyframes nod {
+        0%,
+        66%,
+        86%,
+        100% {
+          transform: rotate(0);
+        }
+        73% {
+          transform: rotate(12deg);
+        }
+        80% {
+          transform: rotate(-4deg);
+        }
+      }
+      @keyframes enter {
+        from {
+          opacity: 0;
+          transform: translateY(12px);
+        }
+      }
+      .hero[data-enter] .copy,
+      .hero[data-enter] .scene {
+        animation: enter 0.45s ease-out backwards;
+      }
+      .hero[data-enter] .scene {
+        animation-delay: 0.09s;
+      }
+      footer {
+        border-top: 1px solid var(--rule);
+        min-height: 90px;
+        font-size: 14px;
+        color: var(--quiet);
+        padding: 20px 0;
+        flex-wrap: wrap;
+      }
+      footer div {
+        flex-wrap: wrap;
+        row-gap: 0;
+      }
+      footer p {
+        max-width: 560px;
+      }
+      footer p a,
+      li p a {
+        color: #1044d9;
+        text-decoration: underline;
+        text-underline-offset: 3px;
+      }
+      dialog {
+        padding: 34px 24px 20px;
+        width: min(92vw, 368px);
+        border: none;
+        border-radius: 26px;
+        color: inherit;
+        text-align: center;
+      }
+      dialog::backdrop {
+        background: #0d122579;
+      }
+      dialog img {
+        width: min(92%, 260px);
+        height: auto;
+        display: block;
+        margin: auto;
+      }
+      dialog p {
+        color: var(--quiet);
+        margin: 7px auto 4px;
+      }
+      .close {
+        background: #f1f3f7;
+        padding: 12px 20px;
+        border-radius: 34px;
+        font-weight: 520;
+        width: 100%;
+      }
+      @media (hover: hover) {
+        a:hover {
+          color: var(--blue);
+        }
+        .action.secondary:hover {
+          color: #1038ac;
+          background: #dce6ff;
+        }
+        .action:hover {
+          color: white;
+          background: #0e3dd3;
+          transform: translateY(-2px);
+        }
+        button:hover {
+          transform: translateY(-2px);
+          background: #f2f4fa;
+        }
+        .brand:hover .nod {
+          transform: rotate(12deg);
+        }
+      }
+      button:active,
+      .action:active {
+        transform: scale(0.98);
+      }
+      @media (max-width: 1023px) {
+        .hero {
+          gap: 4%;
+          grid-template-columns: 1.14fr 1fr;
+          min-height: 0;
+        }
+        .scene {
+          min-height: 480px;
+        }
+        .phone {
+          width: 73%;
+          border-radius: 30px;
+        }
+        .lead {
+          margin-bottom: 25px;
+        }
+        li {
+          padding-left: 43px;
+        }
+        h2 {
+          font-size: 19px;
+        }
+        li p {
+          font-size: 15px;
+        }
+      }
+      @media (max-width: 760px) {
+        .wrap {
+          width: min(89%, 530px);
+        }
+        header {
+          min-height: 72px;
+        }
+        .qr-button {
+          display: none;
+        }
+        .hero {
+          display: flex;
+          flex-direction: column;
+          gap: 32px;
+          padding: 18px 0 28px;
+        }
+        .copy {
+          padding: 0;
+          width: 100%;
+        }
+        .kicker {
+          margin-bottom: 14px;
+          font-size: 14px;
+        }
+        h1 {
+          font-size: clamp(43px, 12vw, 62px);
+        }
+        .lead {
+          margin-top: 16px;
+          font-size: 17px;
+        }
+        .scene {
+          min-height: 0;
+          aspect-ratio: 1/1.1;
+          border-radius: 24px;
+        }
+        .phone {
+          width: 51%;
+          border: 5px solid #15151a;
+          border-radius: 24px;
+        }
+        .mascot {
+          width: 32%;
+          left: 7%;
+        }
+        footer {
+          align-items: flex-start;
+          gap: 6px;
+        }
+        footer div {
+          gap: 14px;
+          row-gap: 0;
+        }
+        li + li {
+          margin-top: 24px;
+        }
+        .action {
+          font-size: 15px;
+          padding-inline: 16px;
+        }
+        nav a {
+          font-size: 14px;
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        *,
+        *:before,
+        *:after {
+          animation: none !important;
+          transition: none !important;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <svg
+      xmlns="http://www.w3.org/2000/svg"
+      width="0"
+      height="0"
+      style="position: absolute"
+      aria-hidden="true"
+    >
+      <defs>
+        <g id="lem" fill="currentColor">
+          <path
+            d="M0 10h15v7h-15ZM0 17h16v1h-16ZM0 18h31v1h-31ZM0 19h33v2h-33ZM0 21h34v5h-34ZM1 26h32v2h-32ZM3 28h28v1h-28ZM4 29h5v5h-5ZM23 29h5v5h-5Z"
+          />
+        </g>
+        <g id="head">
+          <path
+            fill="currentColor"
+            d="M3 1h10v1h-10ZM1 2h14v1h-14ZM0 3h16v9h-16ZM1 12h14v1h-14ZM3 13h10v1h-10Z"
+          />
+          <path fill="#fff" stroke="none" d="M5 6h3v4h-3ZM11 6h3v4h-3Z" />
+        </g>
+        <path id="star" d="M9 0h6v6h3v3h6v6h-6v3h-3v6H9v-6H6v-3H0V9h6V6h3z" />
+        <path id="arrow" d="M5 19 19 5M6 5h13v13" />
+      </defs>
+    </svg>
+    <header class="nav wrap">
+      <a class="brand" href="/" aria-label="Lemma, на главную"
+        ><svg viewBox="-2 -2 38 38" aria-hidden="true">
+          <use href="#lem" />
+          <use class="nod" href="#head" /></svg
+        >Lemma</a
+      >
+      <nav aria-label="Помощь">
+        <a href="/support/">Поддержка</a
+        ><button
+          class="qr-button"
+          type="button"
+          aria-haspopup="dialog"
+          aria-controls="qr"
+        >
+          <svg
+            viewBox="0 0 18 18"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            aria-hidden="true"
+          >
+            <path
+              d="M1 1h5v5H1zM12 1h5v5h-5zM1 12h5v5H1zM9 0v6M0 9h10v5h4v4M12 9h5v5M9 16v2"
+            /></svg
+          >Открыть на телефоне
+        </button>
+      </nav>
+    </header>
+    <main class="wrap">
+      <section class="hero" data-enter aria-labelledby="title">
+        <div class="copy">
+          <p class="kicker">Закрытый тест · Android 8.0 и новее</p>
+          <h1 id="title">Lemma для <span>Android</span></h1>
+          <p class="lead">
+            Оставайтесь в тесте 14 дней подряд. Проверяйте чаты, задачи и
+            уведомления на вымышленных данных.
+          </p>
+          <ol aria-label="Как начать тестирование">
+            <li>
+              <h2>Вступите в группу Google</h2>
+              <p>
+                Войдите с аккаунтом Google Play на телефоне и нажмите
+                «Присоединиться к группе». Если вы уже в группе, переходите к
+                шагу 2.
+              </p>
+              <a
+                class="action secondary"
+                href="https://groups.google.com/g/lemma-chat-android/about"
+                target="_blank"
+                rel="noopener noreferrer"
+                >Вступить в группу
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <use href="#arrow" /></svg
+              ></a>
+            </li>
+            <li>
+              <h2>Подтвердите участие в тесте</h2>
+              <p>
+                Нажмите «Стать тестировщиком» (Become a tester). Когда Google
+                подтвердит участие, вернитесь сюда.
+              </p>
+              <a
+                id="join-test"
+                class="action secondary"
+                href="https://play.google.com/apps/testing/com.comamessenger.app"
+                target="_blank"
+                rel="noopener noreferrer"
+                >Перейти к тесту
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <use href="#arrow" /></svg
+              ></a>
+            </li>
+            <li>
+              <h2>Установите Lemma</h2>
+              <p>
+                Выберите в Play Маркете тот же аккаунт, с которым вступили в
+                тест. Нажмите «Установить».
+              </p>
+              <a
+                id="install"
+                class="action"
+                href="https://play.google.com/store/apps/details?id=com.comamessenger.app"
+                target="_blank"
+                rel="noopener noreferrer"
+                >Скачать в Google Play
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <path
+                    d="M12 3v12m-5-5 5 5 5-5M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"
+                  /></svg
+              ></a>
+              <details class="install-help">
+                <summary>Не открывается Google Play?</summary>
+                <p>
+                  Если кнопка не работает или вы видите «Страница не найдена»,
+                  откройте эту страницу в Chrome через меню «⋮» в Telegram.
+                  Выберите тот же аккаунт, что и в Play Маркете.
+                </p>
+                <p>
+                  <a
+                    href="https://play.google.com/apps/testing/com.comamessenger.app"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    >Проверьте участие в тесте</a
+                  >. Если видите «You are a tester», нажмите «Download it on
+                  Google Play». Если Google предлагает вступить, сначала
+                  подтвердите участие.
+                </p>
+              </details>
+            </li>
+            <li>
+              <h2>Войдите по приглашению из письма</h2>
+              <p>
+                Скопируйте ссылку «Принять приглашение» из письма Lemma и
+                вставьте её в поле «Адрес сервера» в приложении.
+              </p>
+              <p>
+                Если письма нет, попросите администратора пригласить вас по
+                email. Группа Google не даёт доступа к чатам.
+              </p>
+            </li>
+          </ol>
+        </div>
+        <div class="scene">
+          <svg class="star" viewBox="0 0 24 24" aria-hidden="true">
+            <use href="#star" /></svg
+          ><svg class="star second" viewBox="0 0 24 24" aria-hidden="true">
+            <use href="#star" /></svg
+          ><svg class="star third" viewBox="0 0 24 24" aria-hidden="true">
+            <use href="#star" />
+          </svg>
+          <div class="phone">
+            <img
+              src="chats.png"
+              width="1080"
+              height="1920"
+              alt="Чаты команды в приложении Lemma для Android"
+            />
+          </div>
+          <svg
+            class="mascot"
+            aria-hidden="true"
+            viewBox="-6 -6 46 46"
+            color="#164be9"
+            stroke="white"
+            stroke-width="3.5"
+            stroke-linejoin="round"
+          >
+            <use href="#lem" />
+            <use class="nod" href="#head" />
+            <g stroke="none">
+              <use href="#lem" />
+              <use class="nod" href="#head" />
+            </g>
+          </svg>
+        </div>
+      </section>
+    </main>
+    <footer class="closing wrap">
+      <p>
+        Нашли ошибку?
+        <a href="https://t.me/levpavloff" rel="noreferrer"
+          >Напишите разработчику</a
+        >
+        и укажите модель телефона.
+      </p>
+      <div>
+        <a href="/privacy/">Конфиденциальность</a><a href="/terms/">Правила</a>
+      </div>
+    </footer>
+    <dialog id="qr" aria-labelledby="qr-title" aria-describedby="qr-hint">
+      <h2 id="qr-title">Откройте камеру</h2>
+      <p id="qr-hint">
+        Наведите телефон на QR-код, чтобы открыть страницу теста.
+      </p>
+      <img
+        src="qr.svg"
+        width="296"
+        height="296"
+        alt="https://lemma.chat/beta/"
+      />
+      <form method="dialog"><button class="close">Закрыть</button></form>
+    </dialog>
+    <script>
+      // In-app browsers may open the private listing without the tester's cookies.
+      // Keep the HTTPS link for desktop and when JavaScript is unavailable.
+      if (/Android/i.test(navigator.userAgent)) {
+        const install = document.getElementById("install");
+        const enrollment = document.getElementById("join-test");
+        install.href =
+          install.href.replace(/^https:/, "intent:") +
+          "#Intent;scheme=https;package=com.android.vending;" +
+          "S.browser_fallback_url=" +
+          encodeURIComponent(enrollment.href) +
+          ";end";
+        install.removeAttribute("target");
+      }
+      const qr = document.getElementById("qr");
+      document
+        .querySelector(".qr-button")
+        .addEventListener("click", () => qr.showModal());
+      qr.addEventListener("click", (event) => {
+        if (event.target === qr) qr.close();
+      });
+    </script>
+  </body>
+</html>

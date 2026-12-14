@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { devices, expect, test, type Page } from "@playwright/test";
 import { readFile } from "node:fs/promises";
 import { resolve } from "node:path";
 
@@ -94,4 +94,144 @@ test("landing demo uses local conversations and the web composer", async ({
     ),
   ).toBeTruthy();
   expect(errors).toEqual([]);
+});
+
+async function openBeta(page: Page) {
+  const root = resolve("../../design/prototypes/lemma/beta");
+  const config = await readFile(
+    "../../deploy/nginx/lemma-landing.conf",
+    "utf8",
+  );
+  const csp = config.match(/Content-Security-Policy "([^"]+)"/)![1];
+  const errors: string[] = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  await page.route("**/*", async (route) => {
+    const { origin, pathname } = new URL(route.request().url());
+    const file = pathname.slice("/beta/".length) || "index.html";
+    if (
+      origin === "https://lemma.test" &&
+      pathname.startsWith("/beta/") &&
+      [
+        "index.html",
+        "qr.svg",
+        "chats.png",
+        "onest.woff2",
+        "onest-cyr.woff2",
+      ].includes(file)
+    ) {
+      return route.fulfill({
+        path: resolve(root, file),
+        headers: { "Content-Security-Policy": csp },
+      });
+    }
+    if (pathname !== "/favicon.svg") errors.push(pathname);
+    return route.abort();
+  });
+  await page.goto("https://lemma.test/beta/");
+  return errors;
+}
+
+test("Android beta separates group access, enrollment, installation and login", async ({
+  page,
+}) => {
+  const errors = await openBeta(page);
+  const steps = page
+    .getByRole("list", { name: "Как начать тестирование" })
+    .getByRole("listitem");
+  await expect(steps).toHaveCount(4);
+  const links = [
+    // The group root opens the private conversation list for non-members.
+    [
+      "Вступить в группу",
+      "https://groups.google.com/g/lemma-chat-android/about",
+    ],
+    [
+      "Перейти к тесту",
+      "https://play.google.com/apps/testing/com.comamessenger.app",
+    ],
+    [
+      "Скачать в Google Play",
+      "https://play.google.com/store/apps/details?id=com.comamessenger.app",
+    ],
+  ];
+  for (const [index, [name, href]] of links.entries()) {
+    const link = steps.nth(index).getByRole("link", { name, exact: true });
+    await expect(link).toBeVisible();
+    await expect(link).toHaveAttribute("href", href);
+    await expect(link).toHaveAttribute("target", "_blank");
+  }
+  await expect(steps.nth(1)).toContainText("Стать тестировщиком");
+  await expect(steps.nth(2)).toContainText("«Установить»");
+  await expect(steps.nth(3)).toContainText("Войдите по приглашению");
+  await expect(steps.nth(3)).toContainText("«Принять приглашение»");
+  await expect(steps.nth(3)).toContainText("«Адрес сервера»");
+  await expect(
+    page.getByText("Группа Google не даёт доступа к чатам"),
+  ).toBeVisible();
+  await expect(
+    page.locator('a[href*="invite"],a[href*="internaltest"]'),
+  ).toHaveCount(0);
+  await expect
+    .poll(() =>
+      page
+        .locator(".phone img")
+        .evaluate((img: HTMLImageElement) => img.naturalWidth),
+    )
+    .toBeGreaterThan(0);
+  const open = page.getByRole("button", { name: "Открыть на телефоне" });
+  if ((page.viewportSize()?.width ?? 0) > 760) {
+    await open.click();
+    const qr = page.getByRole("dialog");
+    await expect(qr).toBeVisible();
+    await expect
+      .poll(() =>
+        qr.locator("img").evaluate((img: HTMLImageElement) => img.naturalWidth),
+      )
+      .toBeGreaterThan(0);
+    await qr.getByRole("button", { name: "Закрыть" }).click();
+    await expect(qr).toBeHidden();
+  } else {
+    await expect(open).toBeHidden();
+  }
+  expect(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth <= innerWidth,
+    ),
+  ).toBeTruthy();
+  expect(errors).toEqual([]);
+});
+
+test.describe("Beta on Android", () => {
+  test.use({
+    userAgent: devices["Pixel 7"].userAgent,
+    viewport: { width: 360, height: 800 },
+  });
+
+  test("opens Play Store with a fallback to tester enrollment", async ({
+    page,
+  }) => {
+    const errors = await openBeta(page);
+    const install = page.getByRole("link", { name: "Скачать в Google Play" });
+    const enrollment =
+      "https://play.google.com/apps/testing/com.comamessenger.app";
+    await expect(install).toHaveAttribute(
+      "href",
+      "intent://play.google.com/store/apps/details?id=com.comamessenger.app" +
+        "#Intent;scheme=https;package=com.android.vending;S.browser_fallback_url=" +
+        encodeURIComponent(enrollment) +
+        ";end",
+    );
+    await expect(install).not.toHaveAttribute("target", "_blank");
+    const help = page.locator(".install-help");
+    await help.locator("summary").click();
+    await expect(help.getByRole("link")).toBeVisible();
+    await expect(help.getByRole("link")).toHaveAttribute("href", enrollment);
+    await expect(help).toContainText("You are a tester");
+    expect(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth <= innerWidth,
+      ),
+    ).toBeTruthy();
+    expect(errors).toEqual([]);
+  });
 });
