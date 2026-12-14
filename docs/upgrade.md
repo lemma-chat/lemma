@@ -56,7 +56,7 @@ docker compose up -d --wait
 Если новая версия уже обновила схему базы, старый Core на ней не запустится. В журнале будет:
 
 ```
-Coma 0.1.0 cannot start: database connection and migration failed.
+Lemma 0.1.0 cannot start: database connection and migration failed.
   database schema is newer than this Core: the database is at migration 70, this Core knows migrations up to 64
 ```
 
@@ -69,6 +69,6 @@ Coma 0.1.0 cannot start: database connection and migration failed.
 
 `upgrade.sh` показывает последние строки журнала Core и подсказывает команду отката. Порядок действий:
 
-1. Прочитайте абзац `Coma … cannot start`: в нём причина и подсказка.
+1. Прочитайте абзац `Lemma … cannot start`: в нём причина и подсказка.
 2. Если причина в настройках (например, новая версия требует переменную, о которой написано в заметках к выпуску), исправьте `.env` и выполните `docker compose up -d --wait`.
 3. Если причину быстро найти не удаётся, откатитесь, как описано выше, и [напишите нам](https://github.com/lemma-chat/lemma/issues), приложив журнал `docker compose logs core --tail 200`. Секретов в нём нет.

@@ -206,12 +206,14 @@ func (h *identityHandlers) routes(router chi.Router) {
 		protected.Use(h.authenticate)
 		protected.Use(h.requireCompletedPasswordChange)
 		protected.Use(h.actorRateLimit("authenticated", h.actorRate))
+		protected.Use(h.mobileTerms)
 		protected.Post("/auth/logout", h.logout)
 		protected.Get("/me", h.me)
 		protected.Patch("/me", h.updateMe)
 		protected.Put("/me/status", h.setStatus)
 		protected.Delete("/me/status", h.clearStatus)
 		protected.Post("/me/password", h.changePassword)
+		h.safetyRoutes(protected)
 		protected.Post("/me/email/change", h.changeEmail)
 		protected.Post("/me/email/confirm", h.confirmEmail)
 		protected.Get("/sessions", h.sessions)
@@ -1195,6 +1197,10 @@ type nativeTokens struct {
 
 func (h *identityHandlers) writeTokens(w standardhttp.ResponseWriter, r *standardhttp.Request, status int, tokens identity.Tokens) {
 	if h.nativeClient(r) {
+		if err := h.service.BeginMobile(r.Context(), tokens.User); err != nil {
+			h.internalError(w, r, err)
+			return
+		}
 		writeJSON(h.logger, w, status, nativeTokens{Tokens: tokens, RefreshToken: tokens.RefreshToken})
 		return
 	}

@@ -246,6 +246,9 @@ func (s *Service) createTx(ctx context.Context, tx pgx.Tx, user identity.User, c
 	if err != nil {
 		return Message{}, false, 0, err
 	}
+	if err := allowDirect(ctx, tx, user.OrgID, user.ActorID, chatID, kind); err != nil {
+		return Message{}, false, 0, err
+	}
 	action := authz.MessagePublish
 	if input.ThreadRootID != nil {
 		action = authz.ThreadReply
@@ -542,10 +545,10 @@ func (s *Service) List(ctx context.Context, user identity.User, chatID string, o
 			thread_root_id, version, created_seq, created_at, edited_at, deleted_at, forwarded_from, mentioned_actor_ids, blocks
 		FROM messages
 		WHERE org_id = $1 AND chat_id = $2
-		  AND ($3::bigint IS NULL OR created_seq < $3)
+		  AND agent_may_read($6,actor_id) AND ($3::bigint IS NULL OR created_seq < $3)
 		  AND (($4::uuid IS NULL AND thread_root_id IS NULL) OR thread_root_id = $4)
 		ORDER BY created_seq DESC
-		LIMIT $5`, user.OrgID, chatID, options.BeforeSeq, options.ThreadRootID, limit+1)
+		LIMIT $5`, user.OrgID, chatID, options.BeforeSeq, options.ThreadRootID, limit+1, user.ActorID)
 	if err != nil {
 		return Page{}, fmt.Errorf("list messages: %w", err)
 	}
@@ -600,7 +603,7 @@ func (s *Service) Context(ctx context.Context, user identity.User, messageID str
 	var chatID string
 	var targetSeq int64
 	var threadRootID *string
-	err = tx.QueryRow(ctx, `SELECT chat_id,created_seq,thread_root_id FROM messages WHERE org_id=$1 AND id=$2`, user.OrgID, messageID).Scan(&chatID, &targetSeq, &threadRootID)
+	err = tx.QueryRow(ctx, `SELECT chat_id,created_seq,thread_root_id FROM messages WHERE org_id=$1 AND id=$2 AND agent_may_read($3,actor_id)`, user.OrgID, messageID, user.ActorID).Scan(&chatID, &targetSeq, &threadRootID)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return Window{}, ErrNotFound
 	}
@@ -618,7 +621,7 @@ func (s *Service) Context(ctx context.Context, user identity.User, messageID str
 	} else if writeOnly {
 		return Window{}, ErrForbidden
 	}
-	rows, err := tx.Query(ctx, `SELECT id,chat_id,actor_id,client_msg_id,type,body,body_format,reply_to_id,thread_root_id,version,created_seq,created_at,edited_at,deleted_at,forwarded_from,mentioned_actor_ids,blocks FROM messages WHERE org_id=$1 AND chat_id=$2 AND ((thread_root_id IS NULL AND $3::uuid IS NULL) OR thread_root_id=$3 OR id=$4) ORDER BY abs(created_seq-$5) LIMIT $6`, user.OrgID, chatID, threadRootID, messageID, targetSeq, limit)
+	rows, err := tx.Query(ctx, `SELECT id,chat_id,actor_id,client_msg_id,type,body,body_format,reply_to_id,thread_root_id,version,created_seq,created_at,edited_at,deleted_at,forwarded_from,mentioned_actor_ids,blocks FROM messages WHERE org_id=$1 AND chat_id=$2 AND ((thread_root_id IS NULL AND $3::uuid IS NULL) OR thread_root_id=$3 OR id=$4) AND agent_may_read($7,actor_id) ORDER BY abs(created_seq-$5) LIMIT $6`, user.OrgID, chatID, threadRootID, messageID, targetSeq, limit, user.ActorID)
 	if err != nil {
 		return Window{}, fmt.Errorf("load message context: %w", err)
 	}
@@ -682,6 +685,9 @@ func (s *Service) Update(ctx context.Context, user identity.User, messageID stri
 	}
 	current, kind, role, err := lockMessage(ctx, tx, user, messageID)
 	if err != nil {
+		return Message{}, err
+	}
+	if err := allowDirect(ctx, tx, user.OrgID, user.ActorID, current.ChatID, kind); err != nil {
 		return Message{}, err
 	}
 	if !can(user, kind, role, authz.MessagePublish) || current.ActorID != user.ActorID {
@@ -1024,7 +1030,7 @@ func lockMessage(ctx context.Context, tx pgx.Tx, user identity.User, messageID s
 		JOIN chats c ON c.org_id = m.org_id AND c.id = m.chat_id AND c.archived_at IS NULL
 		JOIN chat_members cm ON cm.org_id = c.org_id AND cm.chat_id = c.id AND cm.actor_id = $3
 		JOIN actors a ON a.org_id = c.org_id AND a.id = cm.actor_id
-		WHERE m.org_id = $1 AND m.id = $2 AND a.status = 'active' AND a.deleted_at IS NULL
+		WHERE m.org_id = $1 AND m.id = $2 AND agent_may_read($3,m.actor_id) AND a.status = 'active' AND a.deleted_at IS NULL
 		FOR UPDATE OF m FOR SHARE OF c, cm, a`, user.OrgID, messageID, user.ActorID).Scan(
 		&result.ID, &result.ChatID, &result.ActorID, &result.ClientMsgID, &result.Type, &result.Body,
 		&result.BodyFormat, &result.ReplyToID, &result.ThreadRootID, &result.Version, &result.CreatedSeq,

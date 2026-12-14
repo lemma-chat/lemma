@@ -1,3 +1,4 @@
+import { PersonSafety } from "@/safety/Actions";
 import { useMemo, useState } from "react";
 import {
   ActivityIndicator,
@@ -262,6 +263,7 @@ export function PersonScreen({ actorID }: { actorID: string }) {
             ) : null}
           </View>
 
+          {!self ? <PersonSafety actorID={actorID} /> : null}
           <PersonAwaySection person={person} />
 
           {structure && !agent ? (

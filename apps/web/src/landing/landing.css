@@ -1,0 +1,61 @@
+#root {
+  display: flex;
+}
+.chat-list {
+  width: clamp(244px, 30%, 320px);
+}
+.chat-list__footer,
+.local-file {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  overflow-wrap: anywhere;
+}
+.chat-list__footer {
+  font-weight: 550;
+}
+.message-scroll,
+.chat-list__scroll {
+  overscroll-behavior: auto;
+}
+.conversation-head__back.ui-button {
+  display: none;
+}
+.source {
+  margin-top: 6px;
+}
+.source summary {
+  color: var(--coma-primary);
+  cursor: pointer;
+  font-weight: 550;
+}
+.conversation__main > .ui-search {
+  margin: 8px 16px 0;
+}
+@media (max-width: 700px) {
+  .chat-list {
+    width: 100%;
+    height: 100%;
+    display: none;
+  }
+  .chat-list:has(+ [hidden]) {
+    display: flex;
+  }
+  .conversation[hidden] {
+    display: none;
+  }
+  .conversation-head__back.ui-button {
+    display: inline-flex;
+  }
+  .composer__input {
+    font-size: 16px;
+  }
+}
+.conversation {
+  background: var(--coma-surface);
+}
+@media (max-height: 585px), (max-width: 640px) {
+  .day-separator {
+    display: none;
+  }
+}

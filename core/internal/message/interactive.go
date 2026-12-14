@@ -203,8 +203,11 @@ func (s *Service) pressAction(ctx context.Context, user identity.User, messageID
 	if err := lockOrganization(ctx, tx, user.OrgID); err != nil {
 		return ActionResult{}, nil, err
 	}
-	current, _, chatRole, err := lockMessage(ctx, tx, user, messageID)
+	current, kind, chatRole, err := lockMessage(ctx, tx, user, messageID)
 	if err != nil {
+		return ActionResult{}, nil, err
+	}
+	if err := allowDirect(ctx, tx, user.OrgID, user.ActorID, current.ChatID, kind); err != nil {
 		return ActionResult{}, nil, err
 	}
 	if current.DeletedAt != nil || current.Blocks == nil {

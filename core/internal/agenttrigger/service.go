@@ -363,7 +363,8 @@ func (service *Service) dispatchAgent(ctx context.Context, orgID, agentID string
 	}
 	rows, err := tx.Query(ctx, `SELECT event.seq,event.type,event.actor_id,COALESCE(actor.type,'system'),event.chat_id,event.subject_id,
 			message.thread_root_id,COALESCE(message.body,''),COALESCE(message.mentioned_actor_ids,'{}'::uuid[]),provenance.chain_depth,
-			COALESCE(actor.timezone,''),COALESCE(event.data,'{}'::jsonb)
+			COALESCE(actor.timezone,''),COALESCE(event.data,'{}'::jsonb),
+            account_allows_ai(event.actor_id) AND account_allows_ai(message.actor_id)
 		FROM events event LEFT JOIN actors actor ON actor.org_id=event.org_id AND actor.id=event.actor_id
 		LEFT JOIN messages message ON message.org_id=event.org_id AND message.id=event.subject_id
 		LEFT JOIN message_agent_provenance provenance ON provenance.message_id=message.id
@@ -379,14 +380,21 @@ func (service *Service) dispatchAgent(ctx context.Context, orgID, agentID string
 	if err != nil {
 		return err
 	}
+	previous := checkpoint
 	events := make([]event, 0)
 	for rows.Next() {
 		var item event
-		if err := rows.Scan(&item.seq, &item.kind, &item.actorID, &item.actorType, &item.chatID, &item.subjectID, &item.threadRootID, &item.body, &item.mentioned, &item.sourceDepth, &item.timezone, &item.data); err != nil {
+		var allowed bool
+		if err := rows.Scan(&item.seq, &item.kind, &item.actorID, &item.actorType, &item.chatID, &item.subjectID, &item.threadRootID, &item.body, &item.mentioned, &item.sourceDepth, &item.timezone, &item.data, &allowed); err != nil {
 			rows.Close()
 			return err
 		}
-		events = append(events, item)
+		// Advance even past declined events. A later opt-in must never
+		// dispatch a backlog of previously suppressed requests.
+		checkpoint = item.seq
+		if allowed {
+			events = append(events, item)
+		}
 	}
 	if err := rows.Err(); err != nil {
 		rows.Close()
@@ -465,9 +473,8 @@ func (service *Service) dispatchAgent(ctx context.Context, orgID, agentID string
 				return err
 			}
 		}
-		checkpoint = item.seq
 	}
-	if len(events) > 0 {
+	if checkpoint > previous {
 		if _, err := tx.Exec(ctx, `UPDATE agent_checkpoints SET last_event_seq=$2,updated_at=now() WHERE agent_id=$1`, agentID, checkpoint); err != nil {
 			return err
 		}

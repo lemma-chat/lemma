@@ -48,7 +48,6 @@ import {
   Menu,
   MenuDivider,
   MenuItem,
-  Tag,
   cx,
 } from "../ui";
 import { Markdown } from "../markdown";
@@ -73,7 +72,7 @@ import { isReadOnly } from "../lib/chats";
 import { useStore } from "zustand";
 import { useWorkplaceFeatures } from "../requests/format";
 import { ReminderPicker } from "../reminders/ReminderPicker";
-import { AutoReplyTag } from "../status/AutoReplyTag";
+import { MessageContent } from "./MessageContent";
 import {
   reminderWhenText,
   useMessageReminder,
@@ -396,54 +395,17 @@ export function MessageRow({
         message.auto_reply && !message.deleted_at && "message--auto-reply",
       )}
     >
-      <div className="message__gutter">
-        {!grouped && (
-          <Avatar
-            name={name}
-            seed={message.actor_id}
-            actorID={author?.actor_id}
-            avatarVersion={author?.avatar_version}
-            agent={isAgent}
-            size={compact ? "sm" : "md"}
-          />
-        )}
-        {grouped && marks ? (
-          <span className="message__marks message__marks--gutter">{marks}</span>
-        ) : grouped ? (
-          <time className="message__hover-time" dateTime={message.created_at}>
-            {formatTime(message.created_at)}
-          </time>
-        ) : null}
-      </div>
-      <div className="message__content">
-        {!grouped && (
-          <header className="message__meta">
-            <strong>{name}</strong>
-            {isAgent && <Tag tone="agent">{t("agentTag")}</Tag>}
-            {message.auto_reply && !message.deleted_at && <AutoReplyTag />}
-            {marks && <span className="message__marks">{marks}</span>}
-            <time dateTime={message.created_at}>
-              {formatTime(message.created_at)}
-            </time>
-            {message.edited_at && !message.deleted_at && !request && !task && !poll && (
-              <span className="message__edited">{t("edited")}</span>
-            )}
-          </header>
-        )}
-        {message.forwarded_from && !message.deleted_at && (
-          <span className="message__forwarded">
-            <Forward aria-hidden="true" />
-            {t("forwardedFrom", { name: message.forwarded_from.author_name })}
-          </span>
-        )}
-        {message.reply_to_id && !message.deleted_at && (
-          <button type="button" className="message__quote" onClick={() => onJump(message.reply_to_id!)}>
-            <strong>{replyAuthor?.display_name ?? t("reply")}</strong>
-            <span className="truncate">
-              {resolvedReply ? messagePlainText(resolvedReply.body).slice(0, 160) : t("loading")}
-            </span>
-          </button>
-        )}
+      <MessageContent
+        message={message}
+        author={author}
+        name={name}
+        grouped={grouped}
+        compact={compact}
+        marks={marks}
+        replyAuthor={replyAuthor}
+        resolvedReply={resolvedReply}
+        onJump={onJump}
+      >
         {editing ? (
           <div className="message__editor">
             <textarea
@@ -590,7 +552,7 @@ export function MessageRow({
             )}
           </span>
         )}
-      </div>
+      </MessageContent>
 
       {!message.deleted_at && !editing && (
         <div ref={toolbarRef} className="message__toolbar" aria-label={t("messageActions")}>

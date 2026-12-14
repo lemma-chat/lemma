@@ -1990,6 +1990,7 @@ const (
 	ErrorCodeOrgNameTaken                 ErrorCode = "org_name_taken"
 	ErrorCodeOrgVersionConflict           ErrorCode = "org_version_conflict"
 	ErrorCodeOriginNotAllowed             ErrorCode = "origin_not_allowed"
+	ErrorCodeOwnershipTransferRequired    ErrorCode = "ownership_transfer_required"
 	ErrorCodePasswordChangeRequired       ErrorCode = "password_change_required"
 	ErrorCodePayloadTooLarge              ErrorCode = "payload_too_large"
 	ErrorCodePollClosed                   ErrorCode = "poll_closed"
@@ -2153,6 +2154,8 @@ func (e ErrorCode) Valid() bool {
 	case ErrorCodeOrgVersionConflict:
 		return true
 	case ErrorCodeOriginNotAllowed:
+		return true
+	case ErrorCodeOwnershipTransferRequired:
 		return true
 	case ErrorCodePasswordChangeRequired:
 		return true
@@ -4262,6 +4265,48 @@ func (e SMTPConfigurationUpdateSecurity) Valid() bool {
 	}
 }
 
+// Defines values for SafetyReportInputReason.
+const (
+	SafetyReportInputReasonAbuse SafetyReportInputReason = "abuse"
+	SafetyReportInputReasonOther SafetyReportInputReason = "other"
+	SafetyReportInputReasonSpam  SafetyReportInputReason = "spam"
+)
+
+// Valid indicates whether the value is a known member of the SafetyReportInputReason enum.
+func (e SafetyReportInputReason) Valid() bool {
+	switch e {
+	case SafetyReportInputReasonAbuse:
+		return true
+	case SafetyReportInputReasonOther:
+		return true
+	case SafetyReportInputReasonSpam:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for SafetyReportListReason.
+const (
+	SafetyReportListReasonAbuse SafetyReportListReason = "abuse"
+	SafetyReportListReasonOther SafetyReportListReason = "other"
+	SafetyReportListReasonSpam  SafetyReportListReason = "spam"
+)
+
+// Valid indicates whether the value is a known member of the SafetyReportListReason enum.
+func (e SafetyReportListReason) Valid() bool {
+	switch e {
+	case SafetyReportListReasonAbuse:
+		return true
+	case SafetyReportListReasonOther:
+		return true
+	case SafetyReportListReasonSpam:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for SavedMessageAuthorType.
 const (
 	SavedMessageAuthorTypeAgent SavedMessageAuthorType = "agent"
@@ -5534,6 +5579,18 @@ type AcceptInvitationRequest struct {
 	Handle      string  `json:"handle"`
 	Password    string  `json:"password"`
 	Timezone    *string `json:"timezone,omitempty"`
+}
+
+// AccountSafety defines model for AccountSafety.
+type AccountSafety struct {
+	Accepted    bool     `json:"accepted"`
+	AiAllowed   bool     `json:"ai_allowed"`
+	AiProviders []string `json:"ai_providers"`
+	Blocked     []struct {
+		Id   openapi_types.UUID `json:"id"`
+		Name string             `json:"name"`
+	} `json:"blocked"`
+	CanModerate bool `json:"can_moderate"`
 }
 
 // ActorPage defines model for ActorPage.
@@ -7110,6 +7167,11 @@ type CustomStatus struct {
 	Emoji     string     `json:"emoji"`
 	ExpiresAt *time.Time `json:"expires_at"`
 	Text      string     `json:"text"`
+}
+
+// DeleteOwnAccount defines model for DeleteOwnAccount.
+type DeleteOwnAccount struct {
+	CurrentPassword *string `json:"current_password,omitempty"`
 }
 
 // DepartmentChatAddMissingResult defines model for DepartmentChatAddMissingResult.
@@ -9220,6 +9282,36 @@ type SMTPConfigurationUpdate struct {
 // SMTPConfigurationUpdateSecurity defines model for SMTPConfigurationUpdate.Security.
 type SMTPConfigurationUpdateSecurity string
 
+// SafetyConsent defines model for SafetyConsent.
+type SafetyConsent struct {
+	AiAllowed    bool   `json:"ai_allowed"`
+	TermsVersion string `json:"terms_version"`
+}
+
+// SafetyReportInput defines model for SafetyReportInput.
+type SafetyReportInput struct {
+	MessageId *openapi_types.UUID     `json:"message_id,omitempty"`
+	Reason    SafetyReportInputReason `json:"reason"`
+	TargetId  openapi_types.UUID      `json:"target_id"`
+}
+
+// SafetyReportInputReason defines model for SafetyReportInput.Reason.
+type SafetyReportInputReason string
+
+// SafetyReportList defines model for SafetyReportList.
+type SafetyReportList = []struct {
+	CreatedAt time.Time              `json:"created_at"`
+	Excerpt   string                 `json:"excerpt"`
+	Id        openapi_types.UUID     `json:"id"`
+	MessageId *openapi_types.UUID    `json:"message_id,omitempty"`
+	Name      string                 `json:"name"`
+	Reason    SafetyReportListReason `json:"reason"`
+	TargetId  openapi_types.UUID     `json:"target_id"`
+}
+
+// SafetyReportListReason defines model for SafetyReportList.Reason.
+type SafetyReportListReason string
+
 // SavedMessage defines model for SavedMessage.
 type SavedMessage struct {
 	Author  SavedMessageAuthor `json:"author"`
@@ -10710,6 +10802,9 @@ type UpdateMeJSONRequestBody = UpdateProfileRequest
 // SetAwayJSONRequestBody defines body for SetAway for application/json ContentType.
 type SetAwayJSONRequestBody = SetAwayRequest
 
+// DeleteOwnAccountJSONRequestBody defines body for DeleteOwnAccount for application/json ContentType.
+type DeleteOwnAccountJSONRequestBody = DeleteOwnAccount
+
 // ChangeEmailJSONRequestBody defines body for ChangeEmail for application/json ContentType.
 type ChangeEmailJSONRequestBody = ChangeEmailRequest
 
@@ -10718,6 +10813,9 @@ type ConfirmEmailJSONRequestBody = ConfirmEmailRequest
 
 // ChangePasswordJSONRequestBody defines body for ChangePassword for application/json ContentType.
 type ChangePasswordJSONRequestBody = ChangePasswordRequest
+
+// AcceptAccountTermsJSONRequestBody defines body for AcceptAccountTerms for application/json ContentType.
+type AcceptAccountTermsJSONRequestBody = SafetyConsent
 
 // SetStatusJSONRequestBody defines body for SetStatus for application/json ContentType.
 type SetStatusJSONRequestBody = SetStatusRequest
@@ -10805,6 +10903,9 @@ type UpdateReminderJSONRequestBody = SetReminderRequest
 
 // AnswerRequestJSONRequestBody defines body for AnswerRequest for application/json ContentType.
 type AnswerRequestJSONRequestBody = AnswerRequestRequest
+
+// SubmitSafetyReportJSONRequestBody defines body for SubmitSafetyReport for application/json ContentType.
+type SubmitSafetyReportJSONRequestBody = SafetyReportInput
 
 // UpdateScheduledMessageJSONRequestBody defines body for UpdateScheduledMessage for application/json ContentType.
 type UpdateScheduledMessageJSONRequestBody = UpdateScheduledMessageRequest

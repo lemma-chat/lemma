@@ -1,3 +1,4 @@
+import { safetyEn } from "../safety/i18n";
 import { agentBuilderEn } from "../agents/builder/i18n";
 import { orgEn } from "../org/i18n";
 import { tasksEn } from "../tasks/i18n";
@@ -6,6 +7,7 @@ import { statusEn } from "../status/i18n";
 import type { ru } from "./ru";
 
 export const en: Record<keyof typeof ru, string> = {
+  ...safetyEn,
   serverTitle: "Connect",
   serverLead:
     "Enter your Lemma workspace address — your administrator provides it. You can also paste an invitation link.",

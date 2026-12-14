@@ -361,10 +361,10 @@ func TestSharedCostOnLargeChat(t *testing.T) {
 		query string
 		args  []any
 	}{
-		{"first media page", sharedAttachmentsSQL, []any{fixture.groupID, fixture.owner.OrgID, SharedMedia, nil, nil, nil, 51}},
-		{"deep media page", sharedAttachmentsSQL, []any{fixture.groupID, fixture.owner.OrgID, SharedMedia, nil, deepSeq, 0, 51}},
-		{"write-only agent page", sharedAttachmentsSQL, []any{fixture.groupID, fixture.owner.OrgID, SharedMedia, mustID(t), nil, nil, 51}},
-		{"first links page", sharedLinksSQL, []any{fixture.groupID, fixture.owner.OrgID, nil, nil, nil, 51, snippetContext}},
+		{"first media page", sharedAttachmentsSQL, []any{fixture.groupID, fixture.owner.OrgID, SharedMedia, nil, nil, nil, 51, fixture.owner.ActorID}},
+		{"deep media page", sharedAttachmentsSQL, []any{fixture.groupID, fixture.owner.OrgID, SharedMedia, nil, deepSeq, 0, 51, fixture.owner.ActorID}},
+		{"write-only agent page", sharedAttachmentsSQL, []any{fixture.groupID, fixture.owner.OrgID, SharedMedia, mustID(t), nil, nil, 51, fixture.owner.ActorID}},
+		{"first links page", sharedLinksSQL, []any{fixture.groupID, fixture.owner.OrgID, nil, nil, nil, 51, snippetContext, fixture.owner.ActorID}},
 	}
 	for _, test := range cases {
 		buffers, plan := explainBuffers(t, pool, test.query, test.args...)

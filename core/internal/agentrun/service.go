@@ -218,6 +218,14 @@ func (service *Service) Invoke(ctx context.Context, current identity.User, agent
 	if !canBuild(current) {
 		return Run{}, ErrForbidden
 	}
+	var allowed bool
+	if err := service.pool.QueryRow(ctx, `SELECT account_allows_ai($1)`, current.ActorID).Scan(&allowed); err != nil {
+		return Run{}, err
+	}
+	if !allowed {
+		return Run{}, ErrForbidden
+	}
+
 	if err := requireProductAgent(ctx, service.pool, current.OrgID, agentID); err != nil {
 		return Run{}, err
 	}
@@ -588,7 +596,7 @@ func (service *Service) claim(ctx context.Context, orgID, agentID, workerID stri
 	}
 	rows, err := tx.Query(ctx, `SELECT run.id,run.agent_id,run.chat_id,agent.per_chat_concurrency
 		FROM agent_runs run JOIN agents agent ON agent.org_id=run.org_id AND agent.actor_id=run.agent_id
-		WHERE run.status='queued' AND run.next_attempt_at<=now() AND run.timeout_at>now()
+		WHERE run.status='queued' AND account_allows_ai(run.requested_by) AND run.next_attempt_at<=now() AND run.timeout_at>now()
 			AND run.cancel_requested_at IS NULL AND (agent.enabled OR run.dry_run) AND ($1::uuid IS NULL OR run.org_id=$1)
 			AND ($2::uuid IS NULL OR run.agent_id=$2)
 		ORDER BY run.next_attempt_at,run.created_at FOR UPDATE OF run SKIP LOCKED LIMIT 20`, orgFilter, agentFilter)

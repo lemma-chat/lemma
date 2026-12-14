@@ -197,7 +197,7 @@ WITH query AS (
   JOIN chats c ON c.org_id = m.org_id AND c.id = m.chat_id AND c.archived_at IS NULL
   JOIN chat_members visible ON visible.org_id = m.org_id AND visible.chat_id = m.chat_id AND visible.actor_id = $2
   WHERE $8 IN ('all', 'message')
-    AND ($4 = '' OR m.chat_id = NULLIF($4, '')::uuid)
+    AND agent_may_read($2,m.actor_id) AND ($4 = '' OR m.chat_id = NULLIF($4, '')::uuid)
     AND ($5 = '' OR m.actor_id = NULLIF($5, '')::uuid)
     AND ($6::timestamptz IS NULL OR m.created_at >= $6)
     AND ($7::timestamptz IS NULL OR m.created_at <= $7)
@@ -216,7 +216,7 @@ WITH query AS (
   JOIN chats c ON c.org_id = m.org_id AND c.id = m.chat_id AND c.archived_at IS NULL
   JOIN chat_members visible ON visible.org_id = m.org_id AND visible.chat_id = m.chat_id AND visible.actor_id = $2
   WHERE $8 IN ('all', 'file')
-    AND ($4 = '' OR m.chat_id = NULLIF($4, '')::uuid)
+    AND agent_may_read($2,m.actor_id) AND ($4 = '' OR m.chat_id = NULLIF($4, '')::uuid)
     AND ($5 = '' OR m.actor_id = NULLIF($5, '')::uuid)
     AND ($6::timestamptz IS NULL OR m.created_at >= $6)
     AND ($7::timestamptz IS NULL OR m.created_at <= $7)

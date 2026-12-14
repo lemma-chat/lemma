@@ -1,3 +1,4 @@
+import { LegalLinks } from "@/safety/LegalLinks";
 import { useEffect, useRef, useState } from "react";
 import type { TextInput } from "react-native";
 import { router } from "expo-router";
@@ -106,6 +107,7 @@ export default function LoginScreen() {
           onPress={() => void forgetServer()}
         />
       )}
+      <LegalLinks />
     </AuthScreen>
   );
 }

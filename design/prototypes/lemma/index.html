@@ -8,6 +8,11 @@
 <link rel="canonical" href="https://lemma.chat/">
 <title>Lemma — мессенджер для команд</title>
 <meta name="description" content="Рабочие чаты, задачи и ИИ-агенты на сервере вашей компании.">
+<meta name="theme-color" content="#174df2">
+<meta property="og:title" content="Lemma — мессенджер для команд">
+<meta property="og:description" content="Попробуйте чат, задачи и базу знаний в демо. Установите Lemma на сервере своей компании.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://lemma.chat/">
 <meta name="page-type" content="software"><meta name="site-kind" content="software">
 <style>
 /* Copyright 2021 The Onest Project Authors (https://github.com/simpals/onest)
@@ -135,6 +140,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
 body {
   margin: 0;
   color: var(--ink);
+  background: var(--sheet);
   font:
     450 15px/1.4 Onest,
     Arial,
@@ -196,10 +202,14 @@ nav,
 }
 header {
   justify-content: space-between;
-  min-height: 58px;
+  min-height: 76px;
   position: relative;
+  z-index: 4;
+  margin-inline: clamp(16px, 3.5vw, 50px);
+  padding: 10px 0;
 }
 .logo {
+  min-height: 44px;
   gap: 6px;
   font-size: 23px;
   font-weight: 690;
@@ -214,10 +224,11 @@ nav {
   left: 50%;
   transform: translateX(-50%);
   gap: 25px;
-  font-size: 14px;
+  font-size: 15px;
   color: var(--quiet);
 }
 nav button {
+  white-space: nowrap;
   min-height: 44px;
 }
 nav button:hover {
@@ -261,9 +272,9 @@ nav button:hover {
   transform: scale(0.97);
 }
 .right .pill {
-  font-size: 12px;
-  min-height: 32px;
-  padding: 0 13px;
+  font-size: 14px;
+  min-height: 44px;
+  padding: 0 17px;
   gap: 6px;
 }
 .right svg {
@@ -271,7 +282,7 @@ nav button:hover {
   height: 15px;
 }
 .hero {
-  padding-top: clamp(82px, 15vw, 206px);
+  padding-top: clamp(90px, min(13vw, 19svh), 190px);
   text-align: center;
 }
 h1 {
@@ -427,7 +438,7 @@ h1 {
 }
 .dark .mini,
 .cobalt .mini {
-  color: #ffffffdc;
+  color: #fff;
 }
 .slot {
   display: block;
@@ -482,8 +493,9 @@ dialog p {
   display: grid;
   place-items: center;
   font-size: 22px;
-  width: 42px;
-  height: 42px;
+  flex: none;
+  width: 44px;
+  height: 44px;
   border-radius: 50%;
   background: var(--chip);
 }
@@ -499,19 +511,7 @@ details p {
   color: var(--quiet);
   margin: 8px 0;
 }
-@media (min-width: 980px) {
-  header {
-    margin-inline: 3%;
-  }
-}
 @media (max-width: 850px) {
-  nav {
-    gap: 16px;
-    font-size: 13px;
-  }
-  nav button:nth-child(2) {
-    display: none;
-  }
   .logo {
     font-size: 21px;
   }
@@ -522,12 +522,6 @@ details p {
 @media (max-width: 660px) {
   nav {
     display: none;
-  }
-  .right .pill {
-    min-height: 38px;
-  }
-  .hero {
-    padding-top: 56px;
   }
   h1 {
     font-size: clamp(25px, 6.65vw, 34px);
@@ -541,7 +535,7 @@ details p {
     margin-top: 0.19em;
   }
   .line:first-child {
-    max-width: 11em;
+    max-width: 12em;
     text-wrap: balance;
     display: block;
   }
@@ -568,9 +562,6 @@ details p {
   }
   .right {
     gap: 5px;
-  }
-  .right .pill {
-    padding: 0 10px;
   }
 }
 @media (max-width: 480px) {
@@ -606,9 +597,6 @@ details p {
   .tile:last-child:focus-visible {
     transform: translateX(-3.5em);
   }
-  .right .outline {
-    display: none;
-  }
   .term {
     min-height: 44px;
   }
@@ -618,12 +606,6 @@ details p {
   .line:nth-child(2),
   .line:nth-child(3) {
     max-width: 12.3em;
-  }
-  .hero {
-    padding-top: 48px;
-  }
-  .right .pill {
-    min-height: 44px;
   }
   .hero .line:last-child > span {
     white-space: nowrap;
@@ -639,7 +621,7 @@ details p {
     --chip: #28292e;
     --line: #42444a;
     --quiet: #b3b6c0;
-    --accent: #335fff;
+    --accent: #2453ed;
   }
   .term .lem,
   .blue-text {
@@ -761,9 +743,6 @@ details p {
   h1 {
     font-size: 23px;
   }
-  .right .pill {
-    font-size: 11px;
-  }
 }
 @media (prefers-color-scheme: dark) {
   .logo .lem {
@@ -802,8 +781,7 @@ details p {
     border-radius: 20px;
     box-shadow: 0 16px 35px #0c214418;
   }
-  nav button,
-  nav button:nth-child(2) {
+  nav button {
     display: block;
     text-align: left;
     font-size: 16px;
@@ -811,9 +789,6 @@ details p {
   }
 }
 @media (max-width: 360px) {
-  .right .pill {
-    padding-inline: 8px;
-  }
   .right {
     gap: 0;
   }
@@ -837,281 +812,61 @@ main {
   bottom: 12px;
 }
 #showcase {
-  max-width: 930px;
-  margin: auto;
-  position: relative;
-  padding: 32px 0 60px;
-  display: flex;
-  align-items: center;
-  flex-direction: column;
+  width:min(94%,1080px);
+  margin:auto;
+  position:relative;
+  padding-top:36px;
+  text-align:center;
 }
-#showcase h2 {
-  font-weight: 550;
-  text-align: center;
-  font-size: clamp(27px, 3vw, 42px);
-  line-height: 1.1;
-  letter-spacing: -0.055em;
-  margin: 0 0 28px;
+#showcase h2, #workday h2 {
+  font-weight:550;
+  font-size:clamp(32px,4.1vw,58px);
+  line-height:1.06;
+  letter-spacing:-.055em;
+  margin:0 auto;
+  text-wrap:balance;
 }
+.scenarios {
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  gap:6px;
+  margin:24px auto 26px;
+}
+.scenarios button {
+  min-height:44px;
+  display:inline-flex;
+  align-items:center;
+  gap:7px;
+  border-radius:28px;
+  padding:0 18px;
+  background:var(--chip);
+  font-size:16px;
+  letter-spacing:-.032em;
+  font-weight:520;
+}
+.scenarios button:hover {background:var(--selection)}
+.scenarios button[aria-pressed=true] {background:var(--ink);color:var(--sheet)}
+.scenarios svg {width:1.27em;height:1.27em}
+.scenarios .lem {color:var(--accent-text)}
+.scenarios button[aria-pressed=true] svg {color:inherit;stroke:currentColor}
+.scenarios button[aria-pressed=true] .lem {stroke:none}
 .app {
-  width: 96%;
-  display: grid;
-  grid-template-columns: clamp(162px, 20vw, 210px) minmax(0, 1fr);
-  background: var(--sheet);
-  border: 1px solid var(--line);
-  border-radius: 24px;
-  overflow: hidden;
-  box-shadow:
-    0 18px 55px -18px #14255522,
-    0 1px 3px #14255508;
-  font-size: 14px;
-  letter-spacing: -0.02em;
+  position:relative;
+  border:1px solid var(--line);
+  box-shadow:0 20px 66px -30px #10296536, 0 2px 8px #10296508;
+  border-radius:22px;
+  overflow:hidden;
+  background:var(--sheet);
 }
-.side {
-  background: var(--soft);
-  padding: 16px 10px;
-  border-right: 1px solid var(--line);
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
+#chat-frame {display:block;width:100%;height:clamp(476px,68svh,620px);border:0}
+.demo-caption {
+  display:flex;align-items:center;justify-content:center;flex-wrap:wrap;
+  gap:0 12px;margin:14px auto 0;color:var(--quiet);font-size:14px;letter-spacing:-.018em;
 }
-.team,
-.profile,
-.channel,
-.chat-title,
-.note,
-.compose,
-.sender,
-.operation,
-.back {
-  display: flex;
-  align-items: center;
-  gap: 9px;
-}
-.team,
-.profile {
-  padding: 0 6px;
-}
-.team {
-  font-weight: 620;
-  font-size: 16px;
-  margin-bottom: 28px;
-  letter-spacing: -0.04em;
-}
-.team .lem {
-  color: var(--accent);
-  font-size: 21px;
-}
-.section-name {
-  font-size: 12px;
-  color: var(--quiet);
-  padding: 0 9px 5px;
-}
-.channel {
-  font-size: 13px;
-  font-weight: 520;
-  padding: 0 10px;
-  min-height: 42px;
-  border-radius: 10px;
-  color: var(--quiet);
-}
-.channel svg {
-  width: 17px;
-  height: 17px;
-}
-.channel:hover,
-.channel[aria-pressed="true"] {
-  color: var(--ink);
-  background: var(--selection);
-}
-.profile {
-  margin-top: auto;
-  font-size: 13px;
-  padding-bottom: 4px;
-  font-weight: 540;
-}
-.profile .avatar {
-  font-size: 14px;
-  background: #d6f4e3;
-  color: #1b6744;
-}
-.chat-title {
-  min-height: 64px;
-  padding: 10px 18px;
-  border-bottom: 1px solid var(--line);
-}
-.chat-title strong {
-  font-size: 15px;
-  font-weight: 620;
-}
-.chat-title small {
-  display: block;
-  color: var(--quiet);
-  font-size: 12px;
-}
-.group-mark {
-  background: #e5edff;
-  color: #174586;
-  border-radius: 14px;
-  display: grid;
-  place-items: center;
-  width: 38px;
-  height: 38px;
-  font-size: 19px;
-  flex: none;
-}
-.demo-tag {
-  margin-left: auto;
-  font-size: 11px;
-  padding: 4px 9px;
-  border-radius: 20px;
-  color: var(--quiet);
-  background: var(--soft);
-}
-.thread {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  padding: 15px 18px;
-}
-.note {
-  align-items: flex-start;
-  gap: 10px;
-}
-.note > .avatar {
-  margin-top: 2px;
-  flex: none;
-  width: 32px;
-  height: 32px;
-  font-size: 14px;
-  background: #dce7ff;
-  color: #2759bf;
-}
-.note:nth-child(2) > .avatar {
-  background: #ffead7;
-  color: #954122;
-}
-.note:last-child > .avatar {
-  background: #164ce9;
-  color: white;
-}
-.note .lem {
-  font-size: 15px;
-}
-.bubble {
-  position: relative;
-  max-width: 92%;
-  background: var(--soft);
-  border-radius: 5px 18px 18px 18px;
-  padding: 10px 14px 11px;
-  overflow-wrap: anywhere;
-  transition: box-shadow 0.25s;
-}
-.note.active .bubble {
-  box-shadow: 0 0 0 1.5px #618aff;
-}
-.sender {
-  justify-content: space-between;
-  font-weight: 590;
-  color: var(--accent-text);
-  font-size: 13px;
-  margin-bottom: 4px;
-  gap: 18px;
-}
-.sender time {
-  font-weight: 420;
-  color: var(--quiet);
-  font-size: 11px;
-}
-.bodycopy {
-  margin: 0;
-  max-width: 44ch;
-}
-.operation {
-  font-size: 13px;
-  font-weight: 570;
-  justify-content: center;
-  min-height: 34px;
-  padding: 6px 12px;
-  margin-top: 9px;
-  border-radius: 11px;
-  color: var(--accent-text);
-  background: var(--sheet);
-  box-shadow: 0 1px 3px #1225590d;
-  border: 1px solid var(--line);
-}
-.operation:hover,
-.back:hover {
-  background: var(--selection);
-}
-.operation[aria-pressed="true"] {
-  background: #dff7e9;
-  color: #067346;
-  border-color: transparent;
-}
-.operation svg {
-  width: 15px;
-  height: 15px;
-}
-.response {
-  color: var(--quiet);
-  font-size: 13px;
-  margin: 8px 0 0;
-  max-width: 42ch;
-}
-.response:empty,
-.outbox:empty {
-  display: none;
-}
-.outbox {
-  max-height: 110px;
-  overflow: auto;
-  padding: 0 18px;
-  overflow-wrap: anywhere;
-}
-.outbox p {
-  padding: 9px 14px;
-  margin: 0 0 8px auto;
-  width: fit-content;
-  max-width: 83%;
-  background: #164ce9;
-  color: #fff;
-  border-radius: 17px 17px 4px 17px;
-}
-.compose {
-  padding: 10px 14px 14px;
-  gap: 8px;
-}
-.compose input {
-  width: 0;
-  flex: 1;
-  min-height: 44px;
-  background: var(--soft);
-  border: none;
-  border-radius: 22px;
-  font: inherit;
-  color: inherit;
-  padding: 0 16px;
-}
-.compose input:focus {
-  outline: 2px solid #719bff;
-}
-.compose button {
-  width: 44px;
-  height: 44px;
-  border-radius: 50%;
-  color: #fff;
-  background: var(--accent);
-  font-size: 20px;
-}
-.compose button:disabled {
-  cursor: default;
-  color: var(--quiet);
-  background: var(--soft);
-}
-.compose svg {
-  rotate: -90deg;
-}
+.demo-caption button {color:var(--accent-text);min-height:44px;font-weight:530}
+.demo-caption button:hover {text-decoration:underline;text-underline-offset:4px}
+.back { display:inline-flex; align-items:center; }
 .back {
   margin: 18px auto 0;
   justify-content: center;
@@ -1136,59 +891,53 @@ main {
     --accent-text: #9bb8ff;
   }
 }
-@media (max-width: 650px) {
-  .app {
-    width: min(98%, 430px);
-    display: block;
-    border-radius: 22px;
-  }
-  .side {
-    display: none;
-  }
-  .thread {
-    padding: 12px;
-    gap: 11px;
-  }
-  .note {
-    gap: 7px;
-  }
-  .note > .avatar {
-    width: 26px;
-    height: 26px;
-    font-size: 12px;
-  }
-  .bubble {
-    padding: 10px 12px;
-  }
-  .operation {
-    min-height: 44px;
-  }
-  .chat-title {
-    padding: 9px 12px;
-  }
-  .chat-title strong {
-    font-size: 14px;
-  }
-  .compose input {
-    font-size: 16px;
-  }
-  #showcase {
-    padding: 22px 0 40px;
-  }
-  #showcase h2 {
-    margin-bottom: 20px;
-  }
+#workday {
+  margin:clamp(98px,11vw,160px) auto clamp(110px,12vw,175px);
+  width:min(1040px,87%);
+  display:grid;
+  align-items:center;
+  grid-template-columns:1fr 1.12fr;
+  gap:9%;
 }
-@media (max-width: 359px) {
-  .demo-tag {
-    display: none;
-  }
-  .note > .avatar {
-    display: none;
-  }
-  .bubble {
-    max-width: 100%;
-  }
+#workday h2 {margin:0 0 28px;font-size:clamp(34px,3.65vw,52px)}
+#workday details {padding:4px 0}
+#workday details:first-of-type {border-top:1px solid var(--line)}
+#workday summary {
+  display:flex;gap:16px;align-items:baseline;cursor:pointer;
+  padding:19px 0;list-style:none;letter-spacing:-.036em;
+  font-size:clamp(18px,1.7vw,24px);font-weight:530;line-height:1.15;
+}
+#workday summary::-webkit-details-marker {display:none}
+#workday summary time {color:var(--quiet);font-size:.8em;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+#workday summary:hover, #workday [open] time {color:var(--accent-text)}
+#workday p {margin:-4px 0 24px;color:var(--quiet);font-size:clamp(16px,1.34vw,19px);letter-spacing:-.02em;line-height:1.5;text-wrap:pretty}
+.almanac {
+  display:grid;place-content:center;position:relative;
+  width:100%;aspect-ratio:1;background:#fff3d4;color:#282016;
+  border-radius:50%;transition:background .45s,color .45s;
+  font-weight:520;line-height:1;letter-spacing:-.085em;
+  font-size:min(9.5vw,116px);font-variant-numeric:tabular-nums;
+}
+.almanac > svg {position:absolute}
+.almanac .sky {width:23%;height:23%;top:12%;left:38.5%;color:#ffa41d}
+.almanac .lem {width:16%;height:16%;bottom:15%;left:42%}
+.almanac .moon {display:none}
+.almanac[data-hour="1"] {background:#cbf7e1;color:#104a35}
+.almanac[data-hour="1"] .sky {color:#12b37a}
+.almanac[data-hour="2"] {background:#1949e6;color:white}
+.almanac[data-hour="2"] .sun {display:none}
+.almanac[data-hour="2"] .moon {display:block;color:#ffe294}
+.almanac[data-hour="2"] .lem path:last-child {fill:#1949e6}
+@media(max-width:710px) {
+  .app {border-radius:16px}
+  #showcase {width:100%}
+  .scenarios {margin:20px auto;gap:4px}
+  #chat-frame {height:clamp(460px, 70svh, 610px)}
+  .scenarios button {padding:0 clamp(8px,3.3vw,16px);font-size:clamp(13px,3.5vw,16px);gap:5px}
+  .demo-caption {max-width:28em;font-size:13px;padding:0 14px}
+  #workday {grid-template-columns:1fr;gap:36px;margin-block:26px 84px}
+  .almanac {width:min(75%,300px);justify-self:center;font-size:min(15.6vw,74px)}
+  #workday h2 {text-align:center}
 }
 #track {
   overflow-anchor: none;
@@ -1202,6 +951,156 @@ main {
 #showcase {
   overflow-anchor: none;
 }
+/* The site and the embedded demo share a scroll container. */
+.close:hover {background:var(--selection);}
+
+.skip { position:fixed; z-index:9; left:12px; top:12px; translate:0 -160%; }
+.skip:focus { translate:0; }
+#showcase h2 { text-wrap: balance; }
+#server-space, #questions,footer { margin-inline:clamp(16px,3.5vw,50px); }
+#server-space {
+  isolation:isolate;
+  display:grid;
+  grid-template-columns: 1.12fr 1fr;
+  position:relative;
+  overflow:hidden;
+  background:#1344dd;
+  border-radius:clamp(24px,3vw,44px);
+  color:white;
+  align-items:center;
+  padding:0 4% 0 7%;
+}
+#server-space h2, #questions h2 {
+  font-weight:555;
+  font-size:clamp(36px,4.55vw,64px);
+  line-height:1.04;
+  letter-spacing:-.055em;
+  margin:0;
+  text-wrap:balance;
+}
+h2[tabindex]:focus-visible { outline: 2px solid currentColor; outline-offset: 5px; border-radius:6px; }
+.server-copy { z-index:1; padding:clamp(64px,8vw,126px) 0 clamp(100px,11vw,160px); }
+.server-copy p, .qa-intro p {
+  font-size:clamp(16px,1.38vw,20px);
+  line-height:1.45;
+  letter-spacing:-.021em;
+  margin:24px 0 0;
+  max-width: 23em;
+  text-wrap:pretty;
+}
+.server-links { display:flex; gap:10px; margin-top:32px; flex-wrap:wrap; }
+.server-links .pill { min-height:50px; }
+.guide { background:white; color:#133cc2; }
+.guide svg,.text-link svg,.bottom-links svg { rotate:-45deg; }
+.specs { background:#0735bd; color:white; }
+.specs:hover { background:#062d9e; }
+#server-space :focus-visible { outline-color:white; }
+.landscape { position:absolute; bottom:-1px; left:0; right:0; pointer-events:none; }
+.landscape svg,.server-art svg { display:block; width:100%; height:auto; }
+.server-art { width:100%; align-self:end; position:relative; z-index:1; border-radius:32px; touch-action:manipulation; }
+.server-art:active { transform:none; }
+.server-art:focus-visible { outline-offset:-6px; }
+#server-space, #questions { scroll-margin-top:24px; }
+.heart { opacity:0; transform-origin:center; transform-box:fill-box; }
+.server-art.happy .heart { opacity:1; }
+@media(prefers-reduced-motion:no-preference) {
+  .happy .heart { animation: greeting .34s steps(5,end) both; }
+  .happy .lights { animation: blink .64s steps(2) 2; }
+  @keyframes greeting { from { scale:.25; translate:0 6px; } 75% {scale:1.08;} to {scale:1; translate:0;} }
+  @keyframes blink { 50% { opacity:0; } }
+  .server-art:hover .sentinel { filter: drop-shadow(0 1px 0 #90bfff); }
+  details[open] p { animation:enter .18s ease-out; }
+}
+#questions {
+  display:grid;
+  grid-template-columns: 42% 1fr;
+  padding:clamp(90px,10.5vw,154px) 7%;
+  gap:4%;
+}
+#questions h2 { font-size:clamp(32px,3.6vw,52px); }
+.qa-intro p { color:var(--quiet); margin:22px 0 0; font-size:17px; }
+.text-link,.bottom-links a { display:inline-flex; align-items:center; gap:4px; min-height:44px; }
+.text-link { color:var(--accent-text); font-size:17px; font-weight:540; }
+.text-link svg,.bottom-links svg { transition:translate .22s ease; }
+.text-link:hover svg,.bottom-links a:hover svg { translate:2px -2px; }
+.text-link:hover,.bottom-links a:hover { text-decoration:underline; text-underline-offset:4px; }
+.answers details { padding:0; }
+.answers summary {
+  font-size:clamp(18px,1.6vw,23px); letter-spacing:-.034em; font-weight:535; line-height:1.25;
+  display:flex; align-items:center; justify-content:space-between; gap:12px;
+  padding:24px 0; list-style:none;
+}
+.answers details:first-child { margin-top:-17px; }
+.answers summary::-webkit-details-marker { display:none; }
+.answers summary:hover { color:var(--accent-text); }
+.answers summary::after {
+  content:""; width:18px; height:18px; flex:none;
+  background:linear-gradient(currentColor,currentColor) center/100% 2px no-repeat,
+    linear-gradient(currentColor,currentColor) center/2px 100% no-repeat;
+  transition:rotate .18s;
+}
+.answers details[open] summary::after { background-size:100% 2px, 0 0; rotate:180deg; }
+.answers p { margin:-8px 32px 24px 0; font-size:clamp(16px,1.25vw,18px); line-height:1.5; letter-spacing:-.016em; }
+.answers .text-link { margin:-16px 0 16px; font-size:16px; }
+footer,.bottom-links { display:flex; align-items:center; gap:clamp(18px,2vw,32px); }
+footer { border-top:1px solid var(--line); padding:34px 0; justify-content:space-between; }
+footer .back { margin:0; font-size:15px; gap:6px; color:var(--ink); background:var(--soft); }
+.bottom-links { color:var(--quiet); }
+.bottom-links a:hover, .logo:hover { color:var(--accent-text); }
+@media(max-width:1050px) {
+  #server-space { padding-inline:5% 2%; }
+  .server-links .pill { padding-inline:14px; font-size:14px; min-height:46px; }
+  #questions { padding-inline:4%; }
+  .right .pill { padding-inline:12px;font-size:13px; }
+  nav { font-size:14px; gap:16px; }
+}
+@media(max-width:900px) {
+  .right .outline { display:none; }
+  .server-links { gap:8px; }
+  .server-copy p { margin-top:16px; }
+  .server-links .pill { padding-inline:12px; }
+}
+@media(max-width:710px) {
+  header { min-height:66px; margin-right:10px; }
+  .right .pill { font-size:12px; padding:0 11px; }
+  #server-space { padding:0; grid-template-columns:100%; }
+  .server-copy { padding:54px 22px 0; text-align:center; }
+  .server-copy p { margin:18px auto 0; }
+  .server-links { margin-top:24px; justify-content:center; }
+  .server-art { margin:24px auto 0; width:min(87%,380px); }
+  .landscape { left:-136%; right:-36%; }
+  #questions { grid-template-columns:100%; gap:38px; padding:80px 10px 72px; }
+  .qa-intro { display:contents; }
+  .qa-intro p { display:none; }
+  .qa-intro .text-link { grid-row:3; justify-self:start; margin-top:-18px; }
+  .answers details:first-child { margin-top:0; }
+  .answers { grid-row:2; }
+  .answers summary { padding:21px 0; }
+  .answers p { margin-right:12px; }
+  footer { display:grid; grid-template-columns:1fr auto; gap:12px; padding:22px 0; }
+  .bottom-links { grid-row:2; grid-column:1/-1; flex-wrap:wrap; column-gap:18px; row-gap:0; font-size:14px; }
+  .hero { padding-top:clamp(44px,8svh,92px); }
+  #showcase { padding:34px 10px 72px; }
+  #showcase h2 { width:12em; max-width:100%; }
+}
+@media(max-width:480px) {
+  .server-copy { padding:40px 18px 0; }
+  #server-space h2 { font-size:clamp(28px,8.7vw,39px); }
+  .server-links .pill { min-height:46px; padding-inline:12px; font-size:14px; }
+  .server-links { gap:7px; }
+  .server-art { margin-top:12px; }
+  .deck { padding-top:6.5em; }
+  #questions { gap:22px; }
+  .qa-intro .text-link { margin-top:0; }
+}
+@media(max-width:375px) {
+  .scenarios button {padding-inline:8px; gap:4px; font-size:13px}
+  .right .pill { font-size:11px;padding:0 8px; }
+  .server-links .pill { width:100%; }
+  .bottom-links { font-size:13px; column-gap:10px; }
+}
+@media(prefers-color-scheme:dark) { :root {color-scheme:dark;} }
+
 </style>
 </head>
 <body>
@@ -1215,10 +1114,11 @@ main {
 </defs>
 </svg>
 <div id="track"><main>
+<a class="skip pill blue" href="#headline">Перейти к демо</a>
 <header>
 <button type="button" class="logo" aria-label="Лем, кивни" id="brand"><svg aria-hidden="true" class="lem" viewBox="-3 -3 40 40" fill="currentColor" shape-rendering="crispEdges"><path d="M0 10h15v7h-15ZM0 17h16v1h-16ZM0 18h31v1h-31ZM0 19h33v2h-33ZM0 21h34v5h-34ZM1 26h32v2h-32ZM3 28h28v1h-28ZM4 29h5v5h-5ZM23 29h5v5h-5Z"/><path d="M3 1h10v1h-10ZM1 2h14v1h-14ZM0 3h16v9h-16ZM1 12h14v1h-14ZM3 13h10v1h-10Z"/><path fill="#fff" d="M5 6h3v4h-3ZM11 6h3v4h-3Z"/></svg> Lemma</button>
-<nav aria-label="О продукте"><button data-demo="0">Возможности</button><button data-open="install">Свой сервер</button><button data-open="faq">Вопросы</button></nav>
-<div class="right"><a class="pill outline" href="https://github.com/lemma-chat/lemma" target="_blank" rel="noopener"><svg aria-hidden="true" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M12 .5C5.7.5.5 5.7.5 12c0 5.1 3.3 9.4 7.9 10.9.6.1.8-.3.8-.6v-2c-3.2.7-3.9-1.5-3.9-1.5-.5-1.3-1.3-1.7-1.3-1.7-1-.7.1-.7.1-.7 1.2.1 1.8 1.2 1.8 1.2 1 1.8 2.8 1.3 3.5 1 .1-.8.4-1.3.7-1.6-2.6-.3-5.3-1.3-5.3-5.7 0-1.3.5-2.3 1.2-3.1-.1-.3-.5-1.5.1-3.2 0 0 1-.3 3.3 1.2a11.5 11.5 0 0 1 6 0C17.3 4.7 18.3 5 18.3 5c.7 1.7.2 2.9.1 3.2.8.8 1.2 1.9 1.2 3.1 0 4.4-2.7 5.4-5.3 5.7.4.4.8 1.1.8 2.2v3.3c0 .3.2.7.8.6A11.5 11.5 0 0 0 23.5 12C23.5 5.7 18.3.5 12 .5Z"/></svg> GitHub</a><a class="pill blue" href="https://t.me/levpavloff" target="_blank" rel="noopener">Обсудить внедрение</a><button class="menu" aria-label="Открыть меню" aria-expanded="false"><svg viewBox="0 0 20 20"><path d="M2 6h16M2 14h16" stroke="currentColor" stroke-width="1.7"/></svg></button></div>
+<nav id="site-nav" aria-label="О продукте"><button data-demo="0">Возможности</button><button data-target="server-heading">Свой сервер</button><button data-target="qa-heading">Вопросы</button></nav>
+<div class="right"><a class="pill outline" href="https://github.com/lemma-chat/lemma" target="_blank" rel="noopener"><svg aria-hidden="true" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M12 .5C5.7.5.5 5.7.5 12c0 5.1 3.3 9.4 7.9 10.9.6.1.8-.3.8-.6v-2c-3.2.7-3.9-1.5-3.9-1.5-.5-1.3-1.3-1.7-1.3-1.7-1-.7.1-.7.1-.7 1.2.1 1.8 1.2 1.8 1.2 1 1.8 2.8 1.3 3.5 1 .1-.8.4-1.3.7-1.6-2.6-.3-5.3-1.3-5.3-5.7 0-1.3.5-2.3 1.2-3.1-.1-.3-.5-1.5.1-3.2 0 0 1-.3 3.3 1.2a11.5 11.5 0 0 1 6 0C17.3 4.7 18.3 5 18.3 5c.7 1.7.2 2.9.1 3.2.8.8 1.2 1.9 1.2 3.1 0 4.4-2.7 5.4-5.3 5.7.4.4.8 1.1.8 2.2v3.3c0 .3.2.7.8.6A11.5 11.5 0 0 0 23.5 12C23.5 5.7 18.3.5 12 .5Z"/></svg> GitHub</a><a class="pill blue" href="https://t.me/levpavloff" target="_blank" rel="noopener">Обсудить внедрение</a><button class="menu" aria-controls="site-nav" aria-label="Открыть меню" aria-expanded="false"><svg viewBox="0 0 20 20"><path d="M2 6h16M2 14h16" stroke="currentColor" stroke-width="1.7"/></svg></button></div>
 </header>
 <section class="hero" data-enter>
 <h1>
@@ -1226,7 +1126,7 @@ main {
 <span class="line">В чате можно <span><button class="term" data-demo="0"><svg aria-hidden="true" fill="none" stroke="#e69b00" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><use href="#chat"/></svg> согласовать смену</button>,</span></span>
 <span class="line"><button class="term" data-demo="1"><svg aria-hidden="true" fill="none" stroke="#0ab575" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><use href="#check"/></svg> поставить задачу</button> и <span><button class="term" data-demo="2"><svg aria-hidden="true" class="lem" viewBox="-3 -3 40 40" fill="currentColor" shape-rendering="crispEdges"><path d="M0 10h15v7h-15ZM0 17h16v1h-16ZM0 18h31v1h-31ZM0 19h33v2h-33ZM0 21h34v5h-34ZM1 26h32v2h-32ZM3 28h28v1h-28ZM4 29h5v5h-5ZM23 29h5v5h-5Z"/><path d="M3 1h10v1h-10ZM1 2h14v1h-14ZM0 3h16v9h-16ZM1 12h14v1h-14ZM3 13h10v1h-10Z"/><path fill="#fff" d="M5 6h3v4h-3ZM11 6h3v4h-3Z"/></svg> спросить ИИ</button><span class="blue-text">.</span></span></span>
 </h1>
-<div class="actions"><button class="pill blue" data-demo="0">Смотреть демо <svg aria-hidden="true" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><use href="#arrow"/></svg></button><button class="pill gray" data-open="install"><svg aria-hidden="true" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><use href="#server"/></svg> Установить у себя</button></div>
+<div class="actions"><button class="pill blue" data-demo="0">Открыть демо <svg aria-hidden="true" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><use href="#arrow"/></svg></button><button class="pill gray" data-target="server-heading"><svg aria-hidden="true" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><use href="#server"/></svg> Установить у себя</button></div>
 <div class="deck">
 <button class="tile dark" data-demo="0"><span class="row mini">Инструкторы<span>Пятница</span></span><span class="time">18:00</span><span class="big">Кто подменит<br>меня в зале?</span><span class="slot"><svg aria-hidden="true" fill="none" stroke="#0ab575" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><use href="#check"/></svg> Я могу выйти</span><span class="person"><span class="avatar">А</span>Анна Смирнова</span></button>
 <button class="tile" data-demo="1"><span class="row mini">Задача<span class="badge">В работе</span></span><span class="big">Обновить<br>расписание<br>бассейна</span><span class="person"><span class="avatar">М</span>Миша Волков</span><span class="row foot">Сегодня, до 12:00 <svg aria-hidden="true" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><use href="#arrow"/></svg></span></button>
@@ -1234,37 +1134,174 @@ main {
 </div>
 <button id="hold" aria-label="Приостановить смену примеров"></button></section>
 <section id="showcase" aria-labelledby="headline">
-<h2 id="headline">Попробуйте прямо в чате</h2>
+<h2 id="headline" tabindex="-1">Напишите в чат клуба</h2>
+<div class="scenarios" role="group" aria-label="Выберите пример">
+  <button data-room="0" aria-pressed="true"><svg aria-hidden="true" fill="none" stroke="#e69b00" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><use href="#chat"/></svg>Смена</button>
+  <button data-room="1" aria-pressed="false"><svg aria-hidden="true" fill="none" stroke="#0ab575" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><use href="#check"/></svg>Задача</button>
+  <button data-room="2" aria-pressed="false"><svg aria-hidden="true" class="lem" viewBox="-3 -3 40 40" fill="currentColor" shape-rendering="crispEdges"><path d="M0 10h15v7h-15ZM0 17h16v1h-16ZM0 18h31v1h-31ZM0 19h33v2h-33ZM0 21h34v5h-34ZM1 26h32v2h-32ZM3 28h28v1h-28ZM4 29h5v5h-5ZM23 29h5v5h-5Z"/><path d="M3 1h10v1h-10ZM1 2h14v1h-14ZM0 3h16v9h-16ZM1 12h14v1h-14ZM3 13h10v1h-10Z"/><path fill="#fff" d="M5 6h3v4h-3ZM11 6h3v4h-3Z"/></svg>Спросить Лема</button>
+</div>
 <div class="app">
-<aside class="side" aria-label="Сценарии демо">
-<div class="team"><svg aria-hidden="true" class="lem" viewBox="-3 -3 40 40" fill="currentColor" shape-rendering="crispEdges"><path d="M0 10h15v7h-15ZM0 17h16v1h-16ZM0 18h31v1h-31ZM0 19h33v2h-33ZM0 21h34v5h-34ZM1 26h32v2h-32ZM3 28h28v1h-28ZM4 29h5v5h-5ZM23 29h5v5h-5Z"/><path d="M3 1h10v1h-10ZM1 2h14v1h-14ZM0 3h16v9h-16ZM1 12h14v1h-14ZM3 13h10v1h-10Z"/><path fill="#fff" d="M5 6h3v4h-3ZM11 6h3v4h-3Z"/></svg> Спортклуб</div>
-<div class="section-name">В этом чате</div>
-<button class="channel" data-jump="0"><svg aria-hidden="true" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><use href="#chat"/></svg> Смены</button>
-<button class="channel" data-jump="1"><svg aria-hidden="true" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><use href="#check"/></svg> Задачи</button>
-<button class="channel" data-jump="2"><svg aria-hidden="true" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><use href="#doc"/></svg> База знаний</button>
-<div class="profile"><span class="avatar">А</span>Анна Смирнова</div>
-</aside>
-<div class="chat">
-<div class="chat-title"><span class="group-mark"><svg aria-hidden="true" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><use href="#chat"/></svg></span><div><strong>Инструкторы · зал</strong><small>9 участников · 4 в сети</small></div><span class="demo-tag">Демо</span></div>
-<div class="thread">
-<article class="note"><span class="avatar">К</span><div class="bubble">
-<div class="sender">Катя Орлова<time>09:41</time></div>
-<p class="bodycopy"></p><button class="operation"></button><p class="response" aria-live="polite"></p></div></article>
-<article class="note"><span class="avatar">М</span><div class="bubble">
-<div class="sender">Миша Волков<time>09:43</time></div>
-<p class="bodycopy"></p><button class="operation"></button><p class="response" aria-live="polite"></p></div></article>
-<article class="note"><span class="avatar"><svg aria-hidden="true" class="lem" viewBox="-3 -3 40 40" fill="currentColor" shape-rendering="crispEdges"><path d="M0 10h15v7h-15ZM0 17h16v1h-16ZM0 18h31v1h-31ZM0 19h33v2h-33ZM0 21h34v5h-34ZM1 26h32v2h-32ZM3 28h28v1h-28ZM4 29h5v5h-5ZM23 29h5v5h-5Z"/><path d="M3 1h10v1h-10ZM1 2h14v1h-14ZM0 3h16v9h-16ZM1 12h14v1h-14ZM3 13h10v1h-10Z"/><path fill="#fff" d="M5 6h3v4h-3ZM11 6h3v4h-3Z"/></svg></span><div class="bubble">
-<div class="sender">Лем · ИИ-агент<time>09:46</time></div>
-<p class="bodycopy"></p><button class="operation"></button><p class="response" aria-live="polite"></p></div></article>
+  <iframe id="chat-frame" title="Демо чата спортивного клуба" aria-describedby="demo-note"></iframe>
 </div>
-<div class="outbox" role="log" aria-label="Сообщения демо"></div>
-<form class="compose"><input aria-label="Сообщение в демо. Видно только вам" maxlength="500" autocomplete="off" placeholder="Сообщение в демо"><button aria-label="Отправить в демо" disabled><svg aria-hidden="true" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><use href="#arrow"/></svg></button></form>
-</div>
-</div>
-<button class="back"><svg aria-hidden="true" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><use href="#arrow"/></svg> К началу</button>
+<div class="demo-caption"><span id="demo-note">Демо работает в этой вкладке. Лем отвечает по сценарию.</span>
+<button id="reset-demo">Начать заново</button></div>
 </section>
+<section id="workday" aria-labelledby="day-heading">
+  <div class="almanac" aria-hidden="true" data-hour="0">
+    <svg class="sky" viewBox="0 0 40 40" fill="currentColor" shape-rendering="crispEdges">
+      <g class="sun">
+        <path d="M16 11h8v2h3v3h2v8h-2v3h-3v2h-8v-2h-3v-3h-2v-8h2v-3h3zM18 2h4v6h-4zM18 32h4v6h-4zM2 18h6v4H2zM32 18h6v4h-6zM6 6h4v2h2v4H8v-2H6zM30 6h4v4h-2v2h-4V8h2zM8 28h4v4h-2v2H6v-4h2zM28 28h4v2h2v4h-4v-2h-2z"/>
+      </g>
+      <path class="moon" d="M19 5h-6v2H9v3H6v5H4v10h2v4h3v3h4v2h12v-2h4v-3h3v-4h2v-3h-4v2h-9v-2h-4v-4h-2v-8h2V7h2zM29 4h2v4h4v2h-4v4h-2v-4h-4V8h4z"/>
+    </svg>
+    <span>08:00</span><svg aria-hidden="true" class="lem" viewBox="-3 -3 40 40" fill="currentColor" shape-rendering="crispEdges"><path d="M0 10h15v7h-15ZM0 17h16v1h-16ZM0 18h31v1h-31ZM0 19h33v2h-33ZM0 21h34v5h-34ZM1 26h32v2h-32ZM3 28h28v1h-28ZM4 29h5v5h-5ZM23 29h5v5h-5Z"/><path d="M3 1h10v1h-10ZM1 2h14v1h-14ZM0 3h16v9h-16ZM1 12h14v1h-14ZM3 13h10v1h-10Z"/><path fill="#fff" d="M5 6h3v4h-3ZM11 6h3v4h-3Z"/></svg>
+  </div>
+  <div>
+    <h2 id="day-heading">Один день в клубе</h2>
+    <details name="day" open>
+      <summary><time>08:00</time>Кто сегодня за старшего?</summary>
+      <p>Старший тренер в отпуске. В профиле видно, кто его заменяет. А если вопрос ко всему залу, упомяните отдел в чате. Уведомление получат сотрудники отдела.</p>
+    </details>
+    <details name="day">
+      <summary><time>13:00</time>Когда соберёмся?</summary>
+      <p>Запустите опрос в чате. Тренеры смогут выбрать время между занятиями. Голосование можно сделать открытым или анонимным. Тем, кто ещё не проголосовал, можно напомнить одним нажатием.</p>
+    </details>
+    <details name="day">
+      <summary><time>21:00</time>Всё готово к утру?</summary>
+      <p>Превратите сообщение в задачу, назначьте ответственного и добавьте список дел. А если нужно напомнить только себе, выберите время прямо у сообщения.</p>
+    </details>
+  </div>
+</section>
+<section id="server-space" aria-labelledby="server-heading">
+  <div class="server-copy">
+    <h2 id="server-heading" tabindex="-1">Ваш чат<br>на вашем сервере</h2>
+    <p>Разверните Lemma через Docker Compose. Вы решаете, где хранить переписку и файлы, кому дать доступ и когда делать резервные копии.</p>
+    <div class="server-links">
+      <a class="pill guide" href="https://github.com/lemma-chat/lemma/blob/main/docs/install.md" target="_blank" rel="noopener">Как установить <svg aria-hidden="true" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><use href="#arrow"/></svg></a>
+      <button class="pill specs" data-open="install">Что понадобится?</button>
+    </div>
+  </div>
+  <div class="landscape" aria-hidden="true">
+    <svg viewBox="0 0 340 46" preserveAspectRatio="none" shape-rendering="crispEdges">
+      <defs>
+        <path id="pine" d="M5 0h1v3h1v2h1v2h1v2H7v1h1v2h1v2h1v2H8v1h1v2h1v2h1v2H6v3H5v-3H0v-2h1v-2h1v-2h1v-1H1v-2h1v-2h1v-2h1V9H2V7h1V5h1V3h1Z"/>
+        <path id="grove" d="M0 20h3v-3h3v-2h4v-2h5v2h3v2h3v-1h4v-2h3v-1h5v2h2v2h4v3h3v5H0z"/>
+      </defs>
+      <path fill="#396cff" d="M0 19h6v-2h6v-1h10v2h7v2h9v3h5v1h12v2h20v2h28v-2h14v-2h10v-2h15v-2h7v-2h5v-2h5v-2h7v-2h6v-2h12v2h8v2h5v1h6v2h6v2h22v3h28v-6h13v2h12v-2h8v-2h8v-2h7v-2h6V8h6V6h10v2h4v2h7v36H0Z"/>
+      <g fill="#2858e5"><use href="#pine" x="6" y="10"/><use href="#pine" x="18" y="14"/><use href="#pine" x="121" y="17"/><use href="#pine" x="133" y="14"/><use href="#pine" x="142" y="11"/><use href="#pine" x="167" y="9"/><use href="#pine" x="176" y="4"/><use href="#pine" x="186" y="12"/><use href="#pine" x="286" y="7"/><use href="#pine" x="297" y="14"/><use href="#pine" x="316" y="8"/><use href="#pine" x="329" y="2"/>
+      <path d="M0 23h13v2h13v1h7v2h10v2h16v2h27v2h33v-2h21v-3h12v-3h12v-2h19v1h19v3h32v-2h51v-2h20v-2h13v-2h22v26H0z"/></g>
+      <g fill="#123ec2"><use href="#pine" x="-2" y="12"/><use href="#pine" x="13" y="18"/><use href="#pine" x="155" y="19"/><use href="#pine" x="170" y="15"/><use href="#pine" x="196" y="10"/><use href="#pine" x="306" y="13"/><use href="#pine" x="324" y="7"/><use href="#pine" x="334" y="15"/>
+      <path d="M0 30h19v2h13v2h11v1h15v2h22v2h34v-2h16v-1h12v-2h25v-1h14v-3h25v2h75v-2h17v1h11v-2h18v-3h13v20H0Z"/></g>
+      <g fill="#092fa1"><use href="#grove" x="-22" y="14"/><use href="#grove" x="4" y="21"/><use href="#grove" x="129" y="26"/><use href="#grove" x="158" y="21"/><use href="#grove" x="277" y="21"/><use href="#grove" x="306" y="13"/>
+      <path d="M0 34h13v3h9v2h20v1h21v2h43v-1h47v-2h20v-1h19v-1h99v1h16v-1h17v-3h16v12H0Z"/></g>
+      <path fill="#061f79" d="M0 39h12v2h8v1h9v2h34v2H0ZM112 46v-2h25v-1h24v-2h35v-1h90v2h23v-1h17v-2h14v7Z"/>
+      <path fill="#739aff" d="M8 37h1v1H8zm9 3h2v1h-2zm16-3h1v1h-1zm12 6h2v1h-2zm76-3h2v1h-2zm17 2h1v1h-1zm29-5h2v1h-2zm10 2h1v1h-1zm122-3h2v1h-2zm17-3h1v1h-1zm8 3h2v1h-2z"/>
+    </svg>
+  </div>
+  <button type="button" class="server-art" aria-label="Поприветствовать Лема">
+    <svg viewBox="0 0 156 148" shape-rendering="crispEdges" aria-hidden="true">
+      <defs>
+        <path id="star" d="M2 0h1v2h2v1H3v2H2V3H0V2h2Z"/>
+        <path id="cloud" d="M0 10h3V8h3V6h6V4h3V2h3V0h8v2h3v2h2v3h6v2h3v2h5v1H0Z"/>
+        <g id="unit">
+          <path fill="#061e78" d="M1 2h2V0h65v1h4v1h4v1h4v1h4v1h4v2h1v16h-3v1h-4v1h-4v1h-4v1h-4v1H2v-2H0V3h1Z"/>
+          <path fill="#8faeff" d="M69 3h3v1h4v1h4v1h4v1h3v14h-3v1h-4v1h-4v1h-4v1h-3z"/>
+          <path fill="#577dec" d="M72 8h2v11h-2zm4 1h2v9h-2zm4 1h2v7h-2zm4 0h1v6h-1z"/>
+          <path fill="#f8fcff" d="M3 2h63v1h2v20h-1v2H3v-1H2V3h1Z"/>
+          <path fill="#c5dcff" d="M3 22h63v-1h2v4h-1v1H3v-1H2v-4h1Z"/>
+          <path fill="#dae9ff" d="M6 6h42v1h1v11H6z"/>
+          <path fill="#09266b" d="M6 7h42v10H6Z"/>
+          <path fill="#4c70cd" d="M8 9h3v6H8zm5 0h3v6h-3zm5 0h3v6h-3zm5 0h3v6h-3zm5 0h3v6h-3zm5 0h3v6h-3zm5 0h3v6h-3zm5 0h3v6h-3Z"/>
+          <path fill="#adc8ff" d="M8 9h3v1H8zm5 0h3v1h-3zm5 0h3v1h-3zm5 0h3v1h-3zm5 0h3v1h-3zm5 0h3v1h-3zm5 0h3v1h-3zm5 0h3v1h-3Z"/>
+          <path fill="#143682" d="M53 9h11v6H53Z"/>
+          <path fill="#b3ccf5" d="M53 17h6v1h-6zm8 0h3v1h-3z"/>
+          <path fill="#3de0ac" d="M54 10h4v4h-4Z"/>
+        </g>
+      </defs>
+      <g fill="#81abff"><use href="#cloud" x="0" y="48"/><use href="#cloud" x="117" y="27"/><path d="M7 62h14v1H7zm16 0h5v1h-5zm121-21h14v1h-14z"/></g>
+      <g fill="#aacbff"><path d="M12 54h3v-2h3v-2h8v1h-7v2h-3v2h-4zm117-21h3v-2h3v-2h8v1h-7v2h-3v2h-4Z"/></g>
+      <g fill="white"><use href="#star" x="24" y="26"/><use href="#star" x="108" y="49"/><use href="#star" x="128" y="68"/><use href="#star" x="46" y="13"/><use href="#star" x="8" y="82"/>
+      <path d="M7 34h1v1H7zm45 3h1v1h-1zm28-29h2v2h-2zm23 16h1v1h-1zm35-9h2v2h-2zm5 42h1v1h-1zM31 72h1v1h-1zm-14 29h2v2h-2zm-1-83h1v1h-1z"/></g>
+      <path fill="#061a65" d="M17 139h8v-2h9v-2h89v1h10v2h9v3h-7v1h-14v1H32v-1H17Z"/>
+      <path fill="#071c6b" d="M41 73h76v60H41ZM43 132h10v8H43zm45 0h10v8H88zm22-3h7v7h-7z"/>
+      <use href="#unit" x="36" y="109"/><use href="#unit" x="36" y="79"/>
+      <path fill="#ffb936" d="M95 89h4v4h-4z"/><path fill="#35d8ae" d="M95 119h4v4h-4z"/>
+      <g transform="translate(36 49)">
+       <path fill="#071d74" d="M2 2h5V1h5V0h59v1h4v1h4v1h4v1h4v2h2v14H1V3h1Z"/>
+       <path fill="#dbeaff" d="M3 5h5V3h6V2h55v1h5v1h5v1h5v2H3Z"/>
+       <path fill="#88acfa" d="M9 5h42V4h9v1h4v1H9Z"/>
+      </g>
+      <use href="#unit" x="36" y="50"/>
+      <path fill="#42dfb3" d="M95 60h4v4h-4Z"/>
+      <g class="lights" fill="#ffbd3a"><path d="M95 60h4v4h-4ZM90 119h4v4h-4Z"/></g>
+      <g class="sentinel" transform="translate(59 8) scale(1.3)" fill="white">
+       <path d="M0 10h15v7h-15ZM0 17h16v1h-16ZM0 18h31v1h-31ZM0 19h33v2h-33ZM0 21h34v5h-34ZM1 26h32v2h-32ZM3 28h28v1h-28ZM4 29h5v5h-5ZM23 29h5v5h-5Z"/><path d="M3 1h10v1h-10ZM1 2h14v1h-14ZM0 3h16v9h-16ZM1 12h14v1h-14ZM3 13h10v1h-10Z"/><path fill="#1237aa" d="M5 6h3v4h-3ZM11 6h3v4h-3Z"/>
+      </g>
+      <g class="heart" transform="translate(97 2)">
+        <path fill="#fff" d="M2 0h19v1h2v2h1v14h-1v2h-2v1H7v2H5v2H2V3H1V1h1Z"/>
+        <path fill="#ff5862" d="M8 5h4v2h2V5h4v1h1v5h-2v2h-2v2h-2v1h-1v-1h-1v-2H9v-2H7V6h1Z"/>
+      </g>
+      <g fill="#739bff"><path d="M25 137v-4h-3v-2h-3v-2h6v3h2v-6h2v-3h3v5h-2v5h4v-2h2v4h-4v2zm101-2v-4h-2v-3h3v1h2v-5h3v7h2v-3h4v3h-2v2h-3v2Z"/></g>
+      <path fill="#b6d5ff" d="M26 135h2v2h-2zm4-10h2v2h-2zm102 7h2v2h-2z"/>
+      <path fill="#ffbd3a" d="M18 130h-2v-2h2v-2h2v2h2v2h-2v2h-2zm117-8h-2v-2h2v-2h2v2h2v2h-2v2h-2z"/>
+    </svg>
+  </button>
+</section>
+<section id="questions" aria-labelledby="qa-heading">
+  <div class="qa-intro">
+    <h2 id="qa-heading" tabindex="-1">Частые вопросы</h2>
+    <p>Хотите обсудить внедрение?</p>
+    <a class="text-link" href="https://t.me/levpavloff" target="_blank" rel="noopener">Написать Льву в Telegram <svg aria-hidden="true" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><use href="#arrow"/></svg></a>
+  </div>
+  <div class="answers">
+    <details open>
+      <summary>Сколько стоит Lemma?</summary>
+      <p>У Lemma открытый исходный код. Мессенджер можно установить бесплатно. Вы оплачиваете сервер и, если подключите внешнюю ИИ-модель, её использование.</p>
+    </details>
+    <details>
+      <summary>Как пригласить коллег?</summary>
+      <p>Создайте приглашение в настройках команды и отправьте ссылку коллеге. По ней он попадёт на сервер вашей организации.</p>
+    </details>
+    <details>
+      <summary>Можно работать без ИИ?</summary>
+      <p>Да. Чаты, задачи, опросы и база знаний работают без ИИ. Агентов можно подключить позже в настройках сервера.</p>
+    </details>
+    <details>
+      <summary>Что видит ИИ-агент?</summary>
+      <p>Вы выбираете, к каким чатам и документам у агента есть доступ и кто может его вызывать. Если подключить внешнюю модель, она получит запрос и нужные для ответа материалы. Можно использовать свою модель.</p>
+    </details>
+    <details>
+      <summary>Как проверить ответ агента?</summary>
+      <p>Попросите Лема найти правило в базе знаний и откройте источник в ответе. Для действий, которые требуют согласования, агент дождётся подтверждения. Историю действий можно посмотреть в журнале.</p>
+    </details>
+    <details>
+      <summary>Как войти с телефона?</summary>
+      <p>Откройте приглашение или введите в приложении адрес сервера вашей команды. Если не знаете адрес, спросите администратора.</p>
+      <a class="text-link" href="https://lemma.chat/support/">Помощь со входом <svg aria-hidden="true" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><use href="#arrow"/></svg></a>
+    </details>
+    <details>
+      <summary>Где хранятся файлы?</summary>
+      <p>По умолчанию файлы остаются на диске вашего сервера. Администратор может подключить S3-совместимое хранилище и настроить резервное копирование.</p>
+      <a class="text-link" href="https://github.com/lemma-chat/lemma/blob/main/docs/backup.md" target="_blank" rel="noopener">Настроить резервные копии <svg aria-hidden="true" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><use href="#arrow"/></svg></a>
+    </details>
+  </div>
+</section>
+<footer>
+  <button type="button" class="logo" data-home aria-label="Lemma, к началу страницы"><svg aria-hidden="true" class="lem" viewBox="-3 -3 40 40" fill="currentColor" shape-rendering="crispEdges"><path d="M0 10h15v7h-15ZM0 17h16v1h-16ZM0 18h31v1h-31ZM0 19h33v2h-33ZM0 21h34v5h-34ZM1 26h32v2h-32ZM3 28h28v1h-28ZM4 29h5v5h-5ZM23 29h5v5h-5Z"/><path d="M3 1h10v1h-10ZM1 2h14v1h-14ZM0 3h16v9h-16ZM1 12h14v1h-14ZM3 13h10v1h-10Z"/><path fill="#fff" d="M5 6h3v4h-3ZM11 6h3v4h-3Z"/></svg> Lemma</button>
+  <div class="bottom-links">
+    <a href="https://github.com/lemma-chat/lemma" target="_blank" rel="noopener">GitHub <svg aria-hidden="true" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><use href="#arrow"/></svg></a>
+    <a href="https://github.com/lemma-chat/lemma/tree/main/docs" target="_blank" rel="noopener">Документация <svg aria-hidden="true" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><use href="#arrow"/></svg></a>
+    <a href="https://lemma.chat/support/">Поддержка</a>
+    <a href="/privacy/">Конфиденциальность</a>
+    <a href="/terms/">Правила</a>
+  </div>
+  <button type="button" data-home class="back">Наверх <svg aria-hidden="true" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><use href="#arrow"/></svg></button>
+</footer>
+
 </main></div>
-<dialog aria-labelledby="title"><div class="row"><h2 id="title"></h2><button class="close" aria-label="Закрыть">×</button></div><div id="content"></div></dialog>
+<dialog aria-labelledby="title"><div class="row"><h2 id="title">Что нужно для установки</h2><button class="close" aria-label="Закрыть">×</button></div><p>Для команды до 100 человек ориентируйтесь на сервер с 2 vCPU, 4 ГБ памяти и 40 ГБ на SSD. Если в чатах много файлов, потребуется больше места.</p>
+<p>Понадобятся Linux, Docker Engine 24 или новее, Docker Compose от версии 2.20 и доменное имя для чата.</p>
+<a class="pill blue" target="_blank" rel="noopener" href="https://github.com/lemma-chat/lemma/blob/main/docs/install.md">Открыть инструкцию ↗</a></dialog>
 <script>
 const frames = {
   look: [
@@ -1510,40 +1547,18 @@ function play(which) {
   let i = 0;
   function draw() {
     let [head, eyes, delay] = frames[which][i++];
-    for (const mark of document.querySelectorAll(".lem")) {
+    for (const mark of document.querySelectorAll(".lem, .sentinel")) {
       mark.children[1].setAttribute("d", head);
       mark.children[2].setAttribute("d", eyes);
     }
-    if (i < frames[which].length && !calm.matches) timer = setTimeout(draw, delay);
+    if (i < frames[which].length && !calm.matches && running) timer = setTimeout(draw, delay);
   }
   draw();
 }
-play("look");
 document.querySelector("#brand").onclick = () => play("nod");
-const dialog = document.querySelector("dialog"),
-  title = document.querySelector("#title"),
-  content = document.querySelector("#content");
+const dialog = document.querySelector("dialog");
 
-function openPanel(name, html) {
-  title.textContent = name;
-  content.innerHTML = html;
-  if (!dialog.open) dialog.showModal();
-}
-document.querySelectorAll("[data-open]").forEach(
-  (b) =>
-    (b.onclick = () => {
-      if (b.dataset.open === "install")
-        openPanel(
-          "На вашем сервере",
-          '<p>Разверните мессенджер с помощью Docker Compose. Переписка и файлы будут храниться на сервере компании.</p><a class="pill blue" target="_blank" rel="noopener" href="https://github.com/lemma-chat/lemma/blob/main/docs/install.md">Открыть инструкцию на GitHub</a>',
-        );
-      else
-        openPanel(
-          "Вопросы о Lemma",
-          '<details open><summary>Сколько стоит установка?</summary><p>Самостоятельная установка бесплатна. Сервер и услуги внешних ИИ-моделей оплачивает компания.</p></details><details><summary>Можно без ИИ?</summary><p>Да. Для общения и задач подключать ИИ-агента не нужно.</p></details><details><summary>Кто поможет с внедрением?</summary><p><a href="https://t.me/levpavloff" rel="noopener" target="_blank">Напишите Льву в Telegram ↗</a></p></details>',
-        );
-    }),
-);
+document.querySelector('[data-open="install"]').onclick = () => dialog.showModal();
 document.querySelector(".close").onclick = () => dialog.close();
 dialog.onclick = (e) => {
   if (e.target === dialog) {
@@ -1557,7 +1572,15 @@ function toggleMenu(open) {
   menu.setAttribute("aria-expanded", open);
   menu.setAttribute("aria-label", open ? "Закрыть меню" : "Открыть меню");
 }
-menu.onclick = () => toggleMenu(menu.getAttribute("aria-expanded") !== "true");
+const siteNav = document.querySelector("#site-nav");
+menu.onclick = () => {
+  const open = menu.getAttribute("aria-expanded") !== "true";
+  toggleMenu(open);
+  if (open) siteNav.querySelector("button").focus({preventScroll:true});
+};
+document.addEventListener("focusin", (e) => {
+  if (e.target !== menu && !siteNav.contains(e.target)) toggleMenu(false);
+});
 document.addEventListener("click", (e) => {
   if (!e.target.closest(".menu")) toggleMenu(false);
 });
@@ -1626,7 +1649,7 @@ function change(i, alt) {
     });
   }, 580);
   chosen[i] = alt ? 1 : 0;
-  fillNote(i);
+  syncDemo();
   tile.innerHTML = initial[i];
   if (alt) {
     tile.querySelector(".big").textContent = v.card;
@@ -1652,7 +1675,7 @@ function loop() {
       !document.hidden &&
       !document.querySelector(".term:is(:hover,:focus-visible),.tile:is(:hover,:focus-visible)")
     ) {
-      change(count % 3, count < 3);
+      if (!touched.has(count % 3)) change(count % 3, count < 3);
       count = (count + 1) % 6;
       if (count === 0) play("look");
     }
@@ -1672,10 +1695,11 @@ function setRunning(v) {
 hold.onclick = () => setRunning(!running);
 calm.addEventListener("change", () => setRunning(!calm.matches));
 setRunning(running);
+play("look");
 const stage = document.querySelector("#showcase"),
   app = stage.querySelector(".app");
-const notes = [...stage.querySelectorAll(".note")],
-  channels = [...stage.querySelectorAll(".channel")];
+const frame = document.getElementById("chat-frame");
+const scenarios = [...stage.querySelectorAll("[data-room]")];
 const track = document.querySelector("#track"),
   embedded = track.hasAttribute("data-embed");
 const viewer = embedded ? track : window;
@@ -1683,99 +1707,44 @@ const position = () => (embedded ? track.scrollTop : scrollY);
 const height = () => (embedded ? track.clientHeight : innerHeight);
 const origin = () => (embedded ? track.getBoundingClientRect().top : 0);
 const reduce = () => calm.matches || !running;
-const scenes = [
-  [
-    [
-      "Кто подменит меня в пятницу в 18:00?",
-      "Я могу выйти",
-      "Вы в смене ✓",
-      "Катя ответила «Спасибо, Анна! Пятница за тобой».",
-    ],
-    [
-      "Анна, обновишь расписание бассейна сегодня до 12:00?",
-      "Принять задачу",
-      "Задача принята ✓",
-      "Расписание бассейна · На вас до 12:00.",
-    ],
-    [
-      "Заморозить абонемент можно на стойке клуба до начала заморозки.",
-      "Правила клуба, п. 4 ↗",
-      "Скрыть источник",
-      "Пункт 4. Заявку на заморозку оформляют лично на стойке клуба до начала выбранного периода.",
-    ],
-  ],
-  [
-    [
-      "Во сколько обсудим новое расписание? Есть окно в 10:00 и в 15:00.",
-      "Мне удобно в 10:00",
-      "Ответ принят ✓",
-      "Катя ответила «Встречаемся в десять. Пришлю ссылку в этот чат».",
-    ],
-    [
-      "К какому часу сдать отчёт за неделю?",
-      "Назначить срок на 17:00",
-      "Срок назначен ✓",
-      "Сдать отчёт за неделю · Миша Волков · Сегодня, 17:00.",
-    ],
-    [
-      "Памятка для новых тренеров лежит в материалах клуба.",
-      "Открыть памятку ↗",
-      "Скрыть памятку",
-      "Первая тренировка. Познакомьтесь с группой, покажите зал и проверьте инвентарь.",
-    ],
-  ],
-];
-const chosen = [0, 0, 0],
-  finished = scenes.map(() => [false, false, false]);
-function fillNote(i) {
-  const [text, action, done, more] = scenes[chosen[i]][i];
-  const note = notes[i],
-    btn = note.querySelector("button"),
-    selected = finished[chosen[i]][i];
-  note.querySelector(".bodycopy").textContent = text;
-  btn.textContent = selected ? done : action;
-  btn.setAttribute("aria-pressed", selected);
-  note.querySelector(".response").textContent = selected ? more : "";
+const chosen = [0, 0, 0];
+const touched = new Set();
+let selected = 0;
+function indicate(index) {
+  selected = index;
+  scenarios.forEach((button,i) => button.setAttribute("aria-pressed",String(i === index)));
 }
-function selectNote(i) {
-  notes.forEach((el, n) => {
-    el.classList.toggle("active", i === n);
-    channels[n].setAttribute("aria-pressed", i === n);
-  });
+function syncDemo(room, reset = false) {
+  if (reset) touched.clear();
+  if (room !== undefined) indicate(room);
+  frame.contentWindow.postMessage({type:"lemma:demo",room,variants:chosen,reset},"*");
 }
-notes.forEach((note, i) => {
-  fillNote(i);
-  note.querySelector("button").onclick = () => {
-    const row = finished[chosen[i]];
-    row[i] = !row[i];
-    fillNote(i);
-    selectNote(i);
-    play("nod");
-    if (row[i]) note.scrollIntoView({ block: "nearest", behavior: reduce() ? "instant" : "smooth" });
-  };
-  channels[i].onclick = () => goToChat(i);
+window.addEventListener("message", ({source, data}) => {
+  if (source !== frame.contentWindow) return;
+  if (data?.type === "lemma:ready") syncDemo(selected);
+  if (!Number.isInteger(data?.room) || !scenarios[data.room]) return;
+  if (data.type === "lemma:room") indicate(data.room);
+  if (data.type === "lemma:touched") touched.add(data.room);
 });
-const composer = stage.querySelector("form"),
-  field = composer.querySelector("input"),
-  out = stage.querySelector(".outbox");
-field.oninput = () => {
-  composer.querySelector("button").disabled = !field.value.trim();
-};
-composer.onsubmit = (e) => {
-  e.preventDefault();
-  if (!field.value.trim()) return;
-  const line = document.createElement("p");
-  line.textContent = field.value.trim();
-  out.append(line);
-  out.scrollTop = out.scrollHeight;
-  field.value = "";
-  field.oninput();
-  field.focus();
-  play("nod");
-};
+scenarios.forEach((button,i) => button.onclick = () => syncDemo(i));
+document.getElementById("reset-demo").onclick = () => syncDemo(selected,true);
+const clockFace = document.querySelector(".almanac");
+document.querySelectorAll("#workday details").forEach((entry,i) => {
+  entry.addEventListener("toggle", () => {
+    if (!entry.open) return;
+    clockFace.dataset.hour = i;
+    clockFace.querySelector("span").textContent = entry.querySelector("time").textContent;
+    if (!reduce()) {
+      clockFace.querySelector(".sky").animate([{transform:"translateY(8px)",opacity:0},{transform:"none",opacity:1}],{duration:320});
+      play("nod");
+    }
+  });
+});
 // All geometry is measured in the scroll container. Cache targets between
 // resizes and transform the original three buttons without changing flow.
+const demoHeading = stage.querySelector("h2");
 let paths = [],
+  headingTravel = 0,
   endY = 1,
   startY = 0;
 function geometry() {
@@ -1783,18 +1752,12 @@ function geometry() {
   const fullHeight = embedded ? track.scrollHeight : document.documentElement.scrollHeight;
   const limit = Math.max(0, fullHeight - height());
   endY = Math.min(limit, Math.max(0, headerTop - 12));
-  startY = Math.min(
-    endY * 0.15,
-    Math.max(
-      0,
-      document.querySelector(".actions").getBoundingClientRect().bottom +
-        position() -
-        origin() -
-        height() * 0.5,
-    ),
-  );
+  const actionsBottom = document.querySelector(".actions").getBoundingClientRect().bottom + position() - origin();
+  startY = Math.min(endY * 0.15, Math.max(0, actionsBottom - height() * 0.5));
+  // Lead the cards with the heading as soon as the hero actions leave the frame.
+  headingTravel = Math.min(height() * 0.36, Math.max(0, headerTop - actionsBottom - 42));
   paths = tiles.map((tile, i) => {
-    const target = notes[i].querySelector(".bubble");
+    const target = scenarios[i];
     const mid = (el) => {
       let x = el.offsetWidth / 2,
         y = el.offsetHeight / 2;
@@ -1810,7 +1773,7 @@ function geometry() {
     return {
       dx: b.x - a.x,
       dy: b.y - a.y,
-      ratio: Math.min(0.8, target.offsetHeight / tile.offsetHeight),
+      ratio: 0.34,
     };
   });
   paint();
@@ -1824,12 +1787,16 @@ function paint() {
   const progress = endY > 0 ? clamp01((position() - startY) / (endY - startY)) : 1;
   const still = reduce() || endY < 160;
   const reveal = still ? 1 : ease((progress - 0.46) / 0.28);
+  stage.querySelector(".demo-caption").style.opacity = reveal;
   app.style.opacity = reveal;
-  stage.querySelector("h2").style.opacity = still ? 1 : ease((progress - 0.64) / 0.15);
+  app.style.pointerEvents = reveal === 1 ? "" : "none";
+  demoHeading.style.opacity = still ? 1 : ease((progress - 0.37) / 0.13);
+  const shift = headingTravel * (1 - ease((progress - 0.46) / 0.39));
+  demoHeading.style.transform = still || !shift ? "" : `translateY(-${shift}px)`;
   tiles.forEach((tile, i) => {
     const path = paths[i];
     const t = still ? 0 : ease((progress - i * 0.045) / 0.86);
-    const blend = ease((t - 0.82) / 0.18);
+    const blend = still ? 0 : ease((progress - 0.795 - i * 0.024) / 0.053);
     const across = ease((progress - 0.32 - i * 0.035) / 0.55);
     const lift = Math.sin(Math.PI * t) * (i === 0 ? 42 : i === 1 ? 16 : 0);
     tile.style.transform =
@@ -1844,10 +1811,12 @@ function paint() {
           "deg) scale(" +
           (1 - (1 - path.ratio) * t) +
           ")";
-    tile.style.opacity = 1 - blend;
-    tile.style.visibility = blend === 1 ? "hidden" : "visible";
+    // Hand off text in two steps so the card and message never print over one another.
+    tile.style.opacity = Math.max(0, 1 - 2 * blend);
+    tile.style.visibility = blend >= 0.5 ? "hidden" : "visible";
     tile.style.pointerEvents = t > 0.05 ? "none" : "";
-    notes[i].style.opacity = still ? 1 : blend;
+    scenarios[i].style.opacity = still ? 1 : Math.max(0, 2 * blend - 1);
+    scenarios[i].style.pointerEvents = still || blend === 1 ? "" : "none";
   });
 }
 let scheduled = false;
@@ -1865,20 +1834,50 @@ viewer.addEventListener(
   { passive: true },
 );
 function goToChat(i) {
-  selectNote(i);
+  syncDemo(i);
   geometry();
-  const btn = notes[i].querySelector(".operation");
-  const y = btn.getBoundingClientRect().bottom + position() - origin();
-  viewer.scrollTo({ top: Math.max(endY, y - height() + 40), behavior: reduce() ? "instant" : "smooth" });
-  btn.focus({ preventScroll: true });
+  const y = app.getBoundingClientRect().bottom + position() - origin();
+  viewer.scrollTo({top:Math.max(endY,y-height()+14),behavior:reduce()?"instant":"smooth"});
+  scenarios[i].focus({preventScroll:true});
 }
 document.querySelectorAll("[data-demo]").forEach((b) => (b.onclick = () => goToChat(+b.dataset.demo)));
-document.querySelector(".back").onclick = () => {
-  viewer.scrollTo({ top: 0, behavior: reduce() ? "instant" : "smooth" });
-  document.querySelector(".actions button").focus({ preventScroll: true });
+function scrollToBlock(block) {
+  const y = block.getBoundingClientRect().top + position() - origin();
+  viewer.scrollTo({top:Math.max(0,y-24),behavior:reduce() ? "instant" : "smooth"});
+}
+document.querySelectorAll("[data-target]").forEach(link => {
+  link.onclick = () => {
+    const heading = document.getElementById(link.dataset.target);
+    scrollToBlock(heading.closest("section"));
+    heading.focus({preventScroll:true});
+  };
+});
+document.querySelector(".skip").onclick = (event) => {
+  event.preventDefault();
+  document.querySelector("#headline").focus({preventScroll:true});
+  scrollToBlock(stage);
 };
+const art = document.querySelector(".server-art");
+let greeting;
+function greet() {
+  clearTimeout(greeting);
+  art.classList.add("happy");
+  if (!reduce()) play("nod");
+  greeting = setTimeout(() => art.classList.remove("happy"), 2100);
+}
+art.onclick = greet;
+const welcome = new IntersectionObserver(([entry]) => {
+  if (entry.intersectionRatio < 0.5) return;
+  if (!reduce() && !art.classList.contains("happy")) play("look");
+  welcome.disconnect();
+}, {threshold:0.5});
+welcome.observe(art);
+document.querySelectorAll("[data-home]").forEach(button => button.onclick = () => {
+  viewer.scrollTo({ top: 0, behavior: reduce() ? "instant" : "smooth" });
+  document.querySelector("#brand").focus({ preventScroll: true });
+});
 const observer = new ResizeObserver(geometry);
-for (const el of [stage, app, ...notes, document.querySelector(".hero")]) observer.observe(el);
+for (const el of [stage, app, ...scenarios, document.querySelector(".hero")]) observer.observe(el);
 window.addEventListener("resize", geometry);
 calm.addEventListener("change", geometry);
 document.fonts.ready.then(geometry);
@@ -1886,7 +1885,7 @@ geometry();
 hold.addEventListener("click", () => {
   if (!running) {
     clearTimeout(timer);
-    for (const mark of document.querySelectorAll(".lem")) {
+    for (const mark of document.querySelectorAll(".lem, .sentinel")) {
       mark.children[1].setAttribute("d", frames.look[0][0]);
       mark.children[2].setAttribute("d", frames.look[0][1]);
     }
@@ -1898,5 +1897,6 @@ stage.addEventListener("focusin", (e) => {
     viewer.scrollTo({ top: endY, behavior: "instant" });
 });
 </script>
+<script defer src="./chat.js"></script>
 </body>
 </html>

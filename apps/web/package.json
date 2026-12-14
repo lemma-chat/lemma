@@ -5,6 +5,7 @@
   "type": "module",
   "scripts": {
     "build": "tsc -b && vite build",
+    "build:landing": "node scripts/build-landing.mjs",
     "dev": "vite",
     "lint": "tsc -b --pretty false",
     "test": "vitest run",

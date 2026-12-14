@@ -19,20 +19,21 @@ class NotificationService: UNNotificationServiceExtension {
     let content = (request.content.mutableCopy() as? UNMutableNotificationContent)
       ?? UNMutableNotificationContent()
     bestAttempt = content
+    var data: [String: String] = [:]
     if let sealed = request.content.userInfo["c"] as? String,
        let payload = Self.open(sealed) {
       if let title = payload["title"] as? String { content.title = title }
       if let body = payload["body"] as? String { content.body = body }
       if let url = payload["url"] as? String, Self.allowedRoute(url) {
-        content.userInfo["url"] = url
+        data["url"] = url
       }
       // «Напомнить мне» (phase 6.4): the «Через час / Завтра, 9:00 /
       // Готово» buttons the app registers under this category, and the ids
       // they act on.
       if payload["kind"] as? String == "reminder" {
         content.categoryIdentifier = Self.reminderCategory
-        if let messageID = payload["message_id"] as? String { content.userInfo["message_id"] = messageID }
-        if let reminderID = payload["reminder_id"] as? String { content.userInfo["reminder_id"] = reminderID }
+        if let messageID = payload["message_id"] as? String { data["message_id"] = messageID }
+        if let reminderID = payload["reminder_id"] as? String { data["reminder_id"] = reminderID }
       }
       if let chatID = payload["chat_id"] as? String { content.threadIdentifier = chatID }
       if let badge = payload["badge"] as? Int, badge >= 0 { content.badge = NSNumber(value: badge) }
@@ -49,8 +50,11 @@ class NotificationService: UNNotificationServiceExtension {
       content.body = russian
         ? "Откройте «Отложенные», чтобы узнать причину"
         : "Open Scheduled to see why"
-      content.userInfo["url"] = Self.scheduledRoute
+      data["url"] = Self.scheduledRoute
     }
+    // For remote pushes Expo's NotificationContentRecord reads content.data
+    // from userInfo["body"]. The visible message stays in content.body.
+    content.userInfo["body"] = data
     content.userInfo.removeValue(forKey: "c")
     contentHandler(content)
   }
@@ -85,21 +89,30 @@ class NotificationService: UNNotificationServiceExtension {
   private static func notificationKey() -> SymmetricKey? {
     guard let bundleID = Bundle.main.bundleIdentifier else { return nil }
     let appBundleID = bundleID.replacingOccurrences(of: ".notification-service", with: "")
-    let query: [String: Any] = [
+    let account = Data("notification_key".utf8)
+    var query: [String: Any] = [
       kSecClass as String: kSecClassGenericPassword,
-      kSecAttrService as String: "coma.push",
-      kSecAttrAccount as String: "notification_key",
+      kSecAttrAccount as String: account,
+      kSecAttrGeneric as String: account,
       kSecAttrAccessGroup as String: "group.\(appBundleID)",
       kSecReturnData as String: true,
       kSecMatchLimit as String: kSecMatchLimitOne,
     ]
-    var item: CFTypeRef?
-    guard SecItemCopyMatching(query as CFDictionary, &item) == errSecSuccess,
-          let data = item as? Data,
-          let encoded = String(data: data, encoding: .utf8),
-          let raw = Data(base64Encoded: encoded), raw.count == 32
-    else { return nil }
-    return SymmetricKey(data: raw)
+    // expo-secure-store appends :no-auth for keys written without biometrics.
+    // Match its lookup order for these keys, including legacy installations.
+    for service in ["coma.push:no-auth", "coma.push"] {
+      query[kSecAttrService as String] = service
+      var item: CFTypeRef?
+      let status = SecItemCopyMatching(query as CFDictionary, &item)
+      if status == errSecItemNotFound { continue }
+      guard status == errSecSuccess,
+            let data = item as? Data,
+            let encoded = String(data: data, encoding: .utf8),
+            let raw = Data(base64Encoded: encoded), raw.count == 32
+      else { return nil }
+      return SymmetricKey(data: raw)
+    }
+    return nil
   }
 
   /// Opens base64(nonce ‖ ciphertext ‖ tag), AES-256-GCM.

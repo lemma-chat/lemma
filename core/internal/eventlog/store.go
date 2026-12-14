@@ -146,7 +146,7 @@ func (s *Store) Replay(ctx context.Context, user identity.User, sessionID string
 		FROM events e
 		LEFT JOIN messages m ON m.org_id = e.org_id AND m.id = e.subject_id
 		WHERE e.org_id = $1 AND e.seq > $2 AND e.seq <= $3
-		  AND (e.audience_actor_id IS NULL OR e.audience_actor_id = $4)
+		  AND agent_may_read($4,coalesce(m.actor_id,e.actor_id)) AND (e.audience_actor_id IS NULL OR e.audience_actor_id = $4)
 		  AND (e.exclude_session_id IS NULL OR NULLIF($5, '') IS NULL OR e.exclude_session_id <> NULLIF($5, '')::uuid)
 		  AND (
 			e.chat_id IS NULL OR EXISTS (
@@ -295,7 +295,7 @@ func (s *Store) Live(ctx context.Context, orgID string, afterSeq, throughSeq int
 				AND e.chat_id = ANY(COALESCE(writer.write_only_chat_ids, '{}'::uuid[]))
 				AND (m.actor_id IS NULL OR m.actor_id <> recipient.id)
 			  )
-			  AND (e.audience_actor_id IS NULL OR recipient.id = e.audience_actor_id)
+			  AND (recipient.type<>'agent' OR agent_may_read(recipient.id,coalesce(m.actor_id,e.actor_id))) AND (e.audience_actor_id IS NULL OR recipient.id = e.audience_actor_id)
 			  AND (
 				e.chat_id IS NULL OR EXISTS (
 					SELECT 1 FROM chat_members cm

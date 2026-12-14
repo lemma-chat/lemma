@@ -41,6 +41,7 @@ import {
 } from "../builder/data";
 import { LoosenedSheet, usePublishState } from "../builder/publish";
 import { PassportBar, PassportSheet } from "./Passport";
+import { useSafety } from "@/safety/SafetyGate";
 import { useArchitect } from "./useArchitect";
 import { dismissKeyboardOnDrag } from "@/lib/keyboard";
 
@@ -50,6 +51,26 @@ import { dismissKeyboardOnDrag } from "@/lib/keyboard";
  * it is assembled the screen offers the check, the builder and the publish.
  */
 export function ArchitectScreen({ agentID }: { agentID: string | null }) {
+  const { state } = useSafety();
+  const { t } = useTranslation();
+  if (!state.ai_allowed)
+    return (
+      <Shell header={<ScreenHeader title={t("architectTitle")} />}>
+        <View style={styles.state}>
+          <Notice
+            tone="neutral"
+            title={t("safetyAI")}
+            hint={t("safetyAIExplain")}
+            actionLabel={t("safetyAISettings")}
+            onAction={() => router.push("/settings/privacy")}
+          />
+        </View>
+      </Shell>
+    );
+  return <EnabledArchitect agentID={agentID} />;
+}
+
+function EnabledArchitect({ agentID }: { agentID: string | null }) {
   const { t, i18n } = useTranslation();
   const theme = useTheme();
   const queryClient = useQueryClient();

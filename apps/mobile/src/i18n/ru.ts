@@ -1,3 +1,4 @@
+import { safetyRu } from "../safety/i18n";
 import { tasksRu } from "../tasks/i18n";
 import { agentBuilderRu } from "../agents/builder/i18n";
 import { orgRu } from "../org/i18n";
@@ -5,6 +6,7 @@ import { pollsRu } from "../polls/i18n";
 import { statusRu } from "../status/i18n";
 
 export const ru = {
+  ...safetyRu,
   // Server
   serverTitle: "Подключение",
   serverLead:

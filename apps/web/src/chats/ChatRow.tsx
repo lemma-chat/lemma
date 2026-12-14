@@ -42,6 +42,7 @@ export function ChatRow({
   pinnedCount,
   presence,
   folders,
+  contextMenu = true,
   onOpen,
   onTogglePin,
   onToggleMute,
@@ -62,6 +63,7 @@ export function ChatRow({
   pinnedCount: number;
   presence?: Presence;
   folders: ChatFolder[];
+  contextMenu?: boolean;
   onOpen(): void;
   onTogglePin(): void;
   onToggleMute(): void;
@@ -108,8 +110,8 @@ export function ChatRow({
           muted && "chat-row--muted",
         )}
         aria-current={selected ? "true" : undefined}
-        aria-haspopup="menu"
-        aria-expanded={Boolean(menu)}
+        aria-haspopup={contextMenu ? "menu" : undefined}
+        aria-expanded={contextMenu ? Boolean(menu) : undefined}
         onClick={(event) => {
           if (longPressed.current) {
             event.preventDefault();
@@ -118,14 +120,15 @@ export function ChatRow({
           }
           onOpen();
         }}
-        onContextMenu={openContextMenu}
+        onContextMenu={contextMenu ? openContextMenu : undefined}
         onKeyDown={(event) => {
+          if (!contextMenu) return;
           if (event.key !== "ContextMenu" && !(event.shiftKey && event.key === "F10")) return;
           event.preventDefault();
           const bounds = event.currentTarget.getBoundingClientRect();
           setMenu({ x: bounds.left + 56, y: bounds.top + 28 });
         }}
-        onPointerDown={startLongPress}
+        onPointerDown={contextMenu ? startLongPress : undefined}
         onPointerUp={clearLongPress}
         onPointerCancel={clearLongPress}
         onPointerMove={clearLongPress}

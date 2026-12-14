@@ -1,3 +1,7 @@
+import { useSafety } from "@/safety/SafetyGate";
+import { useSafetyActions } from "@/safety/Actions";
+import { afterSheetCloses } from "@/ui/MenuSheet";
+import { Button as SafetyButton } from "@/ui/Button";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   AccessibilityInfo,
@@ -148,6 +152,8 @@ export function ConversationView({
   const { t, i18n } = useTranslation();
   const theme = useTheme();
   const { api, user } = useSignedIn();
+  const { state: safety } = useSafety();
+  const { blocked, toggle, report } = useSafetyActions();
   const queryClient = useQueryClient();
   const conversation = useConversation(chatID, threadRootID, focusMessageID);
   const [highlighted, setHighlighted] = useState(focusMessageID);
@@ -195,6 +201,8 @@ export function ConversationView({
   const inThread = threadRootID !== null;
   const groupChat = chat ? chat.kind !== "direct" : members.length > 2;
   const peer = chat?.kind === "direct" ? chat.direct_peer : null;
+  const peerBlocked = peer && blocked(peer.actor_id);
+  const aiLocked = peer?.type === "agent" && !safety.ai_allowed;
   const peerAway =
     peer && peer.type === "user"
       ? currentAway(peer.actor_id, peer.away, awayOverrides)
@@ -554,6 +562,10 @@ export function ConversationView({
       case "poll":
         return setPollOpen(true);
       case "agent":
+        if (!safety.ai_allowed) {
+          router.push("/settings/privacy");
+          return;
+        }
         return setAgentsOpen(true);
     }
   }
@@ -591,6 +603,11 @@ export function ConversationView({
     setMenuFor(null);
     if (!message) return;
     switch (action) {
+      case "report":
+        return afterSheetCloses(() => report(message.actor_id, message.id));
+      case "block":
+      case "unblock":
+        return afterSheetCloses(() => toggle(message.actor_id));
       case "reply":
         setContext({ kind: "reply", message });
         setFocusRequest((value) => value + 1);
@@ -717,7 +734,7 @@ export function ConversationView({
     queryFn: () => api.reactions(menuFor!.id),
     enabled: menuFor !== null && menuPersisted,
   });
-  const menuSections = menuFor
+  const menuSections: MessageMenuAction[][] = menuFor
     ? messageMenu({
         own: menuFor.actor_id === user.id,
         canModerate: conversation.canModerate,
@@ -734,6 +751,12 @@ export function ConversationView({
         pollClosed: menuFor.poll ? menuFor.poll.status === "closed" : undefined,
       })
     : [];
+  if (menuFor && menuPersisted && menuFor.actor_id !== user.id) {
+    menuSections.push([
+      "report",
+      blocked(menuFor.actor_id) ? "unblock" : "block",
+    ]);
+  }
   const placementOf = (message: ClientMessage): BubblePlacement => {
     const own = message.actor_id === user.id;
     const column = groupChat && !own;
@@ -1130,46 +1153,69 @@ export function ConversationView({
               onWrite={(actorID) => void writeTo.open(actorID)}
             />
           ) : null}
-          <Composer
-            memberNote={(member) =>
-              workplace.away
-                ? mentionSuggestionAway(
-                    member,
-                    awayNow,
-                    i18n.language === "en" ? "en" : "ru",
-                    awayOverrides,
-                  )
-                : null
-            }
-            awayOverrides={awayOverrides}
-            body={context?.kind === "edit" ? editBody : conversation.body}
-            onChangeBody={
-              context?.kind === "edit" ? setEditBody : conversation.changeBody
-            }
-            onSend={() => void sendOrSave()}
-            members={members.filter((member) => member.actor_id !== user.id)}
-            context={composerContext}
-            onCancelContext={() => setContext(null)}
-            readonly={conversation.readonly}
-            placeholder={inThread ? t("threadPlaceholder") : undefined}
-            attachments={attachments.items}
-            onMore={() => setMoreOpen(true)}
-            onRemoveAttachment={attachments.remove}
-            onRetryAttachment={attachments.retry}
-            commands={inThread || context?.kind === "edit" ? [] : commands}
-            focusRequest={focusRequest}
-            onSendOptions={scheduling.openOptions}
-            sendRef={scheduling.sendRef}
-            voice={{
-              chatID,
-              threadRootID,
-              replyToID: context?.kind === "reply" ? context.message.id : null,
-              onQueued: () => {
-                setContext(null);
-                list.current?.scrollToEnd({ animated: true });
-              },
-            }}
-          />
+          {peerBlocked ? (
+            <SafetyButton
+              label={t("safetyUnblock")}
+              variant="secondary"
+              onPress={() => toggle(peer.actor_id)}
+            />
+          ) : aiLocked ? (
+            <SafetyButton
+              label={t("safetyAISettings")}
+              variant="secondary"
+              onPress={() => router.push("/settings/privacy")}
+            />
+          ) : (
+            <Composer
+              memberNote={(member) =>
+                workplace.away
+                  ? mentionSuggestionAway(
+                      member,
+                      awayNow,
+                      i18n.language === "en" ? "en" : "ru",
+                      awayOverrides,
+                    )
+                  : null
+              }
+              awayOverrides={awayOverrides}
+              body={context?.kind === "edit" ? editBody : conversation.body}
+              onChangeBody={
+                context?.kind === "edit" ? setEditBody : conversation.changeBody
+              }
+              onSend={() => void sendOrSave()}
+              members={members.filter(
+                (member) =>
+                  member.actor_id !== user.id &&
+                  (safety.ai_allowed || member.type !== "agent"),
+              )}
+              context={composerContext}
+              onCancelContext={() => setContext(null)}
+              readonly={conversation.readonly}
+              placeholder={inThread ? t("threadPlaceholder") : undefined}
+              attachments={attachments.items}
+              onMore={() => setMoreOpen(true)}
+              onRemoveAttachment={attachments.remove}
+              onRetryAttachment={attachments.retry}
+              commands={
+                !safety.ai_allowed || inThread || context?.kind === "edit"
+                  ? []
+                  : commands
+              }
+              focusRequest={focusRequest}
+              onSendOptions={scheduling.openOptions}
+              sendRef={scheduling.sendRef}
+              voice={{
+                chatID,
+                threadRootID,
+                replyToID:
+                  context?.kind === "reply" ? context.message.id : null,
+                onQueued: () => {
+                  setContext(null);
+                  list.current?.scrollToEnd({ animated: true });
+                },
+              }}
+            />
+          )}
         </KeyboardAvoidingView>
         <ComposerSheet
           visible={moreOpen}

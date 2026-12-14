@@ -1,6 +1,6 @@
 # Agent runtime protocol v1
 
-Этот документ — стабильный контракт для встроенных и внешних worker'ов ComaMessenger. REST-схемы канонически описаны в `packages/protocol/openapi.yaml`; здесь зафиксированы порядок операций, capability boundaries и правила восстановления.
+Этот документ — стабильный контракт для встроенных и внешних worker'ов Lemma. REST-схемы канонически описаны в `packages/protocol/openapi.yaml`; здесь зафиксированы порядок операций, capability boundaries и правила восстановления.
 
 ## Аутентификация и границы доверия
 

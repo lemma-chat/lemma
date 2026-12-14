@@ -1,4 +1,4 @@
-ComaMessenger uses multiple open-source licenses.
+Lemma (formerly ComaMessenger) uses multiple open-source licenses.
 
 - `core/` and `apps/agent-runtime/` are licensed under the GNU Affero
   General Public License v3.0 only (`AGPL-3.0-only`). See
@@ -11,4 +11,4 @@ ComaMessenger uses multiple open-source licenses.
 Files that explicitly declare another SPDX license identifier follow that
 identifier. Third-party dependencies remain under their respective licenses.
 
-Copyright 2026 ComaMessenger contributors.
+Copyright 2026 Lemma contributors.

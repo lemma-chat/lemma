@@ -176,6 +176,14 @@ func (service *Service) Start(ctx context.Context, current identity.User, input 
 	if !canBuild(current) {
 		return Session{}, false, ErrForbidden
 	}
+	var allowed bool
+	if err := service.pool.QueryRow(ctx, `SELECT account_allows_ai($1)`, current.ActorID).Scan(&allowed); err != nil {
+		return Session{}, false, err
+	}
+	if !allowed {
+		return Session{}, false, ErrForbidden
+	}
+
 	locale := normalizeLocale(input.Locale)
 	var agentID *string
 	if input.AgentID != nil && strings.TrimSpace(*input.AgentID) != "" {
@@ -332,6 +340,14 @@ func (service *Service) Send(ctx context.Context, current identity.User, session
 	if !canBuild(current) {
 		return Session{}, ErrForbidden
 	}
+	var allowed bool
+	if err := service.pool.QueryRow(ctx, `SELECT account_allows_ai($1)`, current.ActorID).Scan(&allowed); err != nil {
+		return Session{}, err
+	}
+	if !allowed {
+		return Session{}, ErrForbidden
+	}
+
 	text := strings.TrimSpace(input.Text)
 	if text == "" || utf8.RuneCountInString(text) > maxMessageRunes {
 		return Session{}, ErrInvalid

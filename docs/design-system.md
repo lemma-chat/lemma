@@ -1,10 +1,10 @@
-# Coma design system
+# Lemma design system
 
 ## Direction
 
 The approved visual source is [`design/prototypes/interface-lab/index.html`](../design/prototypes/interface-lab/index.html). It is an independent HTML concept inspired by common workspace UI patterns. No paid ReUI code, templates, icons or assets are included.
 
-Coma uses neutral connected surfaces, fine semantic borders, Onest typography, compact rectangular controls, pastel avatars and a two-level composer. The same foundations apply to the web client, mobile web, iOS and Android. Existing routes, permissions, API contracts, offline queues and interaction capabilities are retained. See [`redesign/interface-lab-rollout.md`](../redesign/interface-lab-rollout.md) for implementation scope and ownership.
+Lemma uses neutral connected surfaces, fine semantic borders, Onest typography, compact rectangular controls, pastel avatars and a two-level composer. The same foundations apply to the web client, mobile web, iOS and Android. Existing routes, permissions, API contracts, offline queues and interaction capabilities are retained. See [`redesign/interface-lab-rollout.md`](../redesign/interface-lab-rollout.md) for implementation scope and ownership.
 
 ## Foundations
 
@@ -88,7 +88,7 @@ The desktop shell has three independent regions:
 2. chat stream, present only on chat routes;
 3. the working area, where a conversation, Threads, Important or Members is rendered.
 
-Global navigation order is stable: Coma logo (the uploaded workspace logo, otherwise the Coma mascot, see `design/brand/README.md`) plus ellipsized workspace name, flat search plus accent create button, `Чаты`, `Треды`, `Важные`, `Участники`, then the current profile. It never turns into a chat list and never changes when a utility section opens. Workspace settings and sign-out live in the workspace switcher menu; `Настройки` is not a navigation item.
+Global navigation order is stable: Lemma logo (the uploaded workspace logo, otherwise the Lemma mascot, see `design/brand/README.md`) plus ellipsized workspace name, flat search plus accent create button, `Чаты`, `Треды`, `Важные`, `Участники`, then the current profile. It never turns into a chat list and never changes when a utility section opens. Workspace settings and sign-out live in the workspace switcher menu; `Настройки` is not a navigation item.
 
 The profile block is anchored to the viewport bottom rather than following navigation content. On desktop the global navigation can collapse to a `60px` icon rail; the preference is local to the browser. Workspace and profile menus remain available next to the compact rail. Collapse never changes the chat stream, selected route or conversation state.
 
@@ -149,7 +149,7 @@ Contains chat identity, topic and kind plus a grouped action cluster on the righ
 
 ### Composer
 
-The composer is a floating two-level surface: text entry occupies the upper row and tools occupy a separate lower toolbar. This gives Coma a recognisable silhouette and leaves room for formatting, attachments and AI actions in later phases.
+The composer is a floating two-level surface: text entry occupies the upper row and tools occupy a separate lower toolbar. This gives Lemma a recognisable silhouette and leaves room for formatting, attachments and AI actions in later phases.
 
 ### Dialogs and menus
 
@@ -194,5 +194,5 @@ Every interactive component must define idle, hover, active, focus-visible, disa
 - Styles are split per module in `apps/web/src/styles/` (`index.css` imports them in order); primitives live in `ui.css`, legacy settings/agents styles in `settings.css` and `agents.css`.
 - Translations: base catalogs in `apps/web/src/i18n/{ru,en}.ts`; each feature module adds its own keys in `<module>/i18n.ts` through `defineCatalog` (duplicate keys throw in dev).
 - The redesign reference (Claude Design canvases) is stored in `design/claude-design/`; gaps between the mockups and the current API are tracked in `redesign/`.
-- Icons come from `lucide-react`; the supplied SVG is used only for the Coma brand mark. Unicode characters are not used as interface icons.
+- Icons come from `lucide-react`; the supplied SVG is used only for the Lemma brand mark. Unicode characters are not used as interface icons.
 - Shared client engine, store, outbox and markdown AST follow [ADR-0009](decisions/0009-client-engine-and-platform-ui.md).
