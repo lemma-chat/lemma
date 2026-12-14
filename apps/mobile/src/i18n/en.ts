@@ -9,8 +9,7 @@ import type { ru } from "./ru";
 export const en: Record<keyof typeof ru, string> = {
   ...safetyEn,
   serverTitle: "Connect",
-  serverLead:
-    "Enter your Lemma workspace address — your administrator provides it. You can also paste an invitation link.",
+  serverLead: "Paste the link from your browser or invitation, or enter the server address.",
   serverAddress: "Server address",
   serverPlaceholder: "chat.company.com",
   serverInvalid: "Check the address: use chat.company.com or https://…",
@@ -22,7 +21,6 @@ export const en: Record<keyof typeof ru, string> = {
   offlineText: "Could not reach {server}. Check your connection and try again.",
 
   signIn: "Sign in",
-  workspaceLead: "{workspace} · Lemma workspace",
   loginLead: "Enter your workspace account",
   email: "Email",
   password: "Password",

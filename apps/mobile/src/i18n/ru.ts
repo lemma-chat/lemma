@@ -9,8 +9,7 @@ export const ru = {
   ...safetyRu,
   // Server
   serverTitle: "Подключение",
-  serverLead:
-    "Укажите адрес пространства Lemma — его выдаёт администратор. Можно вставить ссылку-приглашение целиком.",
+  serverLead: "Вставьте ссылку из браузера или приглашения. Можно также ввести адрес сервера вручную.",
   serverAddress: "Адрес сервера",
   serverPlaceholder: "chat.company.ru",
   serverInvalid: "Проверьте адрес: нужен вид chat.company.ru или https://…",
@@ -24,7 +23,6 @@ export const ru = {
 
   // Sign in
   signIn: "Вход",
-  workspaceLead: "{workspace} · рабочее пространство Lemma",
   loginLead: "Введите данные рабочего аккаунта",
   email: "Email",
   password: "Пароль",

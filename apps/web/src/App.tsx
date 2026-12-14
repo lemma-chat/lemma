@@ -225,7 +225,12 @@ export function App() {
         onLogout={logout}
         onUserUpdated={setUser}
       />
-      {joined === user.id && <InviteHandoff onClose={() => setJoined(null)} />}
+      {joined === user.id && (
+        <InviteHandoff
+          workspaceName={workspaceName}
+          onClose={() => setJoined(null)}
+        />
+      )}
     </AvatarProvider>
   );
 }

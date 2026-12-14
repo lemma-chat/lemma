@@ -3518,23 +3518,79 @@ test("invitation handoff keeps the browser signed in and never forwards the toke
       },
     }),
   );
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, "clipboard", {
+      configurable: true,
+      value: {
+        writeText: async (text: string) => {
+          document.body.dataset.copiedLink = text;
+        },
+      },
+    });
+  });
   await page.goto("/invite/redeemed-test-token");
   await page.locator('[name="display_name"]').fill("Анна");
   await page.locator('[name="handle"]').fill("anna");
   await page.locator('[name="password"]').fill("example-password");
   await page.locator('button[type="submit"]').click();
   await expect(page).toHaveURL(/\/chats/);
-  const handoff = page.getByRole("dialog", { name: "Вы в браузере" });
+  const handoff = page.getByRole("dialog", { name: "Аккаунт создан" });
   if (test.info().project.name === "phone") {
-    await expect(handoff).toContainText(new URL(page.url()).origin);
-    await expect(
-      handoff.getByRole("button", { name: "Открыть Lemma" }),
-    ).toBeVisible();
-    await expect(handoff.getByRole("link")).not.toHaveAttribute(
+    const server = new URL(page.url()).origin;
+    await expect(handoff).toContainText(user.organization_name);
+    await expect(handoff).toContainText(server);
+    const open = handoff.getByRole("link", { name: "Открыть приложение" });
+    await expect(open).toBeVisible();
+    await expect(open).toHaveAttribute(
       "href",
-      /redeemed-test-token/,
+      `coma://server?server=${encodeURIComponent(server)}`,
     );
-    await handoff.getByRole("button", { name: "Остаться здесь" }).click();
+    await expect(handoff.locator('a[href*="redeemed-test-token"]')).toHaveCount(
+      0,
+    );
+    // Keep the browser on the test page while exercising the tap handler.
+    await open.evaluate((el) =>
+      el.addEventListener("click", (event) => event.preventDefault(), {
+        once: true,
+      }),
+    );
+    await open.click();
+    await expect(page.locator("body")).toHaveAttribute(
+      "data-copied-link",
+      server,
+    );
+    await expect(handoff.getByText("Ссылка скопирована")).toBeVisible();
+    await page.evaluate(() => {
+      Object.defineProperty(navigator, "clipboard", { value: undefined });
+    });
+    await handoff.getByRole("button", { name: "Ссылка скопирована" }).click();
+    await expect(handoff.getByRole("status")).toContainText(
+      "Нажмите и удерживайте",
+    );
+    await expect(
+      handoff.getByRole("button", { name: "Скопировать ссылку" }),
+    ).toBeVisible();
+    await page.setViewportSize({ width: 320, height: 568 });
+    await page.addStyleTag({
+      content: "html, .ui-dialog__head h2 { font-size: 28px !important }",
+    });
+    await expect
+      .poll(() =>
+        handoff.evaluate((el) =>
+          Array.from(
+            el.querySelectorAll(".ui-dialog__body, .ui-button, h2"),
+          ).every(
+            (node) =>
+              node.scrollWidth <= node.clientWidth + 1 &&
+              (node.classList.contains("ui-dialog__body") ||
+                node.scrollHeight <= node.clientHeight + 1),
+          ),
+        ),
+      )
+      .toBe(true);
+    await handoff
+      .getByRole("button", { name: "Продолжить в браузере" })
+      .click();
   }
   await expect(handoff).toHaveCount(0);
   await chatRow(page, /Объявления/).click();

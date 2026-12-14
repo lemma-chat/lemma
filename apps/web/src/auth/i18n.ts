@@ -2,14 +2,17 @@ import { defineCatalog } from "../i18n/catalog";
 
 export const authCatalog = defineCatalog(
   {
-    browserJoined: "Вы в браузере",
-    browserVoice:
-      "Здесь можно читать и писать сообщения. Для записи голосовых откройте приложение Lemma. Войдите с почтой и паролем, которые только что использовали. Адрес пространства",
-    openLemma: "Открыть Lemma",
-    stayInBrowser: "Остаться здесь",
+    browserJoined: "Аккаунт создан",
+    handoffInstructions:
+      "При открытии скопируем ссылку. Если Lemma попросит адрес сервера, нажмите «Вставить».",
+    handoffCopy: "Скопировать ссылку",
+    handoffManual:
+      "Нажмите и удерживайте ссылку выше, затем выберите «Скопировать».",
+    handoffLogin: "Войдите с той же почтой и паролем.",
+    openLemma: "Открыть приложение",
+    stayInBrowser: "Продолжить в браузере",
     installAndroid: "Как установить Lemma на Android",
-    installIOS:
-      "Для установки на iPhone понадобится приглашение в бета-тест Lemma и приложение",
+    installIOS: "Для установки на iPhone нужны приглашение и",
     signIn: "Вход",
     workspaceLead: "{workspace} · рабочее пространство Lemma",
     authFooter: "Lemma · self-hosted",
@@ -74,14 +77,16 @@ export const authCatalog = defineCatalog(
     goToLogin: "Перейти ко входу",
   },
   {
-    browserJoined: "You’re in the browser",
-    browserVoice:
-      "You can read and write here. To record voice messages, open the Lemma app and sign in with the same email and password. Your workspace address is",
-    openLemma: "Open Lemma",
-    stayInBrowser: "Stay here",
+    browserJoined: "Account created",
+    handoffInstructions:
+      "Opening the app also copies the link. If Lemma asks for a server address, tap Paste.",
+    handoffCopy: "Copy link",
+    handoffManual: "Touch and hold the link above, then choose Copy.",
+    handoffLogin: "Sign in with the same email and password.",
+    openLemma: "Open app",
+    stayInBrowser: "Continue in browser",
     installAndroid: "How to install Lemma on Android",
-    installIOS:
-      "To install Lemma on iPhone you need a Lemma beta invitation and",
+    installIOS: "To install on iPhone you need an invitation and",
     signIn: "Sign in",
     workspaceLead: "{workspace} · Lemma workspace",
     authFooter: "Lemma · self-hosted",

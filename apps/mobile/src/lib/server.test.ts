@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { parseInviteDeepLink } from "./inviteLinks";
+import { parseInviteDeepLink, pendingInvite } from "./inviteLinks";
+import { redirectSystemPath } from "../app/+native-intent";
 import { displayServer, normalizeServerURL, parseServerInput } from "./server";
 
 afterEach(() => vi.unstubAllGlobals());
@@ -101,4 +102,57 @@ it("opens only the HTTPS workspace after the browser redeemed the invite", () =>
   expect(
     parseInviteDeepLink("coma://workspace?server=http://chat.test"),
   ).toBeNull();
+});
+
+describe("handoff after registering in the browser", () => {
+  it.each([true, false])(
+    "handles cold and warm links exactly once (initial=%s)",
+    (initial) => {
+      const path = "coma://server?server=https%3A%2F%2Fchat.test%3A8443";
+      const target = { serverURL: "https://chat.test:8443" };
+      expect(redirectSystemPath({ path, initial })).toBe("/");
+      expect(pendingInvite.take()).toEqual(target);
+      expect(pendingInvite.take()).toBeNull();
+      expect(parseServerInput(path)).toEqual(target);
+      expect(parseServerInput(target.serverURL)).toEqual(target);
+    },
+  );
+
+  it("also handles the previous, decoded iOS link", () => {
+    const path = "coma://workspace?server=https://chat.test";
+    expect(redirectSystemPath({ path, initial: false })).toBe("/");
+    expect(pendingInvite.take()).toEqual({ serverURL: "https://chat.test" });
+  });
+
+  it.each([
+    "coma://server?server=https://chat.test&token=used",
+    "coma://workspace?server=https://chat.test&server=https://other.test",
+    "coma://server?server=https://chat.test/invite/used",
+    "coma://server?server=http://localhost",
+    "coma://server?server=https://login@chat.test",
+    "coma://server?server=https://chat.test%3Ftoken%3Dused",
+    "coma://workspace?server=%",
+  ])(
+    "discards invalid targets without opening an unmatched route: %s",
+    (path) => {
+      expect(redirectSystemPath({ path, initial: true })).toBe("/");
+      expect(pendingInvite.take()).toBeNull();
+      expect(parseServerInput(path)).toBeNull();
+    },
+  );
+
+  it("leaves unrelated routes and unredeemed invitations intact", () => {
+    const path = "coma://chat/123";
+    expect(redirectSystemPath({ path, initial: false })).toBe(path);
+    expect(
+      redirectSystemPath({
+        path: "coma://invite?server=chat.test&token=abc",
+        initial: true,
+      }),
+    ).toBe("/");
+    expect(pendingInvite.take()).toEqual({
+      serverURL: "https://chat.test",
+      inviteToken: "abc",
+    });
+  });
 });

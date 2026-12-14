@@ -4,6 +4,7 @@ import type { TextInput } from "react-native";
 import { router } from "expo-router";
 import { useTranslation } from "react-i18next";
 import { useSession } from "@/session/SessionProvider";
+import { displayServer } from "@/lib/server";
 import { publicWorkspaceName } from "@/lib/branding";
 import { isNetworkError, messageOf } from "@/lib/errors";
 import { APIError } from "@comamessenger/core";
@@ -46,7 +47,11 @@ export default function LoginScreen() {
   return (
     <AuthScreen
       title={t("signIn")}
-      lead={workspace ? t("workspaceLead", { workspace }) : t("loginLead")}
+      lead={
+        phase.kind === "signed-out"
+          ? displayServer(phase.server)
+          : t("loginLead")
+      }
       markName={workspace}
     >
       <TextField
