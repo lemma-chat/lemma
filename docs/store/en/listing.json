@@ -1,0 +1,17 @@
+{
+  "apple": {
+    "name": "Lemma — Team Chat",
+    "subtitle": "Tasks and team knowledge",
+    "promotionalText": "Turn a message into a task, ask who can cover a shift or find a guide in your team’s knowledge base. Connect to the Lemma server your organization runs.",
+    "keywords": "messenger,workplace,collaboration,threads,reminders,polls,files,self-hosted,voice",
+    "description": "Lemma is an open-source team messenger. Your organization runs its own Lemma server and invites members. To sign in, you need the server address and an account or an invitation from your administrator.\n\nTalk to your team\nMessage a colleague or a group. Reply in a thread to keep a discussion together. Share voice messages, photos, videos and documents.\n\nTurn a message into a task\nWhen a class moves to a new time, turn the announcement into a task to update the schedule. Assign it to a teammate, set a due date and check off each step.\n\nCollect answers\nAsk who can cover a shift and see who has replied. Run a poll to find a meeting time. Set a private reminder to revisit a message later.\n\nFind instructions\nLook up a procedure or a new teammate’s guide in your organization’s knowledge base. If your administrator has enabled an AI agent and granted you access, you can mention it in a chat.\n\nAvailable features depend on your server version and permissions. If you don’t know the server address, ask your administrator."
+  },
+  "google": {
+    "name": "Lemma",
+    "shortDescription": "Team chat, tasks and a knowledge base on your organization’s own server",
+    "description": "Lemma is an open-source team messenger hosted by your organization. Ask your administrator for your server address and account or an invitation link before you sign in.\n\nChat with colleagues\nSend direct and group messages. Reply in threads and share photos, videos, documents and voice messages.\n\nMake a task from a message\nWhen a class moves to a new time, turn the announcement into a task to update the schedule. Choose an assignee, add a due date and check off each step.\n\nCollect answers and set reminders\nAsk who can cover a shift and see who has replied. Offer several meeting times in a poll. Set a personal reminder to return to a message later.\n\nFind team knowledge\nLook up instructions and guides in your organization’s knowledge base. If your administrator has enabled an AI agent and granted you access, you can ask it a question in chat.\n\nAvailable features depend on your server version and permissions.",
+    "releaseNotes": "This release includes direct and group chats, threads, voice messages, tasks, requests, polls and a knowledge base. Use your organization’s server address to connect.",
+    "iconAlt": "Blue pixel mascot Lem on a white background",
+    "featureAlt": "A white Lem beside the Lemma name on a starry blue background"
+  }
+}

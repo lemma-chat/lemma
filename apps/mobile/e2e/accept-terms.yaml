@@ -1,0 +1,14 @@
+# Test accounts only. Do not grant AI consent as part of sign-in.
+appId: com.comamessenger.app
+---
+- extendedWaitUntil:
+    visible:
+      id: (accept-terms|chat-list)
+    timeout: 15000
+- runFlow:
+    when:
+      visible:
+        id: accept-terms
+    commands:
+      - tapOn:
+          id: accept-terms

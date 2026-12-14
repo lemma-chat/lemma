@@ -118,7 +118,7 @@
 - Проверить корректность лицензионной карты и SPDX identifiers перед первым публичным релизом.
 - Миграции: выбран `goose`; второй инструмент параллельно не используется.
 - Caddy: только production-профиль, локальный Compose публикует порты напрямую.
-- Идентичность: `ComaMessenger`, Go module `github.com/comamessenger/comamessenger/core`, npm scope `@comamessenger`.
+- Текущее имя проекта — Lemma. Для совместимости сохранены Go module `github.com/comamessenger/comamessenger/core`, npm scope `@comamessenger`.
 
 ## Definition of Done
 

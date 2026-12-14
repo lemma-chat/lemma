@@ -74,7 +74,10 @@ export function TriggersStep() {
   }
 
   const open = (params: { triggerId?: string; type?: TriggerType }) =>
-    router.push({ pathname: agentBuilderPaths.rule(agent.id), params });
+    router.push({
+      pathname: agentBuilderPaths.rule,
+      params: { agentId: agent.id, ...params },
+    });
 
   return (
     <StepScreen

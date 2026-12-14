@@ -488,6 +488,18 @@ func TestEmbeddingsAddSemanticMatches(t *testing.T) {
 		t.Fatalf("hybrid search = %+v, err = %v", hybrid, err)
 	}
 
+	// A declined account keeps local full-text search without calling the provider.
+	if _, err := f.pool.Exec(t.Context(), `INSERT INTO users(org_id,actor_id,email,password_hash) VALUES($1,$2,'reader@example.test','hash') ON CONFLICT DO NOTHING`, f.orgID, f.member.ActorID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.pool.Exec(t.Context(), `INSERT INTO account_consents(org_id,actor_id,terms_version) VALUES($1,$2,'test')`, f.orgID, f.member.ActorID); err != nil {
+		t.Fatal(err)
+	}
+	before := requests
+	local, err := f.service.Search(t.Context(), f.member, SearchInput{Query: "отпуск"})
+	if err != nil || local.Semantic || len(local.Fragments) == 0 || requests != before {
+		t.Fatalf("private search: %+v, %v, calls %d -> %d", local, err, before, requests)
+	}
 	// Removing the connection drops vectors and returns to word search.
 	if _, err := f.service.UpdateCollection(t.Context(), f.owner, collection.ID, UpdateCollectionInput{EmbeddingConnectionID: OptionalID{Set: true}}); err != nil {
 		t.Fatal(err)

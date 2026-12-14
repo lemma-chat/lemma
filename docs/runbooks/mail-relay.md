@@ -1,15 +1,15 @@
-# Почтовый сервис Coma (mail-relay)
+# Почтовый сервис Lemma (mail-relay)
 
-Сервис отправляет письма установок Coma через HTTP API RuSender
+Сервис отправляет письма установок Lemma через HTTP API Resend или RuSender
 ([ADR-0013](../decisions/0013-mail-relay.md), [фаза 7.1](../phases/07.1-mail-relay.md)).
-Его эксплуатирует проект Coma на `https://mail.coma-chat.com`. Обычная установка его
+Его эксплуатирует проект Lemma на `https://mail.coma-chat.com`. Обычная установка его
 не запускает: она шлёт письма через него или через свой SMTP.
 
 ## Что сервис хранит и видит
 
 - `mail_installations`: id установки, SHA-256 ключа, публичный адрес установки,
   состояние, лимит, IP регистрации.
-- `mail_sends` (30 дней): тип письма, HMAC адреса получателя, id письма у RuSender,
+- `mail_sends` (30 дней): тип письма, HMAC адреса получателя, id письма у провайдера,
   статус. Адреса открытым текстом и содержимое писем не хранятся.
 - `mail_suppressions`: HMAC адресов после жалобы, жёсткого отказа или отписки.
 - В журнал не попадают ключи, адреса, ссылки и тексты писем. В nginx журнал доступа
@@ -28,7 +28,7 @@
 | `RUSENDER_API_URL`                  | Необязательно, по умолчанию `https://api.rusender.ru`.                                                                                                                                                     |
 | `MAIL_RELAY_HASH_SECRET_FILE`       | 32+ случайных символа: HMAC адресов. Смена обнуляет лимиты и список отписок.                                                                                                                               |
 | `MAIL_RELAY_WEBHOOK_SECRET_FILE`    | 24+ случайных символа: секрет в пути вебхука RuSender. Пусто — вебхуки выключены.                                                                                                                          |
-| `MAIL_RELAY_FROM_ADDRESS`           | Отправитель, по умолчанию `no-reply@coma-chat.com`.                                                                                                                                                        |
+| `MAIL_RELAY_FROM_ADDRESS`           | По умолчанию `no-reply@lemma.chat` для Resend, `no-reply@coma-chat.com` для RuSender.                                                                                                                      |
 | `MAIL_RELAY_ALLOW_INSECURE_ORIGINS` | Только для локальной проверки: принимает `http://` и внутренние адреса установок.                                                                                                                          |
 
 Вместо `*_FILE` можно передать значение в переменной без суффикса (`RUSENDER_API_KEY`),
@@ -60,6 +60,13 @@
    `deploy/deploy.sh` пересобирает сервис вместе с Core, если задан
    `MAIL_RELAY_SECRETS_DIR`.
 6. Проверка: `curl -fsS https://mail.coma-chat.com/healthz` отвечает `204`.
+
+### Подключение Resend
+
+1. Для домена `lemma.chat` проверьте SPF и DKIM. Ключ с правом отправки для этого домена поместите в `resend-api-key` в каталоге секретов с правами 0400 и владельцем 65532. В контейнере это `RESEND_API_KEY_FILE=/secrets/resend-api-key`.
+2. В серверном `.env` задайте `MAIL_RELAY_PROVIDER=resend`. Удалите явную настройку старого отправителя, если она есть. Установки продолжают использовать прежний URL реле. Для возврата к старому провайдеру укажите `rusender` и пересоздайте только реле.
+3. В [Resend](https://resend.com/webhooks) настройте `email.bounced` и `email.complained` на `https://mail.coma-chat.com/v1/webhooks/resend`. Поместите секрет подписи в отдельный файл с теми же правами и задайте `RESEND_WEBHOOK_SECRET_FILE=/secrets/resend-webhook-secret`. Без секрета обработчик выключен. Подпись Svix проверяется по исходному телу и времени запроса. Временные отказы не блокируют адрес. Прежний вебхук RuSender продолжает принимать запоздалые события.
+4. Пересоздайте `mail-relay` и проверьте `/healthz`. Для проверки отправки используйте только тестовый адрес `delivered@resend.dev`. При повторе с тем же ключом идемпотентности провайдер должен вернуть прежний id письма.
 
 ### Кабинет RuSender
 

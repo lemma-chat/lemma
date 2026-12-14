@@ -116,19 +116,19 @@ func TestValidateFields(t *testing.T) {
 func TestCleanName(t *testing.T) {
 	cases := map[string]string{
 		"Ромашка":                    "Ромашка",
-		"  Ромашка\r\nBcc: x@y.ru ":  "Coma",
-		"Выиграй приз на evil.com":   "Coma",
-		"Выиграй приз на evil . com": "Coma",
-		"Скидки www.example":         "Coma",
-		"Пиши на spam@example.com":   "Coma",
-		"Зайди на сайт.рф":           "Coma",
+		"  Ромашка\r\nBcc: x@y.ru ":  "Lemma",
+		"Выиграй приз на evil.com":   "Lemma",
+		"Выиграй приз на evil . com": "Lemma",
+		"Скидки www.example":         "Lemma",
+		"Пиши на spam@example.com":   "Lemma",
+		"Зайди на сайт.рф":           "Lemma",
 		"Отдел‮продаж":               "Отделпродаж",
 		"<b>Жирный</b> «Цех»":        "bЖирный/b Цех",
 		strings.Repeat("я", 100):     strings.Repeat("я", 59) + "…",
 		"Coma 2.0":                   "Coma 2.0",
 	}
 	for input, want := range cases {
-		if got := CleanName(input, "Coma"); got != want {
+		if got := CleanName(input, "Lemma"); got != want {
 			t.Errorf("CleanName(%q) = %q, want %q", input, got, want)
 		}
 	}
@@ -145,28 +145,43 @@ func TestRenderInvitation(t *testing.T) {
 	if !strings.Contains(rendered.Text, "https://chat.example.ru/invite/"+token) || !strings.Contains(rendered.Text, "23 ноября 2026 года") {
 		t.Fatalf("text: %s", rendered.Text)
 	}
-	if !strings.HasSuffix(rendered.FromName, "через Coma") || strings.ContainsAny(rendered.Subject, "\r\n") {
+	if !strings.HasSuffix(rendered.FromName, "через Lemma") || strings.ContainsAny(rendered.Subject, "\r\n") {
 		t.Fatalf("headers: %q %q", rendered.FromName, rendered.Subject)
 	}
 	if strings.Contains(rendered.HTML, ">https://chat.example.ru/invite/") || !strings.Contains(rendered.HTML, "Ссылка ведёт на сайт chat.example.ru") {
 		t.Fatal("HTML shows the raw link instead of its site")
 	}
 	plain := Render(invitation())
-	if plain.Subject != "Иван Петров приглашает вас в пространство «Ромашка»" || plain.FromName != "Ромашка через Coma" {
+	if plain.Subject != "Иван Петров приглашает вас в пространство «Ромашка»" || plain.FromName != "Ромашка через Lemma" {
 		t.Fatalf("subject %q from %q", plain.Subject, plain.FromName)
+	}
+	if !strings.Contains(plain.Text, "в Lemma") || !strings.Contains(plain.HTML, ">Lemma</td>") {
+		t.Fatal("missing Lemma branding in the invitation")
+	}
+
+	message = invitation()
+	message.Locale, message.WorkspaceName = "en", "Coma"
+	english := Render(message)
+	if english.FromName != "Coma via Lemma" || !strings.Contains(english.Text, "the «Coma» workspace in Lemma") {
+		t.Fatalf("invitation branding = %q, %s", english.FromName, english.Text)
+	}
+
+	message.WorkspaceName = ""
+	if fallback := Render(message); !strings.Contains(fallback.Subject, "«Lemma» workspace") {
+		t.Fatalf("fallback subject = %q", fallback.Subject)
 	}
 }
 
 func TestRenderDigestHasOnlyCounters(t *testing.T) {
 	message := Message{Kind: Digest, To: "a@b.ru", Locale: "ru", WorkspaceName: "Ромашка", Data: Data{Link: "https://chat.example.ru/", SettingsLink: "https://chat.example.ru/settings/notifications", Total: 12, Mentions: 2, Direct: 4, Chats: 3}}
 	rendered := Render(message)
-	for _, want := range []string{"12 новых уведомлений", "12 уведомлений в 3 чатах", "2 упоминания вас", "4 сообщения в личных чатах"} {
+	for _, want := range []string{"12 новых уведомлений", "12 уведомлений в 3 чатах", "2 упоминания вас", "4 сообщения в личных чатах", "Открыть Lemma"} {
 		if !strings.Contains(rendered.Subject+rendered.Text, want) {
 			t.Errorf("missing %q in %s", want, rendered.Text)
 		}
 	}
 	message.Locale = "en"
-	if english := Render(message); !strings.Contains(english.Subject, "12 new notifications") {
-		t.Fatal(english.Subject)
+	if english := Render(message); !strings.Contains(english.Subject, "12 new notifications") || !strings.Contains(english.Text, "Open Lemma") {
+		t.Fatalf("digest = %q, %s", english.Subject, english.Text)
 	}
 }

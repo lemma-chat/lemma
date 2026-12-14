@@ -363,6 +363,43 @@ export class MessengerAPI {
       body: JSON.stringify(input),
     });
   }
+  safety(): Promise<components["schemas"]["AccountSafety"]> {
+    return this.request("/api/v1/me/safety");
+  }
+  acceptSafety(input: components["schemas"]["SafetyConsent"]): Promise<void> {
+    return this.request("/api/v1/me/safety", {
+      method: "PUT",
+      body: JSON.stringify(input),
+    });
+  }
+  deleteAccount(currentPassword: string): Promise<void> {
+    return this.request("/api/v1/me/delete", {
+      method: "POST",
+      body: JSON.stringify({ current_password: currentPassword }),
+    });
+  }
+  blockActor(actorID: string, block: boolean): Promise<void> {
+    return this.request("/api/v1/me/blocks/" + encodeURIComponent(actorID), {
+      method: block ? "PUT" : "DELETE",
+    });
+  }
+  reportAbuse(
+    input: components["schemas"]["SafetyReportInput"],
+  ): Promise<void> {
+    return this.request("/api/v1/safety/reports", {
+      method: "POST",
+      body: JSON.stringify(input),
+    });
+  }
+  safetyReports(): Promise<components["schemas"]["SafetyReportList"]> {
+    return this.request("/api/v1/safety/reports");
+  }
+  resolveReport(reportID: string): Promise<void> {
+    return this.request(
+      "/api/v1/safety/reports/" + encodeURIComponent(reportID) + "/resolve",
+      { method: "POST" },
+    );
+  }
   changePassword(input: ChangePasswordRequest): Promise<void> {
     return this.request("/api/v1/me/password", {
       method: "POST",

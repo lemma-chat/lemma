@@ -41,6 +41,7 @@ appId: com.comamessenger.app
       visible: (Не сейчас|Not Now)
     commands:
       - tapOn: (Не сейчас|Not Now)
+- runFlow: accept-terms.yaml
 - extendedWaitUntil:
     visible:
       id: chat-list

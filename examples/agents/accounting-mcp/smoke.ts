@@ -1,6 +1,6 @@
 // Smoke test: starts the fictional accounting API and the MCP adapter on
 // free ports and walks the slot scenario through the MCP protocol the same
-// way Coma does. Exits with a non-zero code on any mismatch.
+// way Lemma does. Exits with a non-zero code on any mismatch.
 import assert from "node:assert/strict";
 
 import { startAccountingAPI } from "./accounting-api.ts";

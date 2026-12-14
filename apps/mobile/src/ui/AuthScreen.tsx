@@ -3,6 +3,7 @@ import { ScrollView, StyleSheet, View } from "react-native";
 import { KeyboardAvoidingView } from "react-native-keyboard-controller";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { radius, spacing } from "@comamessenger/tokens";
+import { appName } from "@/lib/branding";
 import { useTheme } from "@/lib/theme";
 import { Text } from "./Text";
 import { WorkspaceMark } from "./WorkspaceMark";
@@ -11,12 +12,12 @@ import { WorkspaceMark } from "./WorkspaceMark";
 export function AuthScreen({
   title,
   lead,
-  markName,
+  markName = appName,
   children,
 }: {
   title: string;
   lead?: string;
-  markName: string;
+  markName?: string;
   children: ReactNode;
 }) {
   const theme = useTheme();

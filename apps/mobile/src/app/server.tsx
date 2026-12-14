@@ -1,3 +1,4 @@
+import { LegalLinks } from "@/safety/LegalLinks";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useSession } from "@/session/SessionProvider";
@@ -31,7 +32,7 @@ export default function ServerScreen() {
   }
 
   return (
-    <AuthScreen title={t("serverTitle")} lead={t("serverLead")} markName="Coma">
+    <AuthScreen title={t("serverTitle")} lead={t("serverLead")}>
       <TextField
         testID="server-address"
         label={t("serverAddress")}
@@ -59,6 +60,7 @@ export default function ServerScreen() {
         disabled={!address.trim()}
         onPress={() => void submit()}
       />
+      <LegalLinks />
     </AuthScreen>
   );
 }

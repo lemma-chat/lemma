@@ -1,0 +1,1 @@
+Use https://play.lemma.chat on Connect. Sign in using the supplied email and password. Accept the rules if prompted. This separate demo member can test account deletion in More > Settings > Privacy > Delete account. Confirm with this member’s password. Use the owner login for all management features. No invite, payment or one-time code is required.

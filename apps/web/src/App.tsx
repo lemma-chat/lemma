@@ -13,7 +13,7 @@ import { messageOf } from "./errors";
 import { claimSessionCache } from "./sessionCache";
 import { claimClientStorage } from "./persistence";
 import { setTheme } from "./theme";
-import { apiURL, applyPublicBranding } from "./lib/branding";
+import { apiURL, applyPublicBranding, publicWorkspaceName } from "./lib/branding";
 import {
   BootstrapScreen,
   InviteScreen,
@@ -160,7 +160,7 @@ export function App() {
   if (path === "/dev/components" && import.meta.env.DEV)
     return <ComponentCatalog />;
   if (screen === "loading") return <LoadingScreen />;
-  const workspaceName = branding?.workspace_name ?? "";
+  const workspaceName = branding ? publicWorkspaceName(branding) : "";
   if (screen === "bootstrap")
     return (
       <BootstrapScreen

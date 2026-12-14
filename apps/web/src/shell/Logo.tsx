@@ -18,7 +18,7 @@ const MASCOT_SHARE = 0.7;
 const SPLASH_HEIGHT = 72;
 
 /**
- * Workspace brand mark: the uploaded logo when present, the Coma mascot
+ * Workspace brand mark: the uploaded logo when present, Lem
  * otherwise. `animated` lets the mascot hop on the loading screen.
  */
 export function Logo({

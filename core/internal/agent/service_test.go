@@ -58,9 +58,15 @@ func TestEnsureRuntimeWorkerIsIdempotentHiddenAndRotatable(t *testing.T) {
 	if workerCount != 1 || activeKeyCount != 1 {
 		t.Fatalf("workers=%d active keys=%d", workerCount, activeKeyCount)
 	}
-	_, authenticated, err := service.AuthenticateKey(t.Context(), firstSecret)
+	worker, authenticated, err := service.AuthenticateKey(t.Context(), firstSecret)
 	if err != nil || authenticated.AuthenticationKind != "api_key" || !slices.Equal(authenticated.Scopes, []string{"runtime:worker"}) {
 		t.Fatalf("runtime authentication = %+v, err=%v", authenticated, err)
+	}
+	if worker.DisplayName != "Lemma runtime" || worker.Handle != "coma_runtime_worker" {
+		t.Fatalf("runtime worker name = %q, handle = %q", worker.DisplayName, worker.Handle)
+	}
+	if _, err := pool.Exec(t.Context(), `UPDATE actors SET display_name='Coma runtime' WHERE id=$1`, worker.ActorID); err != nil {
+		t.Fatal(err)
 	}
 
 	secondSecret := "coma_agent_" + strings.Repeat("b", 43)
@@ -70,8 +76,12 @@ func TestEnsureRuntimeWorkerIsIdempotentHiddenAndRotatable(t *testing.T) {
 	if _, _, err := service.AuthenticateKey(t.Context(), firstSecret); !errors.Is(err, identity.ErrUnauthorized) {
 		t.Fatalf("old runtime secret authentication error = %v", err)
 	}
-	if _, authenticated, err := service.AuthenticateKey(t.Context(), secondSecret); err != nil || !slices.Equal(authenticated.Scopes, []string{"runtime:worker"}) {
+	renamed, authenticated, err := service.AuthenticateKey(t.Context(), secondSecret)
+	if err != nil || !slices.Equal(authenticated.Scopes, []string{"runtime:worker"}) {
 		t.Fatalf("rotated runtime authentication = %+v, err=%v", authenticated, err)
+	}
+	if renamed.ActorID != worker.ActorID || renamed.DisplayName != "Lemma runtime" || renamed.Handle != worker.Handle {
+		t.Fatalf("updated runtime worker = %+v", renamed)
 	}
 }
 

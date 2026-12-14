@@ -12,7 +12,7 @@ const agentRecipes: unknown = JSON.parse(
 );
 test("component catalog supports light, dark and phone", async ({ page }) => {
   await page.goto("/dev/components");
-  await expect(page.getByRole("heading", { name: "Coma UI" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Lemma UI" })).toBeVisible();
   await expect(page).toHaveScreenshot("component-catalog-light.png", {
     animations: "disabled",
   });
@@ -54,6 +54,61 @@ test("content security policy permits blob image previews", async ({
   });
 
   expect(dimensions).toEqual({ width: 1, height: 1 });
+});
+
+test("Lemma brands the web app and the install metadata", async ({ page }) => {
+  await mockMessenger(page, {
+    signedOut: true,
+    organizationPatch: { name: "Coma", version: 0 },
+  });
+  await page.goto("/");
+
+  await expect(
+    page.getByText("Lemma · self-hosted", { exact: true }),
+  ).toBeVisible();
+  await expect(page.locator("link[data-coma-branding]")).toHaveCount(1);
+  await expect(page).toHaveTitle("Lemma");
+  await expect(
+    page.locator('meta[name="apple-mobile-web-app-title"]'),
+  ).toHaveAttribute("content", "Lemma");
+  const manifestURL = await page
+    .locator('link[rel="manifest"]')
+    .getAttribute("href");
+  expect(manifestURL).toBe("/manifest.webmanifest");
+  const manifest = await page.request.get(manifestURL!);
+  expect(manifest.ok()).toBe(true);
+  expect(await manifest.json()).toMatchObject({
+    name: "Lemma",
+    short_name: "Lemma",
+  });
+});
+
+test("configured workspace branding retains its name and favicon", async ({
+  page,
+}) => {
+  await mockMessenger(page, { signedOut: true });
+  await page.route("**/api/v1/branding", (route) =>
+    route.fulfill({
+      json: {
+        workspace_name: "Coma",
+        accent_color: "#6D5EF5",
+        version: 1,
+        favicon_url: "/api/v1/branding/favicon?v=1",
+        password_recovery_available: false,
+        email_delivery_available: false,
+      },
+    }),
+  );
+  await page.goto("/");
+
+  await expect(page).toHaveTitle("Coma — Lemma");
+  await expect(
+    page.getByText("Coma · рабочее пространство Lemma", { exact: true }),
+  ).toBeVisible();
+  await expect(page.locator("link[data-coma-branding]")).toHaveAttribute(
+    "href",
+    /\/api\/v1\/branding\/favicon\?v=1$/,
+  );
 });
 
 const user = {
@@ -101,7 +156,7 @@ const chat = {
     id: "00000000-0000-4000-8000-000000000030",
     actor_id: "00000000-0000-4000-8000-000000000002",
     actor_display_name: "Илья",
-    body: "Добро пожаловать в Coma",
+    body: "Добро пожаловать в Lemma",
     created_seq: 3,
     created_at: "2026-08-19T06:30:00Z",
     deleted: false,
@@ -113,7 +168,7 @@ const message = {
   actor_id: lev.actor_id,
   client_msg_id: "00000000-0000-4000-8000-000000000031",
   type: "text",
-  body: "Добро пожаловать в **Coma**",
+  body: "Добро пожаловать в **Lemma**",
   body_format: "markdown",
   version: 1,
   created_seq: 3,
@@ -979,7 +1034,7 @@ test("responsive chat list opens a channel with a read-only composer", async ({
   }
   await chatRow(page, /Объявления/).click();
   await expect(
-    page.getByText("Добро пожаловать в Coma", { exact: true }),
+    page.getByText("Добро пожаловать в Lemma", { exact: true }),
   ).toBeVisible();
   await expect(
     page.getByText("В канале публикуют только администраторы"),
@@ -1588,7 +1643,7 @@ test("mentions and reply previews never expose actor or message IDs", async ({
   await expect(page.getByText(lev.actor_id)).toHaveCount(0);
   await chatRow(page, /Объявления/).click();
   await expect(page.locator(".message__quote")).toContainText(
-    "Добро пожаловать в Coma",
+    "Добро пожаловать в Lemma",
   );
   await expect(page.locator(".message__quote")).not.toContainText(
     message.id.slice(0, 8),
@@ -1781,7 +1836,7 @@ test("chat and message actions stay contextual", async ({ page }) => {
   await page.getByRole("button", { name: "Действия с сообщением" }).click();
   await page.getByRole("menuitem", { name: /^Переслать/ }).click();
   const forward = page.getByRole("dialog", { name: "Переслать сообщение" });
-  await expect(forward.getByText("Добро пожаловать в Coma")).toBeVisible();
+  await expect(forward.getByText("Добро пожаловать в Lemma")).toBeVisible();
   const forwardSubmit = forward.locator(".ui-dialog__foot .ui-button--primary");
   await expect(forwardSubmit).toBeDisabled();
   await forward.getByRole("option", { name: /Объявления/ }).click();
@@ -1832,7 +1887,7 @@ test("any member saves a message to Important; pinning stays with admins", async
   await page.goto("/important");
   await expect(page.getByRole("heading", { name: "Важные" })).toBeVisible();
   const card = page.locator(".directory-row--important").first();
-  await expect(card).toContainText("Добро пожаловать в Coma");
+  await expect(card).toContainText("Добро пожаловать в Lemma");
   await expect(card).toContainText(lev.display_name);
   await expect(page.locator(".directory-list")).toHaveScreenshot(
     "important-saved.png",
@@ -1888,7 +1943,7 @@ test("another person signing in from a second tab replaces the first one's messe
   test.skip(test.info().project.name === "phone", "the profile button is desktop-only");
   await mockMessenger(page, { saved: [message.id] });
   await page.goto(`/chat/${chat.id}`);
-  await expect(page.getByText("Добро пожаловать в Coma", { exact: true })).toBeVisible();
+  await expect(page.getByText("Добро пожаловать в Lemma", { exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: user.display_name })).toBeVisible();
 
   // Boris's data is held on the server for the rest of the test.
@@ -1915,7 +1970,7 @@ test("another person signing in from a second tab replaces the first one's messe
 
   await expect(page.getByRole("button", { name: "Борис" })).toBeVisible();
   // Nothing of Anna's survives in the new messenger while Boris's data loads.
-  await expect(page.getByText("Добро пожаловать в Coma", { exact: true })).toHaveCount(0);
+  await expect(page.getByText("Добро пожаловать в Lemma", { exact: true })).toHaveCount(0);
   await expect(page.locator("article.message")).toHaveCount(0);
   await expect(page.getByRole("button", { name: user.display_name })).toHaveCount(0);
   await other.close();
@@ -1935,7 +1990,7 @@ test("the next person in the same tab never sees the previous one's Important", 
   });
   await page.goto("/important");
   const card = page.locator(".directory-row--important");
-  await expect(card).toContainText("Добро пожаловать в Coma");
+  await expect(card).toContainText("Добро пожаловать в Lemma");
 
   // Boris's saves are held on the server until the end of the test.
   let release = () => {};
@@ -1964,7 +2019,7 @@ test("the next person in the same tab never sees the previous one's Important", 
   await expect.poll(() => savedRequests.length).toBeGreaterThan(0);
   // Before the server answers for Boris, nothing of Anna's is on screen.
   await expect(card).toHaveCount(0);
-  await expect(page.getByText("Добро пожаловать в Coma")).toHaveCount(0);
+  await expect(page.getByText("Добро пожаловать в Lemma")).toHaveCount(0);
   release();
   await expect(page.getByText("Нет важных сообщений")).toBeVisible();
 });
@@ -2311,7 +2366,7 @@ test("password recovery explains the local operator path without SMTP", async ({
   await expect(page.getByLabel("Почта")).toHaveCount(0);
 });
 
-test("the Coma mascot marks the loading and sign-in screens", async ({
+test("the Lemma mascot marks the loading and sign-in screens", async ({
   page,
 }) => {
   await mockMessenger(page, { signedOut: true });

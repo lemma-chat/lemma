@@ -17,7 +17,7 @@ until curl --fail --silent http://localhost:8080/readyz >/dev/null; do
   if [ "$attempt" -ge 60 ]; then
     docker compose --env-file "$env_file" -f "$compose_file" ps
     docker compose --env-file "$env_file" -f "$compose_file" logs core
-    echo "ComaMessenger did not become ready in time." >&2
+    echo "Lemma did not become ready in time." >&2
     exit 1
   fi
   sleep 2

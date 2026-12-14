@@ -53,3 +53,21 @@ func agentChatRole(ctx context.Context, tx pgx.Tx, orgID, actorID, chatID string
 	}
 	return readOnly, writeOnly, err
 }
+
+// Both sides stop writing to the direct conversation. Shared rooms remain usable.
+func allowDirect(ctx context.Context, tx pgx.Tx, org, actor, chat, kind string) error {
+	if kind != "direct" {
+		return nil
+	}
+	var denied bool
+	err := tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM chat_members peer WHERE peer.org_id=$1 AND peer.chat_id=$3 AND peer.actor_id<>$2
+ AND (EXISTS(SELECT 1 FROM actor_blocks b WHERE b.org_id=$1 AND ((b.actor_id=$2 AND b.blocked_id=peer.actor_id) OR (b.blocked_id=$2 AND b.actor_id=peer.actor_id)))
+ OR NOT agent_may_read(peer.actor_id,$2) OR NOT agent_may_read($2,peer.actor_id)))`, org, actor, chat).Scan(&denied)
+	if err != nil {
+		return err
+	}
+	if denied {
+		return ErrForbidden
+	}
+	return nil
+}

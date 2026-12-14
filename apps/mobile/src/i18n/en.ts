@@ -1,3 +1,4 @@
+import { safetyEn } from "../safety/i18n";
 import { agentBuilderEn } from "../agents/builder/i18n";
 import { orgEn } from "../org/i18n";
 import { tasksEn } from "../tasks/i18n";
@@ -6,9 +7,10 @@ import { statusEn } from "../status/i18n";
 import type { ru } from "./ru";
 
 export const en: Record<keyof typeof ru, string> = {
+  ...safetyEn,
   serverTitle: "Connect",
   serverLead:
-    "Enter your Coma workspace address — your administrator provides it. You can also paste an invitation link.",
+    "Enter your Lemma workspace address — your administrator provides it. You can also paste an invitation link.",
   serverAddress: "Server address",
   serverPlaceholder: "chat.company.com",
   serverInvalid: "Check the address: use chat.company.com or https://…",
@@ -20,7 +22,7 @@ export const en: Record<keyof typeof ru, string> = {
   offlineText: "Could not reach {server}. Check your connection and try again.",
 
   signIn: "Sign in",
-  workspaceLead: "{workspace} · Coma workspace",
+  workspaceLead: "{workspace} · Lemma workspace",
   loginLead: "Enter your workspace account",
   email: "Email",
   password: "Password",
@@ -375,7 +377,7 @@ export const en: Record<keyof typeof ru, string> = {
   signOut: "Sign out",
   signOutConfirm: "Sign out of this device?",
   cancel: "Cancel",
-  appVersion: "Coma {version}",
+  appVersion: "Lemma {version}",
 
   // Agent cards
   acActionPressed: "You responded",
@@ -731,7 +733,7 @@ export const en: Record<keyof typeof ru, string> = {
   voiceLoadRetry: "Load again",
   voiceMicDeniedTitle: "No access to the microphone",
   voiceMicDenied:
-    "Allow Coma to use the microphone in the phone settings to record voice messages.",
+    "Allow Lemma to use the microphone in the phone settings to record voice messages.",
   voiceOutboxLabel: "Outgoing voice message, {duration}",
   voiceOutboxSending: "Sending",
   voiceOutboxOffline: "Not sent: no connection",
@@ -889,7 +891,7 @@ export const en: Record<keyof typeof ru, string> = {
   inAppNotifications: "In-app notifications",
   inAppNotificationsEnabled: "Show in-app notifications",
   inAppNotificationsHint:
-    "Show compact notifications over the interface while Coma is open.",
+    "Show compact notifications over the interface while Lemma is open.",
   inAppSoundHint: "Play a sound together with an in-app notification.",
   invitationActionsHint: "New link or revoke",
   invitationCreated: "Invitation created",
@@ -902,7 +904,8 @@ export const en: Record<keyof typeof ru, string> = {
   invitationPolicyHint: "Default role and lifetime for new invitations.",
   invitationRotated: "A new link was created — copy it now",
   invitationRotatedAndSent: "A new link was created and sent by email",
-  invitationShareText: "Invitation to the {workspace} workspace in Coma: {url}",
+  invitationShareText:
+    "Invitation to the {workspace} workspace in Lemma: {url}",
   invitationTTL: "Invitation lifetime, hours",
   invitations: "Invitations",
   inviteEmail: "Member email",
@@ -994,7 +997,7 @@ export const en: Record<keyof typeof ru, string> = {
   previousPage: "Previous",
   pushDiagnostics: "Push diagnostics",
   pushDiagnosticsHint:
-    "Browsers with Coma notifications on. The test goes to them.",
+    "Browsers with Lemma notifications on. The test goes to them.",
   pushServer: "Browser push",
   pushServerReady: "Push server is configured",
   pushServerUnavailable: "Push server is not configured",
@@ -1045,33 +1048,33 @@ export const en: Record<keyof typeof ru, string> = {
   mailDelivery: "Email",
   mailDeliveryHint:
     "Invitations, password resets, email confirmation and digests.",
-  mailDeliveryComa: "Coma mail",
+  mailDeliveryComa: "Lemma mail",
   mailDeliverySMTP: "Own SMTP",
   mailDeliveryOff: "Don't send",
   mailDeliveryComaHint:
     "Emails go from no-reply@coma-chat.com on behalf of the workspace. Nothing to set up.",
   mailDeliverySMTPHint:
-    "Emails go from your own server and domain, without Coma limits.",
+    "Emails go from your own server and domain, without Lemma limits.",
   mailDeliveryOffHint:
     "No emails are sent. An administrator resets passwords and invitation links are copied by hand.",
   comaMailStateActive: "Connected",
   comaMailStateRegistering:
-    "Connecting: the Coma service is checking the workspace address",
+    "Connecting: the Lemma service is checking the workspace address",
   comaMailStateError:
-    "Not connected: the Coma service could not check the workspace address. We will retry.",
+    "Not connected: the Lemma service could not check the workspace address. We will retry.",
   comaMailStateRevoked:
-    "Disabled by the Coma service after complaints about emails. Connect your own SMTP.",
+    "Disabled by the Lemma service after complaints about emails. Connect your own SMTP.",
   comaMailStateNeedsHttps:
     "Unavailable: the workspace needs a public https:// address",
   comaMailStateDisabled:
-    "Unavailable: Coma mail is switched off on this server",
+    "Unavailable: Lemma mail is switched off on this server",
   comaMailStateUnavailable: "Unavailable",
   comaMailUsage: "Sent in the last 24 hours: {used} of {limit}",
   comaMailPerRecipient: "Per recipient: at most {count} emails a day.",
   comaMailExhausted:
     "The daily limit is used up. New emails go out in a few hours; own SMTP has no limit.",
   comaMailPrivacy:
-    "Digests through Coma mail hold counters and links only, never message text.",
+    "Digests through Lemma mail hold counters and links only, never message text.",
   smtpHostRequired: "Enter a server for own SMTP.",
   smtpDelivery: "SMTP email",
   smtpDeliveryHint: "Invitations, system notifications, and access recovery.",
@@ -1554,7 +1557,7 @@ export const en: Record<keyof typeof ru, string> = {
     "Supported: {formats}. Scans without text are not recognized yet.",
   kbDocumentsEmpty: "No documents in this collection yet",
   kbDocumentsEmptyManage:
-    "Upload files or write a page. Coma extracts the text, cuts it into fragments and makes it searchable.",
+    "Upload files or write a page. Lemma extracts the text, cuts it into fragments and makes it searchable.",
   kbDocumentsEmptyRead: "Documents appear in this list once they are added.",
   kbDocumentsLoadFailed: "Could not load documents",
   kbKindPage: "Page",
@@ -1623,9 +1626,9 @@ export const en: Record<keyof typeof ru, string> = {
   kbEmbeddingTitle: "Semantic search",
   kbEmbeddingNone: "Word search only",
   kbEmbeddingNoneHint:
-    "Document text stays on the Coma server. Search finds matching words.",
+    "Document text stays on the Lemma server. Search finds matching words.",
   kbEmbeddingWarning:
-    "To search by meaning, Coma sends the text of every document in this collection to the “{model}” model through the “{name}” connection. Turn this on only if the documents may be shared with that provider.",
+    "To search by meaning, Lemma sends the text of every document in this collection to the “{model}” model through the “{name}” connection. Turn this on only if the documents may be shared with that provider.",
   kbEmbeddingNotApproved:
     "The “{name}” connection is not allowed to receive document text. Until that is enabled in the connection settings, only word search works.",
   kbEmbeddingDisabled:

@@ -40,7 +40,7 @@ export const knowledgeCatalog = defineCatalog(
     kbDropHint: "Перетащите файлы сюда или выберите на диске",
     kbDocumentsEmpty: "В коллекции пока нет документов",
     kbDocumentsEmptyManage:
-      "Загрузите файлы или напишите страницу. Coma извлечёт текст, нарежет его на фрагменты и сделает доступным для поиска.",
+      "Загрузите файлы или напишите страницу. Lemma извлечёт текст, нарежет его на фрагменты и сделает доступным для поиска.",
     kbDocumentsEmptyRead: "Когда сюда добавят документы, они появятся в этом списке.",
     kbDocumentsLoadFailed: "Не удалось загрузить документы",
     kbKindPage: "Страница",
@@ -107,9 +107,9 @@ export const knowledgeCatalog = defineCatalog(
     kbEmbeddingTitle: "Поиск по смыслу",
     kbEmbeddingNone: "Только поиск по словам",
     kbEmbeddingNoneHint:
-      "Тексты документов остаются на сервере Coma. Поиск находит совпадения слов.",
+      "Тексты документов остаются на сервере Lemma. Поиск находит совпадения слов.",
     kbEmbeddingWarning:
-      "Чтобы искать по смыслу, Coma отправит тексты всех документов коллекции в модель «{model}» через подключение «{name}». Включайте, только если документы можно передавать этому поставщику.",
+      "Чтобы искать по смыслу, Lemma отправит тексты всех документов коллекции в модель «{model}» через подключение «{name}». Включайте, только если документы можно передавать этому поставщику.",
     kbEmbeddingNotApproved:
       "У подключения «{name}» не разрешена передача текстов документов. Пока это не включат в настройках подключения, будет работать только поиск по словам.",
     kbEmbeddingDisabled:
@@ -182,7 +182,7 @@ export const knowledgeCatalog = defineCatalog(
     kbDropHint: "Drop files here or choose them on disk",
     kbDocumentsEmpty: "No documents in this collection yet",
     kbDocumentsEmptyManage:
-      "Upload files or write a page. Coma extracts the text, cuts it into fragments and makes it searchable.",
+      "Upload files or write a page. Lemma extracts the text, cuts it into fragments and makes it searchable.",
     kbDocumentsEmptyRead: "Documents appear in this list once they are added.",
     kbDocumentsLoadFailed: "Could not load documents",
     kbKindPage: "Page",
@@ -248,9 +248,9 @@ export const knowledgeCatalog = defineCatalog(
     kbEmbeddingTitle: "Semantic search",
     kbEmbeddingNone: "Word search only",
     kbEmbeddingNoneHint:
-      "Document text stays on the Coma server. Search finds matching words.",
+      "Document text stays on the Lemma server. Search finds matching words.",
     kbEmbeddingWarning:
-      "To search by meaning, Coma sends the text of every document in this collection to the “{model}” model through the “{name}” connection. Turn this on only if the documents may be shared with that provider.",
+      "To search by meaning, Lemma sends the text of every document in this collection to the “{model}” model through the “{name}” connection. Turn this on only if the documents may be shared with that provider.",
     kbEmbeddingNotApproved:
       "The “{name}” connection is not allowed to receive document text. Until that is enabled in the connection settings, only word search works.",
     kbEmbeddingDisabled:

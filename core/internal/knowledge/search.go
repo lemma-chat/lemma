@@ -60,7 +60,7 @@ func (s *Service) Search(ctx context.Context, current identity.User, input Searc
 	if err != nil {
 		return SearchResult{}, err
 	}
-	rows, err := s.pool.Query(ctx, `SELECT collection.id::text,collection.embedding_connection_id::text FROM knowledge_collections collection
+	rows, err := s.pool.Query(ctx, `SELECT collection.id::text,CASE WHEN account_allows_ai($2) THEN collection.embedding_connection_id::text END FROM knowledge_collections collection
 		WHERE `+readableCondition+` AND (cardinality($4::uuid[])=0 OR collection.id=ANY($4::uuid[]))`,
 		current.OrgID, current.ActorID, CanManage(current), requested)
 	if err != nil {
@@ -73,7 +73,7 @@ func (s *Service) Search(ctx context.Context, current identity.User, input Searc
 	if len(requested) > 0 && len(scopes) != len(requested) {
 		return SearchResult{}, ErrNotFound
 	}
-	return s.search(ctx, current.OrgID, query, limit, scopes)
+	return s.search(ctx, current.OrgID, query, limit, scopes, false)
 }
 
 type collectionScope struct {
@@ -151,7 +151,7 @@ func (s *Service) SearchForAgent(ctx context.Context, input AgentSearchInput) (S
 	if err != nil {
 		return SearchResult{}, err
 	}
-	result, err := s.search(ctx, input.OrgID, query, limit, scopes)
+	result, err := s.search(ctx, input.OrgID, query, limit, scopes, true)
 	if err != nil {
 		return SearchResult{}, err
 	}
@@ -218,12 +218,14 @@ const textSearchSQL = `WITH query AS (
 )
 SELECT ` + fragmentFields + `,ts_rank_cd(chunk.search_vector,query.terms,32)::float8
 FROM query JOIN knowledge_chunks chunk ON chunk.org_id=$1 AND chunk.collection_id=ANY($2::uuid[]) AND chunk.search_vector @@ query.terms` + fragmentJoins + `
+WHERE NOT $5::boolean OR (account_allows_ai(document.created_by) AND account_allows_ai(document.updated_by))
 ORDER BY 10 DESC,chunk.document_id,chunk.position LIMIT $4`
 
 const vectorSearchSQL = `SELECT ` + fragmentFields + `,(1-(chunk.embedding <=> $3::vector))::float8
 FROM knowledge_chunks chunk` + fragmentJoins + `
 WHERE chunk.org_id=$1 AND chunk.collection_id=ANY($2::uuid[]) AND chunk.embedding IS NOT NULL
   AND chunk.embedding_provider=$4 AND chunk.embedding_model=$5 AND chunk.embedding_dimensions=$6
+  AND (NOT $8::boolean OR (account_allows_ai(document.created_by) AND account_allows_ai(document.updated_by)))
 ORDER BY chunk.embedding <=> $3::vector LIMIT $7`
 
 func scanFragments(rows pgx.Rows, match string) ([]Fragment, error) {
@@ -245,7 +247,7 @@ func scanFragments(rows pgx.Rows, match string) ([]Fragment, error) {
 // connection, vector search over collections that use it, then merges the
 // rankings with reciprocal rank fusion. A failing embeddings provider only
 // disables the semantic half; full-text results are still returned.
-func (s *Service) search(ctx context.Context, orgID, query string, limit int, scopes []collectionScope) (SearchResult, error) {
+func (s *Service) search(ctx context.Context, orgID, query string, limit int, scopes []collectionScope, forAgent bool) (SearchResult, error) {
 	result := SearchResult{Fragments: []Fragment{}}
 	if len(scopes) == 0 {
 		return result, nil
@@ -258,7 +260,7 @@ func (s *Service) search(ctx context.Context, orgID, query string, limit int, sc
 			byConnection[*scope.connectionID] = append(byConnection[*scope.connectionID], scope.id)
 		}
 	}
-	rows, err := s.pool.Query(ctx, textSearchSQL, orgID, allIDs, query, candidatePool)
+	rows, err := s.pool.Query(ctx, textSearchSQL, orgID, allIDs, query, candidatePool, forAgent)
 	if err != nil {
 		return SearchResult{}, fmt.Errorf("search knowledge text: %w", err)
 	}
@@ -273,7 +275,7 @@ func (s *Service) search(ctx context.Context, orgID, query string, limit int, sc
 	}
 	sort.Strings(connectionIDs)
 	for _, connectionID := range connectionIDs {
-		hits, err := s.vectorSearch(ctx, orgID, connectionID, byConnection[connectionID], query)
+		hits, err := s.vectorSearch(ctx, orgID, connectionID, byConnection[connectionID], query, forAgent)
 		if err != nil {
 			slog.Default().Warn("knowledge semantic search unavailable", "org_id", orgID, "connection_id", connectionID, "error", err)
 			continue
@@ -287,7 +289,7 @@ func (s *Service) search(ctx context.Context, orgID, query string, limit int, sc
 	return result, nil
 }
 
-func (s *Service) vectorSearch(ctx context.Context, orgID, connectionID string, collectionIDs []string, query string) ([]Fragment, error) {
+func (s *Service) vectorSearch(ctx context.Context, orgID, connectionID string, collectionIDs []string, query string, forAgent bool) ([]Fragment, error) {
 	if s.connections == nil || s.embedder == nil {
 		return nil, nil
 	}
@@ -306,7 +308,7 @@ func (s *Service) vectorSearch(ctx context.Context, orgID, connectionID string, 
 	if len(vectors) != 1 {
 		return nil, errors.New("embedding provider returned no query vector")
 	}
-	rows, err := s.pool.Query(ctx, vectorSearchSQL, orgID, collectionIDs, vectorLiteral(vectors[0]), connection.Provider, connection.Model, len(vectors[0]), candidatePool)
+	rows, err := s.pool.Query(ctx, vectorSearchSQL, orgID, collectionIDs, vectorLiteral(vectors[0]), connection.Provider, connection.Model, len(vectors[0]), candidatePool, forAgent)
 	if err != nil {
 		return nil, fmt.Errorf("search knowledge vectors: %w", err)
 	}

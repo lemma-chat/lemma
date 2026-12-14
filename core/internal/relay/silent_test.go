@@ -29,7 +29,7 @@ func TestAPNsOmitsSoundOnlyForSilentNotifications(t *testing.T) {
 	defer server.Close()
 	apns := NewAPNs(server.Client(), server.URL, "KEY123", "TEAM123", "app.coma", key)
 	for _, silent := range []bool{false, true} {
-		if err := apns.Send(context.Background(), "device-token", Notification{Ciphertext: "sealed", FallbackTitle: "Coma", FallbackBody: "New", Silent: silent}); err != nil {
+		if err := apns.Send(context.Background(), "device-token", Notification{Ciphertext: "sealed", FallbackTitle: "Lemma", FallbackBody: "New", Silent: silent}); err != nil {
 			t.Fatal(err)
 		}
 		aps := body["aps"].(map[string]any)
@@ -70,7 +70,7 @@ func TestServerForwardsSilent(t *testing.T) {
 		Handle string `json:"handle"`
 	}
 	_ = json.NewDecoder(post("/v1/devices", map[string]string{"platform": "ios", "token": "device-token"}).Body).Decode(&created)
-	base := map[string]any{"handle": created.Handle, "ciphertext": "sealed", "fallback_title": "Coma", "fallback_body": "New"}
+	base := map[string]any{"handle": created.Handle, "ciphertext": "sealed", "fallback_title": "Lemma", "fallback_body": "New"}
 	if response := post("/v1/send", base); response.StatusCode != http.StatusAccepted {
 		t.Fatalf("send without silent = %d", response.StatusCode)
 	}

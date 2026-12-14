@@ -149,7 +149,7 @@ const sharedAttachmentsSQL = `
 			f.id, f.name, f.mime, f.size, f.sha256, f.status, f.processing_status,
 			f.preview_file_id, f.created_at, f.ready_at, f.uploader_id, f.voice_duration_ms, f.voice_waveform
 		FROM chat_attachments ca
-		JOIN messages m ON m.org_id = ca.org_id AND m.id = ca.message_id AND m.deleted_at IS NULL
+		JOIN messages m ON m.org_id = ca.org_id AND m.id = ca.message_id AND m.deleted_at IS NULL AND agent_may_read($8,m.actor_id)
 		JOIN files f ON f.org_id = ca.org_id AND f.id = ca.file_id AND f.status <> 'deleted'
 		JOIN actors author ON author.org_id = m.org_id AND author.id = m.actor_id
 		WHERE ca.chat_id = $1 AND ca.org_id = $2 AND ca.kind = $3
@@ -169,7 +169,7 @@ const sharedLinksSQL = `
 				least(ml.text_offset, $7) + least(char_length(ml.url), 200) + $7),
 			char_length(m.body) > ml.text_offset + least(char_length(ml.url), 200) + $7
 		FROM message_links ml
-		JOIN messages m ON m.org_id = ml.org_id AND m.id = ml.message_id AND m.deleted_at IS NULL
+		JOIN messages m ON m.org_id = ml.org_id AND m.id = ml.message_id AND m.deleted_at IS NULL AND agent_may_read($8,m.actor_id)
 		JOIN actors author ON author.org_id = m.org_id AND author.id = m.actor_id
 		WHERE ml.chat_id = $1 AND ml.org_id = $2
 		  AND ($3::uuid IS NULL OR ml.actor_id = $3)
@@ -274,7 +274,7 @@ func (s *Service) SharedAttachments(ctx context.Context, user identity.User, cha
 	if cursor != nil {
 		afterSeq, afterOrdinal = cursor.seq, cursor.index
 	}
-	rows, err := tx.Query(ctx, sharedAttachmentsSQL, chatID, user.OrgID, kind, onlyActor, afterSeq, afterOrdinal, limit+1)
+	rows, err := tx.Query(ctx, sharedAttachmentsSQL, chatID, user.OrgID, kind, onlyActor, afterSeq, afterOrdinal, limit+1, user.ActorID)
 	if err != nil {
 		return SharedAttachmentPage{}, fmt.Errorf("list shared attachments: %w", err)
 	}
@@ -340,7 +340,7 @@ func (s *Service) SharedLinks(ctx context.Context, user identity.User, chatID st
 	}
 	// The snippet is cut in SQL: a body may be up to 1 MiB, the reply never
 	// carries more than a few hundred characters of it.
-	rows, err := tx.Query(ctx, sharedLinksSQL, chatID, user.OrgID, onlyActor, afterSeq, afterPosition, limit+1, snippetContext)
+	rows, err := tx.Query(ctx, sharedLinksSQL, chatID, user.OrgID, onlyActor, afterSeq, afterPosition, limit+1, snippetContext, user.ActorID)
 	if err != nil {
 		return SharedLinkPage{}, fmt.Errorf("list shared links: %w", err)
 	}

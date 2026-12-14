@@ -1,6 +1,6 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="213 193 274 357" shape-rendering="crispEdges">
-<style>.b{fill:#174586}.e{fill:#FFFFFF}.f{fill:#242831}@media (prefers-color-scheme:dark){.b{fill:#86AFF0}.f{fill:#FFFFFF}}</style>
-<g class="f"><rect x="252" y="504" width="62" height="46"/><rect x="343" y="504" width="62" height="46"/></g>
-<path class="b" d="M298 193H410V218H462V244H487V376H462V418H438V442H417V462H397V482H374V504H284V482H308V462H330V442H348V418H264V401H239V376H213V269H239V244H264V218H298Z"/>
-<g class="e"><rect x="286" y="273" width="36" height="36"/><rect x="381" y="294" width="36" height="36"/></g>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 12 408 396" shape-rendering="crispEdges">
+<style>.b{fill:#174586}.e{fill:#FFFFFF}@media (prefers-color-scheme:dark){.b{fill:#86AFF0}}</style>
+<g class="b"><rect x="42" y="348" width="72" height="60"/><rect x="270" y="348" width="72" height="60"/></g>
+<path class="b" d="M36 12H156V24H180V36H192V144H180V204H192V216H372V228H396V252H408V312H396V336H372V348H36V336H12V312H0V36H12V24H36Z"/>
+<g class="e"><rect x="60" y="72" width="36" height="48"/><rect x="132" y="72" width="36" height="48"/></g>
 </svg>

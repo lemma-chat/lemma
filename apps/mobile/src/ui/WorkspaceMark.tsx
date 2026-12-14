@@ -6,13 +6,14 @@ import {
   mascotColors,
   radius,
 } from "@comamessenger/tokens";
+import { appName, legacyAppName } from "@/lib/branding";
 import { useTheme } from "@/lib/theme";
 import { Text } from "./Text";
 
 // Share of the plate the mascot occupies; matches the web Logo.
 const MASCOT_SHARE = 0.7;
 
-/** Coma's mascot, or the workspace initial when a workspace name is supplied. */
+/** The app mascot or the workspace initial. */
 export function WorkspaceMark({
   name,
   size = 48,
@@ -22,7 +23,10 @@ export function WorkspaceMark({
 }) {
   const theme = useTheme();
   const colors = mascotColors[useColorScheme() === "dark" ? "dark" : "light"];
-  const coma = name.trim().toLowerCase() === "coma";
+  const normalizedName = name.trim().toLowerCase();
+  const showMascot =
+    normalizedName === appName.toLowerCase() ||
+    normalizedName === legacyAppName.toLowerCase();
   return (
     <View
       accessibilityElementsHidden
@@ -33,13 +37,13 @@ export function WorkspaceMark({
           width: size,
           height: size,
           borderRadius: size > 48 ? radius.lg : radius.md,
-          backgroundColor: coma ? colors.plate : theme.sidebar,
+          backgroundColor: showMascot ? colors.plate : theme.sidebar,
           borderWidth: 1,
           borderColor: theme.border,
         },
       ]}
     >
-      {coma ? (
+      {showMascot ? (
         <Mascot height={size * MASCOT_SHARE} colors={colors} />
       ) : (
         <Text
@@ -48,7 +52,7 @@ export function WorkspaceMark({
           size={Math.round(size * 0.45)}
           style={{ color: theme.muted }}
         >
-          {(name.trim()[0] ?? "C").toUpperCase()}
+          {(name.trim()[0] ?? appName[0]).toUpperCase()}
         </Text>
       )}
     </View>

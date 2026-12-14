@@ -3,8 +3,8 @@ import { defineCatalog } from "../i18n/catalog";
 export const authCatalog = defineCatalog(
   {
     signIn: "Вход",
-    workspaceLead: "{workspace} · рабочее пространство Coma",
-    authFooter: "Coma Messenger · self-hosted",
+    workspaceLead: "{workspace} · рабочее пространство Lemma",
+    authFooter: "Lemma · self-hosted",
     loadingSlow:
       "Сервер отвечает дольше обычного. Проверяем соединение — это может занять до минуты.",
     showPassword: "Показать пароль",
@@ -51,7 +51,7 @@ export const authCatalog = defineCatalog(
     creating: "Создаём…",
     bootstrapTokenRejected: "Bootstrap token не принят сервером",
     bootstrapTokenRejectedHint:
-      "Скопируйте значение целиком: на сервере выполните grep BOOTSTRAP_TOKEN .env в папке Coma. Введённые данные сохранены.",
+      "Скопируйте значение целиком: на сервере выполните grep BOOTSTRAP_TOKEN .env в каталоге установки. Введённые данные сохранены.",
     joinTitle: "Присоединиться",
     joinHandleHint: "Так вас будут упоминать: @{handle}",
     joinHandleTaken: "Handle уже занят",
@@ -62,8 +62,8 @@ export const authCatalog = defineCatalog(
   },
   {
     signIn: "Sign in",
-    workspaceLead: "{workspace} · Coma workspace",
-    authFooter: "Coma Messenger · self-hosted",
+    workspaceLead: "{workspace} · Lemma workspace",
+    authFooter: "Lemma · self-hosted",
     loadingSlow:
       "The server is responding slower than usual. Checking the connection — this can take up to a minute.",
     showPassword: "Show password",
@@ -110,7 +110,7 @@ export const authCatalog = defineCatalog(
     creating: "Creating…",
     bootstrapTokenRejected: "The server rejected the bootstrap token",
     bootstrapTokenRejectedHint:
-      "Copy the whole value: run grep BOOTSTRAP_TOKEN .env in the Coma folder on the server. Your input is preserved.",
+      "Copy the whole value: run grep BOOTSTRAP_TOKEN .env in the installation directory on the server. Your input is preserved.",
     joinTitle: "Join",
     joinHandleHint: "This is how people will mention you: @{handle}",
     joinHandleTaken: "This handle is already taken",

@@ -1,6 +1,6 @@
-# Coma protocol package
+# Lemma protocol package
 
-`@comamessenger/protocol` хранит публичные REST и realtime-контракты Coma.
+`@comamessenger/protocol` хранит публичные REST и realtime-контракты Lemma.
 
 ## Источники истины
 

@@ -1,3 +1,4 @@
+import { SafetyGate } from "@/safety/SafetyGate";
 import { Stack } from "expo-router";
 import { useTranslation } from "react-i18next";
 import { MessengerProvider } from "@/messenger/MessengerProvider";
@@ -13,15 +14,17 @@ export default function AppLayout() {
   const theme = useTheme();
   if (user.must_change_password) return <PasswordChangeRequired />;
   return (
-    <MessengerProvider key={`${api.apiURL}:${user.id}`}>
-      <Stack
-        screenOptions={{
-          headerShown: false,
-          contentStyle: { backgroundColor: theme.canvas },
-        }}
-      />
-      <PrivacyCover />
-    </MessengerProvider>
+    <SafetyGate key={`${api.apiURL}:${user.id}`}>
+      <MessengerProvider>
+        <Stack
+          screenOptions={{
+            headerShown: false,
+            contentStyle: { backgroundColor: theme.canvas },
+          }}
+        />
+        <PrivacyCover />
+      </MessengerProvider>
+    </SafetyGate>
   );
 }
 

@@ -16,6 +16,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/comamessenger/comamessenger/core/internal/branding"
 	"github.com/comamessenger/comamessenger/core/internal/id"
 	"github.com/comamessenger/comamessenger/core/internal/identity"
 	"github.com/jackc/pgx/v5"
@@ -316,7 +317,7 @@ func (w *Worker) deliverMobile(ctx context.Context) error {
 		if err != nil {
 			return err
 		}
-		fallbackTitle, fallbackBody := "Coma", "Новое сообщение"
+		fallbackTitle, fallbackBody := branding.Name, "Новое сообщение"
 		if item.locale == "en" {
 			fallbackBody = "New message"
 		}

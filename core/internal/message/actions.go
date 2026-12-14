@@ -174,7 +174,7 @@ func (s *Service) ListFollowedThreads(ctx context.Context, user identity.User, b
 		JOIN chat_members cm ON cm.org_id = c.org_id AND cm.chat_id = c.id AND cm.actor_id = $2
 		JOIN actors recipient ON recipient.org_id = cm.org_id AND recipient.id = cm.actor_id
 		LEFT JOIN messages reply ON reply.org_id = root.org_id AND reply.thread_root_id = root.id AND reply.deleted_at IS NULL
-		WHERE tf.org_id = $1 AND tf.actor_id = $2
+		WHERE tf.org_id = $1 AND tf.actor_id = $2 AND agent_may_read($2,root.actor_id)
 		  AND recipient.status = 'active' AND recipient.deleted_at IS NULL
 		GROUP BY root.id, tf.followed_at
 		HAVING ($3::bigint IS NULL OR GREATEST(root.created_seq, COALESCE(max(reply.created_seq), root.created_seq)) < $3)
@@ -222,8 +222,11 @@ func (s *Service) PutReaction(ctx context.Context, user identity.User, messageID
 	if err := lockOrganization(ctx, tx, user.OrgID); err != nil {
 		return Reaction{}, false, err
 	}
-	message, _, _, err := lockMessage(ctx, tx, user, messageID)
+	message, kind, _, err := lockMessage(ctx, tx, user, messageID)
 	if err != nil {
+		return Reaction{}, false, err
+	}
+	if err = allowDirect(ctx, tx, user.OrgID, user.ActorID, message.ChatID, kind); err != nil {
 		return Reaction{}, false, err
 	}
 	if message.DeletedAt != nil {
@@ -531,8 +534,8 @@ func (s *Service) ListPins(ctx context.Context, user identity.User, chatID strin
 		SELECT mp.message_id, mp.pinned_by, mp.pinned_at
 		FROM message_pins mp
 		JOIN messages m ON m.org_id = mp.org_id AND m.id = mp.message_id
-		WHERE mp.org_id = $1 AND m.chat_id = $2 AND m.deleted_at IS NULL
-		ORDER BY mp.pinned_at DESC, mp.message_id`, user.OrgID, chatID)
+		WHERE mp.org_id = $1 AND m.chat_id = $2 AND m.deleted_at IS NULL AND agent_may_read($3,m.actor_id)
+		ORDER BY mp.pinned_at DESC, mp.message_id`, user.OrgID, chatID, user.ActorID)
 	if err != nil {
 		return nil, fmt.Errorf("list message pins: %w", err)
 	}
@@ -578,6 +581,9 @@ func (s *Service) Forward(ctx context.Context, user identity.User, sourceMessage
 	}
 	if !can(user, kind, role, authz.MessagePublish) {
 		return Message{}, false, ErrForbidden
+	}
+	if err := allowDirect(ctx, tx, user.OrgID, user.ActorID, input.ChatID, kind); err != nil {
+		return Message{}, false, err
 	}
 	fingerprint := forwardFingerprint(input.ChatID, sourceMessageID)
 	existing, existingFingerprint, err := findByClientID(ctx, tx, user.ActorID, input.ClientMsgID)

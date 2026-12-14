@@ -76,10 +76,10 @@ describe("mail delivery settings", () => {
   });
   afterEach(cleanup);
 
-  it("shows Coma mail state, the daily spend and the privacy note", async () => {
+  it("shows Lemma mail state, the daily spend and the privacy note", async () => {
     renderPage({ infrastructure: vi.fn().mockResolvedValue(settings) });
     expect(
-      await screen.findByRole("radio", { name: "Почта Coma" }),
+      await screen.findByRole("radio", { name: "Почта Lemma" }),
     ).toHaveAttribute("aria-checked", "true");
     expect(screen.getByText("Подключена")).toBeVisible();
     expect(screen.getByText(/За сутки отправлено: 14 из 100/)).toBeVisible();

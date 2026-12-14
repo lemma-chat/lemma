@@ -11,7 +11,7 @@ const thread = "0192f0c4-2222-7000-8000-000000000002";
 
 describe("notification codec", () => {
   it("decodes base64 and UTF-8 like the server encodes them", () => {
-    const text = "Привет, 👋 Coma";
+    const text = "Привет, 👋 Lemma";
     const encoded = Buffer.from(text, "utf8").toString("base64");
     expect(utf8Decode(base64ToBytes(encoded))).toBe(text);
     expect(() => base64ToBytes("не base64")).toThrow();

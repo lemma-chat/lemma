@@ -1,5 +1,5 @@
-// Package mailer sends Coma letters for a workspace through the transport
-// it chose (ADR-0013): the Coma mail relay, its own SMTP server, or none.
+// Package mailer sends Lemma letters for a workspace through the transport
+// it chose (ADR-0013): the Lemma mail relay, its own SMTP server, or none.
 // Relay registration, address verification and retries of temporarily
 // failed letters run in the background.
 package mailer
@@ -18,6 +18,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/comamessenger/comamessenger/core/internal/branding"
 	"github.com/comamessenger/comamessenger/core/internal/mailrelay"
 	"github.com/comamessenger/comamessenger/core/internal/mailtemplate"
 	"github.com/comamessenger/comamessenger/core/internal/workspace"
@@ -38,7 +39,7 @@ type temporaryError struct {
 	retryAfter time.Duration
 }
 
-func (e *temporaryError) Error() string { return "coma mail temporarily unavailable: " + e.reason }
+func (e *temporaryError) Error() string { return "Lemma mail temporarily unavailable: " + e.reason }
 
 // Workspace is the part of the workspace service the mailer needs.
 type Workspace interface {
@@ -72,7 +73,7 @@ type quotaView struct {
 	PerRecipientLimit int    `json:"per_recipient_limit"`
 }
 
-// New builds a mailer. relayURL is empty when Coma mail is switched off.
+// New builds a mailer. relayURL is empty when Lemma mail is switched off.
 func New(logger *slog.Logger, pool *pgxpool.Pool, ws Workspace, relayURL, appURL string, client *http.Client) *Mailer {
 	if client == nil {
 		client = &http.Client{Timeout: 15 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
@@ -81,7 +82,7 @@ func New(logger *slog.Logger, pool *pgxpool.Pool, ws Workspace, relayURL, appURL
 		client: client, now: time.Now, wake: make(chan struct{}, 1)}
 }
 
-// relayUsable reports why Coma mail cannot work for this installation, or
+// relayUsable reports why Lemma mail cannot work for this installation, or
 // "" when it can: the relay must be configured and the installation must
 // have a public HTTPS address the relay can verify.
 func (m *Mailer) relayUsable() string {
@@ -140,7 +141,7 @@ func (m *Mailer) forgetState() {
 	m.mu.Unlock()
 }
 
-// Send delivers one letter. Through Coma mail a temporary failure queues
+// Send delivers one letter. Through Lemma mail a temporary failure queues
 // the letter for retries and returns nil; ErrLimit and ErrRejected are
 // final.
 func (m *Mailer) Send(ctx context.Context, orgID string, message mailtemplate.Message) error {
@@ -148,7 +149,7 @@ func (m *Mailer) Send(ctx context.Context, orgID string, message mailtemplate.Me
 }
 
 // SendDigest delivers a digest: the detailed subject and body go through the
-// workspace's own SMTP, which never leaves its infrastructure; Coma mail
+// workspace's own SMTP, which never leaves its infrastructure; Lemma mail
 // gets the counters-only message. Failures are returned, the digest worker
 // retries on its own schedule.
 func (m *Mailer) SendDigest(ctx context.Context, orgID string, counters mailtemplate.Message, subject, body string) error {
@@ -186,7 +187,7 @@ func (m *Mailer) send(ctx context.Context, orgID string, message mailtemplate.Me
 		}
 		rendered := mailtemplate.Render(message)
 		if config.FromName == "" {
-			config.FromName = mailtemplate.CleanName(settings.WorkspaceName, "Coma")
+			config.FromName = mailtemplate.CleanName(settings.WorkspaceName, branding.Name)
 		}
 		return m.ws.SendSMTP(ctx, config, message.To, rendered.Subject, rendered.Text, rendered.HTML)
 	case workspace.MailDeliveryComa:
@@ -200,7 +201,7 @@ func (m *Mailer) send(ctx context.Context, orgID string, message mailtemplate.Me
 			if queueErr := m.enqueue(ctx, orgID, id, message, temporary); queueErr != nil {
 				return errors.Join(err, queueErr)
 			}
-			m.logger.Info("coma mail queued for retry", "kind", message.Kind, "reason", temporary.reason)
+			m.logger.Info("Lemma mail queued for retry", "kind", message.Kind, "reason", temporary.reason)
 			return nil
 		}
 		return err
@@ -296,7 +297,7 @@ func parseRetryAfter(value string) time.Duration {
 	return min(time.Duration(seconds)*time.Second, time.Hour)
 }
 
-// ComaStatus is what the settings page shows for Coma mail.
+// ComaStatus is what the settings page shows for Lemma mail.
 func (m *Mailer) ComaStatus(ctx context.Context) workspace.ComaMailStatus {
 	status := workspace.ComaMailStatus{State: "unavailable", PerRecipientLimit: 6}
 	if reason := m.relayUsable(); reason != "" {

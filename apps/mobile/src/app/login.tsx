@@ -1,8 +1,10 @@
+import { LegalLinks } from "@/safety/LegalLinks";
 import { useEffect, useRef, useState } from "react";
 import type { TextInput } from "react-native";
 import { router } from "expo-router";
 import { useTranslation } from "react-i18next";
 import { useSession } from "@/session/SessionProvider";
+import { publicWorkspaceName } from "@/lib/branding";
 import { isNetworkError, messageOf } from "@/lib/errors";
 import { APIError } from "@comamessenger/core";
 import { AuthScreen } from "@/ui/AuthScreen";
@@ -20,7 +22,7 @@ export default function LoginScreen() {
   const passwordInput = useRef<TextInput>(null);
   const inviteToken =
     phase.kind === "signed-out" ? phase.inviteToken : undefined;
-  const workspace = branding?.workspace_name ?? "";
+  const workspace = publicWorkspaceName(branding);
 
   useEffect(() => {
     if (inviteToken) router.push("/invite");
@@ -45,7 +47,7 @@ export default function LoginScreen() {
     <AuthScreen
       title={t("signIn")}
       lead={workspace ? t("workspaceLead", { workspace }) : t("loginLead")}
-      markName={workspace || "Coma"}
+      markName={workspace}
     >
       <TextField
         testID="login-email"
@@ -105,6 +107,7 @@ export default function LoginScreen() {
           onPress={() => void forgetServer()}
         />
       )}
+      <LegalLinks />
     </AuthScreen>
   );
 }

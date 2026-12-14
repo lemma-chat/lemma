@@ -169,7 +169,7 @@ func (service *Service) runProvider(ctx context.Context, orgID, agentID, runID, 
 	err := service.pool.QueryRow(ctx, `SELECT run.provider,run.model,
 		CASE WHEN run.dry_run THEN COALESCE((run.agent_config->>'max_output_tokens')::integer,agent.max_output_tokens) ELSE agent.max_output_tokens END
 		FROM agent_runs run JOIN agents agent ON agent.org_id=run.org_id AND agent.actor_id=run.agent_id
-		WHERE run.org_id=$1 AND run.agent_id=$2 AND run.id=$3 AND run.lease_token=$4 AND run.status='running'`, orgID, agentID, runID, leaseToken).Scan(&provider, &model, &maxOutputTokens)
+		WHERE run.org_id=$1 AND run.agent_id=$2 AND run.id=$3 AND run.lease_token=$4 AND run.status='running' AND account_allows_ai(run.requested_by)`, orgID, agentID, runID, leaseToken).Scan(&provider, &model, &maxOutputTokens)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return "", "", 0, agentrun.ErrConflict
 	}

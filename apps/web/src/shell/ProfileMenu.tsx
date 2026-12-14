@@ -25,9 +25,9 @@ import { useMessenger } from "./MessengerContext";
 import { SnoozeControls } from "./SnoozeControls";
 
 export const helpLinks = {
-  knowledgeBase: "https://github.com/ComaMessenger/comamessenger#readme",
-  reportProblem: "https://github.com/ComaMessenger/comamessenger/issues/new/choose",
-  latestUpdates: "https://github.com/ComaMessenger/comamessenger/commits/main/",
+  knowledgeBase: "https://github.com/lemma-chat/lemma#readme",
+  reportProblem: "https://github.com/lemma-chat/lemma/issues/new/choose",
+  latestUpdates: "https://github.com/lemma-chat/lemma/commits/main/",
 };
 
 export function ProfileMenu({ onClose }: { onClose(): void }) {

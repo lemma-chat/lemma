@@ -1,5 +1,17 @@
 import type { PublicBranding } from "@comamessenger/core";
 
+export const productName = "Lemma";
+
+export function publicWorkspaceName(
+  branding: Pick<PublicBranding, "workspace_name" | "version">,
+) {
+  const { workspace_name: name, version } = branding;
+  // Version zero means setup has not created a workspace yet.
+  return version === 0 && (name === "Coma" || name === "Coma Messenger")
+    ? productName
+    : name;
+}
+
 declare global {
   interface Window {
     /** Written at container start by /config.js (apps/web/docker). */
@@ -32,9 +44,9 @@ export function applyPublicBranding(branding: PublicBranding, baseURL: string) {
     root.style.setProperty("--coma-accent", branding.accent_color);
     root.dataset.branded = "true";
   }
-  document.title = branding.workspace_name
-    ? `${branding.workspace_name} — Coma`
-    : "Coma";
+  const name = publicWorkspaceName(branding);
+  document.title =
+    name && name !== productName ? `${name} — ${productName}` : productName;
   let favicon = document.querySelector<HTMLLinkElement>(
     "link[rel='icon'][data-coma-branding]",
   );

@@ -1,6 +1,6 @@
-# ComaMessenger
+# Lemma
 
-Open-source self-hosted corporate messenger with chats, read-only channels, threads and an agent-first architecture.
+Lemma (`lemma.chat`) is an open-source self-hosted corporate messenger with chats, read-only channels, threads and an agent-first architecture.
 
 The product specification and phased implementation plan live in [`docs/`](docs/README.md).
 
@@ -8,9 +8,11 @@ The product specification and phased implementation plan live in [`docs/`](docs/
 
 **[Установка на свой сервер → docs/install.md](docs/install.md)** — ready-made images, HTTPS out of the box, backups and updates. No source code or build needed: a Linux server with Docker (2 vCPU, 4 GB RAM, 40 GB SSD for ~100 people) and a domain.
 
+The example uses the `v0.1.0-rc.2` prerelease. The archive and its pinned GHCR images are public. This build still displays the previous product name. To build locally from source, see [Local start](#local-start-development).
+
 ```sh
 mkdir -p /opt/coma && cd /opt/coma
-curl -fsSL https://github.com/ComaMessenger/comamessenger/releases/download/v0.1.0/coma-deploy-0.1.0.tar.gz | tar xz --strip-components 1
+curl -fsSL https://github.com/lemma-chat/lemma/releases/download/v0.1.0-rc.2/coma-deploy-0.1.0-rc.2.tar.gz | tar xz --strip-components 1
 ./generate-env.sh chat.example.com
 docker compose up -d --wait
 ```
@@ -44,7 +46,7 @@ docs/                Product, architecture and phase documents
 
 ## Local start (development)
 
-The commands below build Coma from source for development. To run Coma for a team, use [docs/install.md](docs/install.md).
+The commands below build Lemma from source for development. To run Lemma for a team, use [docs/install.md](docs/install.md).
 
 ```sh
 ./deploy/generate-env.sh
@@ -83,4 +85,4 @@ ENV_FILE=.env.example make smoke
 
 ## Status
 
-Phases 0–3.1 are implemented: authentication and organizations; chats, channels, messages and threads; durable resumable realtime with Redis coordination; the responsive RU/EN Web client; and full-screen profile, workspace, branding, infrastructure, sessions and audit settings. The next planned phase connects the configured S3-compatible storage to attachments and adds search.
+Versioned installation bundles and release notes are available under [GitHub Releases](https://github.com/lemma-chat/lemma/releases).

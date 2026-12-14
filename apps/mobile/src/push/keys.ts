@@ -90,3 +90,7 @@ export async function openNotification(
     return null;
   }
 }
+
+export async function clearNotificationKey() {
+  await SecureStore.deleteItemAsync("notification_key", keyOptions);
+}

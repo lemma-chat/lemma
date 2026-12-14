@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Builds the installation files of a release from deploy/release:
+# Builds the installation files of a Lemma release from deploy/release:
 #   <out>/coma-deploy-<version>.tar.gz   (top directory coma-<version>/)
 #   <out>/SHA256SUMS
 # Image references are pinned to the published digests. For a local check of
@@ -11,7 +11,7 @@ set -euo pipefail
 
 version=${1:?usage: $0 <version> <output directory>}
 out=${2:?usage: $0 <version> <output directory>}
-registry=${COMA_BUNDLE_REGISTRY:-ghcr.io/comamessenger}
+registry=${COMA_BUNDLE_REGISTRY:-ghcr.io/lemma-chat}
 root=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
 mkdir -p "$out"
 out=$(cd "$out" && pwd)

@@ -39,3 +39,9 @@ appId: com.comamessenger.app
 - extendedWaitUntil:
     visible: .*(Подключение|Вход).*
     timeout: 60000
+- runFlow:
+    when:
+      visible:
+        id: server-address
+    commands:
+      - assertVisible: Lemma

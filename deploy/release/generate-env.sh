@@ -1,5 +1,5 @@
 #!/bin/sh
-# Creates .env for a new Coma installation: independent random secrets, the
+# Creates .env for a new Lemma installation: independent random secrets, the
 # public address and mode 0600. Never overwrites an existing .env and never
 # prints secrets.
 #
@@ -144,6 +144,6 @@ if command -v docker >/dev/null 2>&1; then
 fi
 
 if [ "$trial" = true ]; then
-  echo "Trial mode over plain HTTP: the mobile app, Coma mail and Web Push need a real domain with HTTPS."
+  echo "Trial mode over plain HTTP: the mobile app, Lemma mail and Web Push need a real domain with HTTPS."
 fi
 echo "Next: docker compose up -d --wait, then open $public_url"

@@ -1,12 +1,20 @@
-# Документация ComaMessenger
+# Документация Lemma
 
-Документация разделена по назначению:
+Lemma — командный мессенджер с открытым исходным кодом. Организация размещает сервер у себя, а сотрудники подключаются к нему из браузера или мобильного приложения.
 
-- [`product-spec.md`](product-spec.md) — исходное продуктовое и архитектурное ТЗ;
-- [`decisions/`](decisions/) — принятые решения, которые влияют на весь продукт;
-- [`phases/`](phases/) — отдельный scope, задачи и критерии готовности каждой фазы.
-- [`runbooks/`](runbooks/) — эксплуатация и диагностика;
-- [`benchmarks/`](benchmarks/) — воспроизводимые отчёты о производительности.
+## С чего начать
+
+- [Установить Lemma](install.md)
+- [Обновить существующий сервер](upgrade.md)
+- [Проверить готовность к выпуску](runbooks/lemma-rollout.md)
+
+## Как устроен проект
+
+- [Продукт и архитектура](product-spec.md)
+- [Архитектурные решения](decisions/)
+- [Этапы разработки и критерии готовности](phases/)
+- [Эксплуатация и диагностика](runbooks/)
+- [Отчёты о производительности](benchmarks/)
 
 ## Терминология
 
@@ -48,6 +56,7 @@
 - [Phase 2.5 realtime benchmark](benchmarks/phase-2.5-realtime.md)
 - [Files, object storage and search runbook](runbooks/files-search.md)
 - [Push relay](runbooks/push-relay.md)
+- [Перенос проекта Lemma в GitHub](runbooks/lemma-github.md)
 
 ## Работа с фазами
 

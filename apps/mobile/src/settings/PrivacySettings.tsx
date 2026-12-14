@@ -1,3 +1,6 @@
+import { Notice } from "@/ui/Notice";
+import { messageOf } from "@/lib/errors";
+import { SafetySettings } from "@/safety/SafetySettings";
 import { useTranslation } from "react-i18next";
 import type { UserPreferences } from "@comamessenger/core";
 import { ChoiceRow, Divider, SettingsGroup } from "@/ui/Settings";
@@ -16,11 +19,14 @@ export function PrivacySettings() {
   const { query, value, set } = usePreferences();
   const current: Visibility = value?.last_seen_visibility ?? "everyone";
   return (
-    <SettingsScreen
-      title={t("privacy")}
-      query={query}
-      testID="settings-privacy-screen"
-    >
+    <SettingsScreen title={t("privacy")} testID="settings-privacy-screen">
+      {query.isError ? (
+        <Notice
+          title={messageOf(query.error)}
+          actionLabel={t("retry")}
+          onAction={() => void query.refetch()}
+        />
+      ) : null}
       {value && (
         <SettingsGroup title={t("lastSeenVisibility")} hint={t("privacyHint")}>
           <ChoiceRow
@@ -38,6 +44,7 @@ export function PrivacySettings() {
           />
         </SettingsGroup>
       )}
+      <SafetySettings />
     </SettingsScreen>
   );
 }

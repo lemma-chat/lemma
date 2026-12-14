@@ -63,9 +63,9 @@ export function ComponentCatalog() {
             <span className="component-catalog__eyebrow">
               <Layers size={14} /> Interface Lab / Design system
             </span>
-            <h1>Coma UI</h1>
+            <h1>Lemma UI</h1>
             <p>
-              Shared UI foundations. Quiet surfaces, clear states and the Coma
+              Shared UI foundations. Quiet surfaces, clear states and the Lemma
               accent.
             </p>
           </div>
@@ -133,7 +133,7 @@ export function ComponentCatalog() {
             </div>
             <div className="component-catalog__row">
               <Avatar name="Sample User" size="lg" online />
-              <Avatar name="Coma Assistant" size="lg" agent />
+              <Avatar name="Lemma Assistant" size="lg" agent />
               <Avatar name="Away Person" size="lg" presence="away" />
               <AvatarStack>
                 <Avatar name="Anna Smirnova" />
@@ -241,7 +241,7 @@ export function ComponentCatalog() {
           </section>
         </div>
         <footer className="component-catalog__foot">
-          Coma Interface Lab · Production components
+          Lemma Interface Lab · Production components
           <span>Light / Dark · Desktop / Phone</span>
         </footer>
       </div>

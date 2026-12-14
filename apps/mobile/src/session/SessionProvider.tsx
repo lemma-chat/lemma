@@ -35,7 +35,7 @@ type SessionValue = {
   phase: SessionPhase;
   api: MessengerAPI | null;
   branding: PublicBranding | null;
-  /** Checks that the address is a Coma server and switches to it. */
+  /** Checks that the address is a Lemma server and switches to it. */
   connect(target: ServerTarget): Promise<void>;
   authenticated(tokens: TokenResponse): Promise<void>;
   retry(): void;
@@ -118,7 +118,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const connect = useCallback(
     async ({ serverURL, inviteToken }: ServerTarget) => {
       const client = createMessengerAPI(serverURL);
-      // The public branding endpoint doubles as a check that this is Coma.
+      // The public branding endpoint doubles as a check that this is Lemma.
       const value = await client.branding().catch(() => {
         throw new ServerUnreachableError(serverURL);
       });

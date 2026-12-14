@@ -35,7 +35,7 @@ function user(role: User["role"], permissions: Permission[] = []): User {
   return {
     id: "me",
     org_id: "org",
-    organization_name: "Coma",
+    organization_name: "Lemma",
     role,
     email: "me@example.test",
     display_name: "Me",
@@ -81,7 +81,7 @@ function member(
 
 const settings: OrganizationSettings = {
   id: "org",
-  name: "Coma",
+  name: "Lemma",
   slug: "coma",
   version: 3,
   invitation_default_role: "member",
@@ -99,7 +99,7 @@ describe("organization settings", () => {
   it("sends every field with the expected version", () => {
     expect(organizationUpdate(settings)).toMatchObject({
       expected_version: 3,
-      name: "Coma",
+      name: "Lemma",
       accent_color: "#174586",
     });
   });
@@ -402,7 +402,7 @@ describe("mail delivery", () => {
     );
   });
 
-  it("reports the daily spend only for active Coma mail", () => {
+  it("reports the daily spend only for active Lemma mail", () => {
     expect(comaMailUsage(base.mail.coma)).toEqual({
       used: 12,
       limit: 100,

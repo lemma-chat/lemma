@@ -1,4 +1,4 @@
-# Coma for your own server: ready-made images, no source code needed.
+# Lemma for your own server: ready-made images, no source code needed.
 # Installation guide: docs/install.md
 #
 #   ./generate-env.sh chat.example.com   # once: creates .env with secrets
@@ -11,9 +11,9 @@
 
 name: ${COMPOSE_PROJECT_NAME:-coma}
 
-x-image-core: &image-core ${COMA_REGISTRY:-ghcr.io/comamessenger}/coma-core:${COMA_VERSION:?Set COMA_VERSION in .env}
-x-image-web: &image-web ${COMA_REGISTRY:-ghcr.io/comamessenger}/coma-web:${COMA_VERSION:?Set COMA_VERSION in .env}
-x-image-agent-runtime: &image-agent-runtime ${COMA_REGISTRY:-ghcr.io/comamessenger}/coma-agent-runtime:${COMA_VERSION:?Set COMA_VERSION in .env}
+x-image-core: &image-core ${COMA_REGISTRY:-ghcr.io/lemma-chat}/coma-core:${COMA_VERSION:?Set COMA_VERSION in .env}
+x-image-web: &image-web ${COMA_REGISTRY:-ghcr.io/lemma-chat}/coma-web:${COMA_VERSION:?Set COMA_VERSION in .env}
+x-image-agent-runtime: &image-agent-runtime ${COMA_REGISTRY:-ghcr.io/lemma-chat}/coma-agent-runtime:${COMA_VERSION:?Set COMA_VERSION in .env}
 
 x-logging: &logging
   driver: json-file
@@ -98,7 +98,7 @@ services:
       REDIS_URL: redis://:${REDIS_PASSWORD}@redis:6379/0
       LOCAL_STORAGE_PATH: /var/lib/coma/files
       # Mobile push goes through the relay the published apps are built for;
-      # "off" disables it. Mail goes through the Coma mail service unless
+      # "off" disables it. Mail goes through the Lemma mail service unless
       # MAIL_RELAY_URL says otherwise.
       PUSH_RELAY_URL: ${PUSH_RELAY_URL:-https://push.coma-chat.com}
       # Requests reach Core only through Caddy (or the host proxy) on private

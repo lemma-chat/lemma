@@ -11,6 +11,7 @@ import (
 	"github.com/comamessenger/comamessenger/core/internal/id"
 	"github.com/comamessenger/comamessenger/core/internal/identity"
 	"github.com/comamessenger/comamessenger/core/internal/message"
+	"github.com/comamessenger/comamessenger/core/internal/password"
 	"github.com/comamessenger/comamessenger/core/internal/testdb"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
@@ -271,4 +272,58 @@ func TestWriteOnlyChatNeverStartsTheAgent(t *testing.T) {
 	}
 	assertTriggerRuns(t, pool, everyMessage.ID, 0)
 	assertTriggerRuns(t, pool, mention.ID, 0)
+}
+
+func TestMobileConsentControlsTriggersAndHistory(t *testing.T) {
+	pool := testdb.New(t)
+	seedTriggerModel(t, pool)
+	ctx := t.Context()
+	check := func(err error) {
+		t.Helper()
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	owner := identity.User{ActorID: triggerTestOwnerID, OrgID: triggerTestOrgID, OrgRole: "owner"}
+	a, err := agent.NewService(pool).Create(ctx, owner, agent.CreateInput{DisplayName: "Assistant", Handle: "helper", Kind: "builtin", Enabled: true, ChatIDs: []string{triggerTestChatID}, Provider: "openai", Model: "test-model"})
+	check(err)
+	reader := identity.User{ActorID: a.ID, OrgID: owner.OrgID}
+	dispatch := agenttrigger.NewService(pool, nil)
+	tr, err := dispatch.Create(ctx, owner, a.ID, agenttrigger.CreateInput{Type: "every_message", Config: json.RawMessage("{}"), Enabled: true})
+	check(err)
+	messages := message.NewService(pool, 65536, 100, nil)
+	h, err := password.NewHasher(password.Params{MemoryKiB: 19456, Iterations: 2, Parallelism: 1})
+	check(err)
+	ids, err := identity.NewService(identity.NewRepository(pool), h, nil, 0, 0, "", false)
+	check(err)
+	send := func() message.Message {
+		v, _, err := messages.Create(ctx, owner, triggerTestChatID, message.CreateInput{ClientMsgID: mustTriggerID(t), Body: "team message", BodyFormat: "plain"})
+		check(err)
+		check(dispatch.DispatchEvents(ctx))
+		return v
+	}
+	check(ids.BeginMobile(ctx, owner))
+	first := send()
+	assertTriggerRuns(t, pool, tr.ID, 0)
+	if _, err = messages.Get(ctx, reader, first.ID); !errors.Is(err, message.ErrNotFound) {
+		t.Fatalf("without consent: %v", err)
+	}
+	allow := true
+	check(ids.Consent(ctx, owner, identity.ConsentInput{Version: identity.TermsVersion, AIAllowed: &allow}))
+	check(ids.BeginMobile(ctx, owner))
+	check(dispatch.DispatchEvents(ctx))
+	assertTriggerRuns(t, pool, tr.ID, 0)
+	second := send()
+	assertTriggerRuns(t, pool, tr.ID, 1)
+	_, err = messages.Get(ctx, reader, second.ID)
+	check(err)
+	allow = false
+	check(ids.Consent(ctx, owner, identity.ConsentInput{Version: identity.TermsVersion, AIAllowed: &allow}))
+	send()
+	assertTriggerRuns(t, pool, tr.ID, 1)
+	page, err := messages.List(ctx, reader, triggerTestChatID, message.ListOptions{})
+	check(err)
+	if len(page.Messages) != 0 {
+		t.Fatal("agent could read after withdrawal")
+	}
 }

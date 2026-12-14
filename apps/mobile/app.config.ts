@@ -1,7 +1,7 @@
 import type { ExpoConfig } from "expo/config";
 
-// The bundle identifier is fixed by the first store build (ADR-0011) and does
-// not follow the public domain coma-chat.com; the env override is for forks.
+// The first store build fixed the bundle identifier (ADR-0011). The env
+// override is for forks.
 const bundleIdentifier = process.env.COMA_BUNDLE_ID ?? "com.comamessenger.app";
 // Store build numbers come from the fastlane lanes (next after the stores).
 const buildNumber = process.env.COMA_BUILD_NUMBER;
@@ -10,10 +10,10 @@ const buildNumber = process.env.COMA_BUILD_NUMBER;
 const appGroup = `group.${bundleIdentifier}`;
 
 const config: ExpoConfig = {
-  name: "Coma",
-  slug: "coma",
+  name: "Lemma",
+  slug: "coma", // Keeps the Expo development client scheme exp+coma.
   scheme: "coma",
-  version: "0.1.0",
+  version: "1.0",
   orientation: "portrait",
   icon: "./assets/icon.png",
   userInterfaceStyle: "automatic",
@@ -62,11 +62,11 @@ const config: ExpoConfig = {
       "expo-image-picker",
       {
         photosPermission:
-          "Coma opens your library so you can attach photos and videos to messages and pick a profile photo.",
+          "Lemma opens your library so you can attach photos and videos to messages and pick a profile photo.",
         cameraPermission:
-          "Coma uses the camera so you can send photos and videos to chats.",
+          "Lemma uses the camera so you can send photos and videos to chats.",
         microphonePermission:
-          "Coma uses the microphone to record voice messages and video for chats.",
+          "Lemma uses the microphone to record voice messages and video for chats.",
       },
     ],
     [
@@ -76,7 +76,7 @@ const config: ExpoConfig = {
       "expo-audio",
       {
         microphonePermission:
-          "Coma uses the microphone to record voice messages and video for chats.",
+          "Lemma uses the microphone to record voice messages and video for chats.",
         recordAudioAndroid: true,
         enableBackgroundRecording: false,
         enableBackgroundPlayback: false,
@@ -95,9 +95,9 @@ const config: ExpoConfig = {
       {
         // The library-reading text stays the image picker's (above).
         photosPermission:
-          "Coma opens your library so you can attach photos and videos to messages and pick a profile photo.",
+          "Lemma opens your library so you can attach photos and videos to messages and pick a profile photo.",
         savePhotosPermission:
-          "Coma saves photos and videos from chats to your library when you ask it to.",
+          "Lemma saves photos and videos from chats to your library when you ask it to.",
         // Saving needs no READ_MEDIA_* on Android (Play policy on photo access).
         granularPermissions: [],
       },

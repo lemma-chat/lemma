@@ -23,7 +23,7 @@ const actors = [
   { actor_id: uid(2), display_name: "Мария Лебедева", handle: "maria", title: "Product designer", about: "", type: "user", status_emoji: "", status_text: "", status_expires_at: null, avatar_version: 0 },
   { actor_id: uid(3), display_name: "Анна Соколова", handle: "anna", title: "Product lead", about: "", type: "user", status_emoji: "🎧", status_text: "В фокусе до 15:00", status_expires_at: null, avatar_version: 0 },
   { actor_id: uid(4), display_name: "Илья Крамер", handle: "ilya", title: "Backend engineer", about: "", type: "user", status_emoji: "🏝", status_text: "В отпуске до 15 сентября", status_expires_at: null, avatar_version: 0 },
-  { actor_id: uid(5), display_name: "Coma Assistant", handle: "assistant", title: "Сводки по тредам, поиск по базе знаний", about: "", type: "agent", status_emoji: "", status_text: "", status_expires_at: null, avatar_version: 0 },
+  { actor_id: uid(5), display_name: "Lemma Assistant", handle: "assistant", title: "Сводки по тредам, поиск по базе знаний", about: "", type: "agent", status_emoji: "", status_text: "", status_expires_at: null, avatar_version: 0 },
   { actor_id: uid(6), display_name: "Ольга Верёвкина", handle: "olga", title: "Head of People", about: "", type: "user", status_emoji: "", status_text: "", status_expires_at: null, avatar_version: 0 },
 ];
 const members = [
@@ -37,14 +37,14 @@ const chat = (n, extra) => ({
   display_name: "", avatar_seed: `seed-${n}`, avatar_version: 0, notify_level: "default", muted_until: null, last_activity_seq: 10, last_message_at: iso(30), ...extra,
 });
 const chats = [
-  chat(1, { display_name: "Дизайн-команда", name: "Дизайн-команда", topic: "продуктовый дизайн Coma", last_message: { id: uid(101), actor_id: uid(2), actor_display_name: "Мария", body: "Выложила финальные макеты онбординга, посмотрите до стендапа", created_seq: 10, created_at: iso(20), deleted: false }, last_message_at: iso(20) }),
+  chat(1, { display_name: "Дизайн-команда", name: "Дизайн-команда", topic: "продуктовый дизайн Lemma", last_message: { id: uid(101), actor_id: uid(2), actor_display_name: "Мария", body: "Выложила финальные макеты онбординга, посмотрите до стендапа", created_seq: 10, created_at: iso(20), deleted: false }, last_message_at: iso(20) }),
   chat(2, { kind: "direct", display_name: "Анна Соколова", direct_peer: actors[1], last_message: { id: uid(102), actor_id: uid(3), actor_display_name: "Анна", body: "Ок, тогда созвон в 15:00", created_seq: 5, created_at: iso(29), deleted: false }, last_message_at: iso(29) }),
   chat(3, { display_name: "Backend", name: "Backend", last_message: { id: uid(103), actor_id: uid(4), actor_display_name: "Илья", body: "@lev миграция готова, нужен ревью схемы", created_seq: 7, created_at: iso(62), deleted: false }, last_message_at: iso(62) }),
   chat(4, { kind: "channel", role: "member", display_name: "Объявления", name: "Объявления", notify_level: "none", last_message: { id: uid(104), actor_id: uid(6), actor_display_name: "Ольга", body: "В пятницу офис закрыт, работаем удалённо", created_seq: 3, created_at: iso(60 * 26), deleted: false }, last_message_at: iso(60 * 26) }),
-  chat(5, { kind: "direct", display_name: "Coma Assistant", direct_peer: actors[3], last_message: { id: uid(105), actor_id: uid(5), actor_display_name: "Coma Assistant", body: "Сводка по 14 тредам готова", created_seq: 2, created_at: iso(60 * 3), deleted: false }, last_message_at: iso(60 * 3) }),
+  chat(5, { kind: "direct", display_name: "Lemma Assistant", direct_peer: actors[3], last_message: { id: uid(105), actor_id: uid(5), actor_display_name: "Lemma Assistant", body: "Сводка по 14 тредам готова", created_seq: 2, created_at: iso(60 * 3), deleted: false }, last_message_at: iso(60 * 3) }),
   chat(6, { kind: "direct", display_name: "Илья Крамер", direct_peer: actors[2], last_message: { id: uid(106), actor_id: uid(4), actor_display_name: "Илья", body: "Спасибо, посмотрю", created_seq: 2, created_at: iso(60 * 4), deleted: false }, last_message_at: iso(60 * 4) }),
   chat(7, { display_name: "Продукт · Q4", name: "Продукт · Q4", last_message: { id: uid(107), actor_id: user.id, actor_display_name: "Лев", body: "Закрепил roadmap в важных", created_seq: 2, created_at: iso(60 * 50), deleted: false }, last_message_at: iso(60 * 50) }),
-  chat(8, { kind: "channel", display_name: "Инциденты", name: "Инциденты", notify_level: "none", last_message: { id: uid(108), actor_id: uid(5), actor_display_name: "Coma Assistant", body: "Инцидент #412 закрыт, RCA в треде", created_seq: 120, created_at: iso(60 * 70), deleted: false }, last_message_at: iso(60 * 70) }),
+  chat(8, { kind: "channel", display_name: "Инциденты", name: "Инциденты", notify_level: "none", last_message: { id: uid(108), actor_id: uid(5), actor_display_name: "Lemma Assistant", body: "Инцидент #412 закрыт, RCA в треде", created_seq: 120, created_at: iso(60 * 70), deleted: false }, last_message_at: iso(60 * 70) }),
   chat(9, { display_name: "Маркетинг", name: "Маркетинг", topic: "запуск лендинга", last_message: null, last_message_at: null }),
 ];
 const unread = {

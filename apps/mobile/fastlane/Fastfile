@@ -1,6 +1,6 @@
 # frozen_string_literal: true
 
-# Store builds of the Coma mobile app (docs/phases/06-mobile.md, M6).
+# Store builds of the Lemma mobile app (docs/phases/06-mobile.md, M6).
 #
 #   bundle exec fastlane verify          # identities, store access, next build numbers
 #   bundle exec fastlane ios beta        # Release archive → TestFlight
@@ -11,7 +11,7 @@
 #     numbers reach the native projects through COMA_BUILD_NUMBER;
 #   * signing uses an App Store Connect API key with automatic provisioning and
 #     an upload keystore outside the repository; no secrets live in git;
-#   * lanes publish only to TestFlight and Play internal testing.
+#   * lanes publish to TestFlight and to the selected Google Play track (internal by default).
 #
 # Configuration comes from apps/mobile/.env (see .env.example).
 
@@ -173,7 +173,7 @@ platform :ios do
         'CODE_SIGN_STYLE=Automatic'
       ].join(' '),
       output_directory: output_dir,
-      output_name: 'Coma.ipa',
+      output_name: 'Lemma.ipa',
       buildlog_path: File.join(output_dir, 'logs')
     )
 
@@ -181,7 +181,7 @@ platform :ios do
     upload_to_testflight(
       api_key: api_key,
       app_identifier: bundle_id,
-      ipa: File.join(output_dir, 'Coma.ipa'),
+      ipa: File.join(output_dir, 'Lemma.ipa'),
       skip_waiting_for_build_processing: true,
       changelog: ENV.fetch('APPLE_TESTFLIGHT_CHANGELOG', "Build #{build}")
     )
@@ -253,7 +253,7 @@ platform :ios do
 end
 
 platform :android do
-  desc 'Release .aab and Google Play internal testing upload'
+  desc 'Build and upload a release .aab to Google Play (internal by default)'
   lane :beta do
     require_env('GOOGLE_PLAY_SERVICE_ACCOUNT_PATH')
     json_key = env_path('GOOGLE_PLAY_SERVICE_ACCOUNT_PATH')
@@ -273,11 +273,12 @@ platform :android do
     UI.user_error!("Gradle produced no #{aab}") unless File.file?(aab)
     output_dir = File.join(ARTIFACTS_DIR, 'android')
     FileUtils.mkdir_p(output_dir)
-    FileUtils.cp(aab, File.join(output_dir, "coma-#{code}.aab"))
+    FileUtils.cp(aab, File.join(output_dir, "lemma-#{code}.aab"))
 
+    track = ENV.fetch('GOOGLE_PLAY_TRACK', 'internal')
     upload_to_play_store(
       package_name: package,
-      track: ENV.fetch('GOOGLE_PLAY_TRACK', 'internal'),
+      track: track,
       aab: aab,
       json_key: json_key,
       release_status: ENV.fetch('GOOGLE_PLAY_RELEASE_STATUS', 'completed'),
@@ -287,7 +288,7 @@ platform :android do
       skip_upload_screenshots: true,
       skip_upload_changelogs: true
     )
-    UI.success("Google Play internal: #{package} versionCode #{code}")
+    UI.success("Google Play #{track}: #{package} versionCode #{code}")
   end
 
   desc 'Next Google Play versionCode, for a cloud build (scripts/store-release.sh)'
@@ -296,7 +297,7 @@ platform :android do
     UI.message("NEXT_BUILD=#{next_android_code(fixed_bundle_id, env_path('GOOGLE_PLAY_SERVICE_ACCOUNT_PATH'))}")
   end
 
-  desc 'Sign a cloud-built .aab with the upload keystore and send it to Play internal testing'
+  desc 'Sign a cloud-built .aab with the upload keystore and upload it to Google Play (internal by default)'
   lane :publish do |options|
     source = File.expand_path(options[:aab].to_s)
     UI.user_error!("No bundle at #{source}") unless File.file?(source)
@@ -305,7 +306,9 @@ platform :android do
     keystore = upload_keystore
     output_dir = File.join(ARTIFACTS_DIR, 'android')
     FileUtils.mkdir_p(output_dir)
-    aab = File.join(output_dir, File.basename(source).sub(/\.aab\z/, '-signed.aab'))
+    # CI artifact names are shared with store-release.sh and existing workflow runs.
+    signed_name = File.basename(source).sub(/\Acoma-/, 'lemma-').sub(/\.aab\z/, '-signed.aab')
+    aab = File.join(output_dir, signed_name)
     FileUtils.cp(source, aab)
     # The cloud bundle carries the debug signature; replace it with the upload key.
     sh('zip', '-q', '-d', aab, 'META-INF/*.SF', 'META-INF/*.RSA', 'META-INF/*.DSA', 'META-INF/*.EC', 'META-INF/MANIFEST.MF')
@@ -318,9 +321,10 @@ platform :android do
        aab, keystore['COMA_UPLOAD_KEY_ALIAS'], log: false)
     sh(jarsigner, '-verify', aab, log: false)
 
+    track = ENV.fetch('GOOGLE_PLAY_TRACK', 'internal')
     upload_to_play_store(
       package_name: fixed_bundle_id,
-      track: ENV.fetch('GOOGLE_PLAY_TRACK', 'internal'),
+      track: track,
       aab: aab,
       json_key: json_key,
       release_status: ENV.fetch('GOOGLE_PLAY_RELEASE_STATUS', 'completed'),
@@ -330,6 +334,6 @@ platform :android do
       skip_upload_screenshots: true,
       skip_upload_changelogs: true
     )
-    UI.success("Google Play internal: #{File.basename(aab)}")
+    UI.success("Google Play #{track}: #{File.basename(aab)}")
   end
 end

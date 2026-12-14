@@ -167,7 +167,7 @@ func (s *Service) List(ctx context.Context, user identity.User) ([]Chat, error) 
 			FROM chat_members other JOIN actors a ON a.id=other.actor_id WHERE other.chat_id=c.id AND other.actor_id<>$1 LIMIT 1) peer ON c.kind='direct'
 		LEFT JOIN LATERAL (SELECT m.id,m.actor_id,a.display_name actor_name,m.body,m.created_seq,m.created_at,false deleted,
 			(SELECT f.voice_duration_ms FROM message_files mf JOIN files f ON f.org_id=mf.org_id AND f.id=mf.file_id WHERE mf.message_id=m.id AND f.voice_duration_ms IS NOT NULL AND f.status<>'deleted' LIMIT 1) voice_duration_ms
-			FROM messages m JOIN actors a ON a.id=m.actor_id WHERE m.chat_id=c.id AND m.deleted_at IS NULL ORDER BY m.created_seq DESC LIMIT 1) last ON true
+			FROM messages m JOIN actors a ON a.id=m.actor_id WHERE m.chat_id=c.id AND m.deleted_at IS NULL AND agent_may_read($1,m.actor_id) ORDER BY m.created_seq DESC LIMIT 1) last ON true
 		WHERE cm.actor_id = $1 AND c.org_id = $2 AND c.archived_at IS NULL
 		ORDER BY COALESCE(c.last_message_at, c.created_at) DESC`, user.ActorID, user.OrgID)
 	if err != nil {
@@ -239,7 +239,7 @@ func (s *Service) Get(ctx context.Context, user identity.User, chatID string) (C
 			FROM chat_members other JOIN actors a ON a.id=other.actor_id WHERE other.chat_id=c.id AND other.actor_id<>$1 LIMIT 1) peer ON c.kind='direct'
 		LEFT JOIN LATERAL (SELECT m.id,m.actor_id,a.display_name actor_name,m.body,m.created_seq,m.created_at,false deleted,
 			(SELECT f.voice_duration_ms FROM message_files mf JOIN files f ON f.org_id=mf.org_id AND f.id=mf.file_id WHERE mf.message_id=m.id AND f.voice_duration_ms IS NOT NULL AND f.status<>'deleted' LIMIT 1) voice_duration_ms
-			FROM messages m JOIN actors a ON a.id=m.actor_id WHERE m.chat_id=c.id AND m.deleted_at IS NULL ORDER BY m.created_seq DESC LIMIT 1) last ON true
+			FROM messages m JOIN actors a ON a.id=m.actor_id WHERE m.chat_id=c.id AND m.deleted_at IS NULL AND agent_may_read($1,m.actor_id) ORDER BY m.created_seq DESC LIMIT 1) last ON true
 		WHERE cm.actor_id = $1 AND c.org_id = $2 AND c.id = $3 AND c.archived_at IS NULL`, user.ActorID, user.OrgID, chatID)
 	result, err := scanChat(row)
 	if errors.Is(err, pgx.ErrNoRows) {
@@ -1048,6 +1048,13 @@ func (s *Service) createDirect(ctx context.Context, user identity.User, input Cr
 	defer tx.Rollback(ctx)
 	if err := lockOrganization(ctx, tx, user.OrgID); err != nil {
 		return Chat{}, err
+	}
+	var blocked bool
+	if err := tx.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM actor_blocks WHERE org_id=$1 AND ((actor_id=$2 AND blocked_id=$3) OR (actor_id=$3 AND blocked_id=$2)))`, user.OrgID, user.ActorID, input.MemberIDs[0]).Scan(&blocked); err != nil {
+		return Chat{}, err
+	}
+	if blocked {
+		return Chat{}, ErrForbidden
 	}
 	var actualID string
 	var created bool

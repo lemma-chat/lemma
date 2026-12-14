@@ -10,6 +10,9 @@ import {
 import { BlurView } from "expo-blur";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import {
+  Flag,
+  Ban,
+  ShieldCheck,
   Bell,
   CircleCheck,
   Copy,
@@ -37,6 +40,9 @@ const items: Record<
   MessageMenuAction,
   { icon: LucideIcon; label: string; danger?: boolean }
 > = {
+  report: { icon: Flag, label: "safetyReport", danger: true },
+  block: { icon: Ban, label: "safetyBlock", danger: true },
+  unblock: { icon: ShieldCheck, label: "safetyUnblock" },
   reply: { icon: CornerUpLeft, label: "reply" },
   thread: { icon: MessagesSquare, label: "replyInThread" },
   save: { icon: Star, label: "addToImportant" },

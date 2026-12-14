@@ -378,7 +378,7 @@ const deliveryHint: Record<MailDelivery, string> = {
   off: "mailDeliveryOffHint",
 };
 
-/** State and daily spend of Coma mail, as last reported by the server. */
+/** State and daily spend of Lemma mail, as last reported by the server. */
 function ComaMailState({ settings }: { settings: InfrastructureSettings }) {
   const { t } = useTranslation();
   const status = settings.mail.coma;

@@ -1,4 +1,4 @@
-# HTTPS for Coma. Caddy obtains and renews the Let's Encrypt certificate for
+# HTTPS for Lemma. Caddy obtains and renews the Let's Encrypt certificate for
 # COMA_SITE_ADDRESS by itself: the domain must point at this server and ports
 # 80 and 443 must be open. Values come from .env through compose.yaml.
 # No access log is configured on purpose: invitation links carry bearer

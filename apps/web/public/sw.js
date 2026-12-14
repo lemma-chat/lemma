@@ -19,8 +19,13 @@ function notificationURL(payload) {
 
 self.addEventListener("push", (event) => {
   const payload = event.data ? event.data.json() : {};
+  // Older servers sent the product name as the title of the test push.
+  const title =
+    payload.url === "/settings/notifications" && payload.title === "Coma"
+      ? "Lemma"
+      : payload.title || "Lemma";
   event.waitUntil(
-    self.registration.showNotification(payload.title || "Coma", {
+    self.registration.showNotification(title, {
       body: payload.body || "New message",
       icon: "/notification-icon.png",
       badge: "/notification-badge.png",

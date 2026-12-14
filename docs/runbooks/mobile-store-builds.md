@@ -1,4 +1,6 @@
-# Сборки мобильного приложения для TestFlight и Google Play
+# Сборки Lemma для TestFlight и Google Play
+
+[Карточка Google Play и чеклист выпуска Android](lemma-google.md)
 
 Компиляция идёт в GitHub Actions (`.github/workflows/mobile-release.yml`), а
 подпись и загрузка — на Mac владельца. Ключей для сторов в GitHub нет.
@@ -18,11 +20,11 @@ apps/mobile/scripts/store-release.sh android main   # из указанной в
 
 1. Скрипт спрашивает у стора следующий номер сборки (`fastlane <platform> next_build`) — ключом с этого Mac.
 2. Запускает в GitHub Actions сборку без ключей и ждёт её (iOS — `macos-26`, Android — `ubuntu-latest`, 15–30 минут; Mac в это время не нагружен).
-   - iOS: архив Xcode, подписанный ad hoc, чтобы в нём сохранились права (App Group, push).
+   - iOS: Xcode собирает архив без подписи. Затем `codesign` ставит временную подпись с правами App Group и push из файлов Expo.
    - Android: `.aab` с отладочной подписью.
 3. Скачивает результат в `apps/mobile/build/ci/<run>/` и запускает
    - `fastlane ios publish` — экспорт архива с сертификатом Apple Distribution из связки ключей и ключом App Store Connect, проверка прав расширения уведомлений, загрузка в TestFlight;
-   - `fastlane android publish` — замена отладочной подписи на upload-keystore из `~/.gradle/gradle.properties`, загрузка в Play internal testing.
+   - `fastlane android publish` — подпись upload-ключом из `~/.gradle/gradle.properties`, сохранение `apps/mobile/build/android/lemma-<versionCode>-signed.aab` и загрузка в Google Play. По умолчанию используется `internal`, другой трек задаётся через `GOOGLE_PLAY_TRACK`.
 
 Подпись и загрузка занимают одну-две минуты.
 
@@ -44,6 +46,11 @@ apps/mobile/scripts/store-release.sh android main   # из указанной в
 
 По-прежнему работает (`bundle exec fastlane ios beta` / `android beta`), но
 грузит Mac и ломает звук — только если GitHub недоступен.
+Локальная Android-сборка сохраняет копию в `apps/mobile/build/android/lemma-<versionCode>.aab`.
+
+Имя Lemma в лаунчере Android генерируется из `name` в `apps/mobile/app.config.ts`.
+Название карточки задаётся в Play Console для существующего приложения
+`com.comamessenger.app`. Загрузка AAB через fastlane пропускает метаданные карточки.
 
 ## Android: APK для прямой раздачи
 
@@ -61,8 +68,8 @@ cd android && ./gradlew assembleRelease \
 ~/Library/Android/sdk/build-tools/<версия>/apksigner verify --print-certs app/build/outputs/apk/release/app-release.apk
 ```
 
-- `versionCode` берите больше последнего в Google Play (`bundle exec fastlane android next_build`),
-  иначе APK не обновит установленное из Play и наоборот.
+- `versionCode` для следующей сборки берите в `bundle exec fastlane android next_build`.
+  Для обновления установленного APK нужны больший `versionCode` и тот же сертификат подписи.
 - Google Play переподписывает приложение своим ключом (Play App Signing). Приложение из
   Play и APK, подписанный upload-ключом, друг друга **не обновляют**: чтобы перейти,
   нужно удалить приложение (вместе с данными входа). Если APK раздаётся рядом с Play,
@@ -74,11 +81,11 @@ cd android && ./gradlew assembleRelease \
 
 ## Google Play: закрытое тестирование и выход в продакшен
 
-Аккаунт разработчика — личный, созданный после ноября 2023 года. Для таких аккаунтов
+Аккаунт разработчика — личный. Для личных аккаунтов, созданных после 13 ноября 2023 года,
 Google открывает продакшен только после закрытого теста: **не меньше 12 тестировщиков,
 подписанных на тест 14 дней подряд**, затем заявка на доступ к продакшену с ответами
 о тесте. Внутреннее тестирование (`internal`, куда грузит `fastlane android beta`)
-в эти 14 дней не засчитывается.
+в эти 14 дней не засчитывается. [Требования Google Play](https://support.google.com/googleplay/android-developer/answer/14151465?hl=ru)
 
 1. Play Console → «Тестирование» → «Закрытое тестирование» → трек `alpha` → списки
    тестировщиков (адреса Google-аккаунтов или Google Group). Набирайте 15–20 человек:

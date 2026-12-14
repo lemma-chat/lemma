@@ -125,7 +125,7 @@ export const dialogsCatalog = defineCatalog(
     howToAllow: "Как разрешить?",
     pushUnsupportedTitle: "Этот браузер не поддерживает push",
     pushUnsupportedHint:
-      "Уведомления будут приходить только внутри приложения. Для push откройте Coma в Chrome, Firefox или Safari 16+.",
+      "Уведомления будут приходить только внутри приложения. Для push откройте Lemma в Chrome, Firefox или Safari 16+.",
     understood: "Понятно",
     confirm: "Подтвердить",
   },
@@ -251,7 +251,7 @@ export const dialogsCatalog = defineCatalog(
     howToAllow: "How to allow?",
     pushUnsupportedTitle: "This browser does not support push",
     pushUnsupportedHint:
-      "Notifications will only appear inside the app. For push, open Coma in Chrome, Firefox or Safari 16+.",
+      "Notifications will only appear inside the app. For push, open Lemma in Chrome, Firefox or Safari 16+.",
     understood: "Got it",
     confirm: "Confirm",
   },

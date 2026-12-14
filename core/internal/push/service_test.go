@@ -46,7 +46,7 @@ func TestTruncateUsesRunes(t *testing.T) {
 	if got := truncate("Привет", 4); got != "Прив…" {
 		t.Fatalf("truncate() = %q", got)
 	}
-	if got := truncate("Coma", 10); got != "Coma" {
+	if got := truncate("Lemma", 10); got != "Lemma" {
 		t.Fatalf("short truncate() = %q", got)
 	}
 }
@@ -362,7 +362,7 @@ func TestMaterializeAppliesGlobalRulesSnoozeAndSchedule(t *testing.T) {
 		if err := worker.deliverDigests(ctx); err != nil {
 			t.Fatal(err)
 		}
-		if sender.recipient != "recipient@example.test" || !strings.Contains(sender.subject, "1 уведомлений") || !strings.Contains(sender.body, "hello") {
+		if sender.recipient != "recipient@example.test" || sender.subject != "Lemma — 1 уведомлений" || !strings.Contains(sender.body, "hello") {
 			t.Fatalf("email = recipient %q, subject %q, body %q", sender.recipient, sender.subject, sender.body)
 		}
 		var sentAt *time.Time
@@ -372,7 +372,7 @@ func TestMaterializeAppliesGlobalRulesSnoozeAndSchedule(t *testing.T) {
 		if sender.counters.Kind != mailtemplate.Digest || sender.counters.Data.Total != 1 || sender.counters.Data.Chats != 1 || !strings.HasSuffix(sender.counters.Data.SettingsLink, "/settings/notifications") {
 			t.Fatalf("counters = %+v", sender.counters)
 		}
-		// Through Coma mail a second digest within 12 hours waits.
+		// Through Lemma mail a second digest within 12 hours waits.
 		var otherSeq int64
 		if err := pool.QueryRow(ctx, `SELECT seq FROM events WHERE org_id=$1 AND seq<>$2 ORDER BY seq DESC LIMIT 1`, orgID, lastSeq).Scan(&otherSeq); err != nil {
 			t.Fatal(err)
@@ -392,7 +392,7 @@ func TestMaterializeAppliesGlobalRulesSnoozeAndSchedule(t *testing.T) {
 			t.Fatal(err)
 		}
 		if sender.sends != 0 || postponed.Before(sentAt.Add(11*time.Hour)) {
-			t.Fatalf("Coma digest not rationed: sends=%d available_at=%s", sender.sends, postponed)
+			t.Fatalf("Lemma digest not rationed: sends=%d available_at=%s", sender.sends, postponed)
 		}
 	})
 	t.Run("refresh rotation keeps the browser subscribed", func(t *testing.T) {

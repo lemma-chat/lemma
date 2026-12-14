@@ -1,5 +1,5 @@
-// Command mail-relay sends Coma letters for self-hosted installations
-// through RuSender (docs/decisions/0013-mail-relay.md).
+// Command mail-relay sends Lemma letters for self-hosted installations
+// through RuSender or Resend (docs/decisions/0013-mail-relay.md).
 //
 //	mail-relay                       serve the API
 //	mail-relay installations         list installations
@@ -25,6 +25,7 @@ import (
 	"github.com/comamessenger/comamessenger/core/internal/mailrelay"
 	"github.com/comamessenger/comamessenger/core/internal/relay"
 	"github.com/jackc/pgx/v5/pgxpool"
+	svix "github.com/svix/svix-webhooks/go"
 )
 
 func main() {
@@ -69,20 +70,42 @@ func run(logger *slog.Logger, args []string) error {
 	return serve(ctx, logger, store)
 }
 
+func deliveryProvider() (mailrelay.Provider, error) {
+	switch os.Getenv("MAIL_RELAY_PROVIDER") {
+	case "resend":
+		token, err := secret("RESEND_API_KEY")
+		if err != nil {
+			return nil, err
+		}
+		if !strings.HasPrefix(token, "re_") {
+			return nil, errors.New("RESEND_API_KEY or RESEND_API_KEY_FILE must hold a Resend sending key")
+		}
+		return mailrelay.NewResend(token), nil
+	case "", "rusender":
+		token, err := secret("RUSENDER_API_KEY")
+		if err != nil {
+			return nil, err
+		}
+		if !strings.HasPrefix(token, "rs_") {
+			return nil, errors.New("RUSENDER_API_KEY (or RUSENDER_API_KEY_FILE) must hold a RuSender API token")
+		}
+		var keyID int64
+		if raw := strings.TrimSpace(os.Getenv("RUSENDER_KEY_ID")); raw != "" {
+			keyID, err = strconv.ParseInt(raw, 10, 64)
+			if err != nil || keyID <= 0 {
+				return nil, errors.New("RUSENDER_KEY_ID must be the numeric id of a RuSender sending key")
+			}
+		}
+		return mailrelay.NewRuSender(&http.Client{Timeout: 20 * time.Second}, os.Getenv("RUSENDER_API_URL"), token, keyID), nil
+	default:
+		return nil, errors.New("MAIL_RELAY_PROVIDER must be rusender or resend")
+	}
+}
+
 func serve(ctx context.Context, logger *slog.Logger, store *mailrelay.Store) error {
-	token, err := secret("RUSENDER_API_KEY")
+	provider, err := deliveryProvider()
 	if err != nil {
 		return err
-	}
-	if !strings.HasPrefix(token, "rs_") {
-		return errors.New("RUSENDER_API_KEY (or RUSENDER_API_KEY_FILE) must hold a RuSender API token")
-	}
-	var keyID int64
-	if raw := strings.TrimSpace(os.Getenv("RUSENDER_KEY_ID")); raw != "" {
-		keyID, err = strconv.ParseInt(raw, 10, 64)
-		if err != nil || keyID <= 0 {
-			return errors.New("RUSENDER_KEY_ID must be the numeric id of a RuSender sending key")
-		}
 	}
 	insecure := os.Getenv("MAIL_RELAY_ALLOW_INSECURE_ORIGINS") == "true"
 	if insecure {
@@ -102,9 +125,23 @@ func serve(ctx context.Context, logger *slog.Logger, store *mailrelay.Store) err
 	if webhookSecret != "" && len(webhookSecret) < 24 {
 		return errors.New("MAIL_RELAY_WEBHOOK_SECRET must hold at least 24 characters")
 	}
+	var resendWebhook *svix.Webhook
+	resendSecret, err := secret("RESEND_WEBHOOK_SECRET")
+	if err != nil {
+		return err
+	}
+	if resendSecret != "" {
+		resendWebhook, err = svix.NewWebhook(resendSecret)
+		if err != nil {
+			return errors.New("invalid RESEND_WEBHOOK_SECRET")
+		}
+	}
 	from := strings.TrimSpace(os.Getenv("MAIL_RELAY_FROM_ADDRESS"))
 	if from == "" {
 		from = "no-reply@coma-chat.com"
+		if os.Getenv("MAIL_RELAY_PROVIDER") == "resend" {
+			from = "no-reply@lemma.chat"
+		}
 	}
 	address := os.Getenv("MAIL_RELAY_LISTEN")
 	if address == "" {
@@ -119,10 +156,10 @@ func serve(ctx context.Context, logger *slog.Logger, store *mailrelay.Store) err
 	if len(trusted) == 0 && os.Getenv("MAIL_RELAY_DIRECT_CLIENTS") != "true" && !insecure {
 		return errors.New("set MAIL_RELAY_TRUSTED_PROXY_CIDRS to the reverse proxy addresses, or MAIL_RELAY_DIRECT_CLIENTS=true when clients connect directly")
 	}
-	provider := mailrelay.NewRuSender(&http.Client{Timeout: 20 * time.Second}, os.Getenv("RUSENDER_API_URL"), token, keyID)
+
 	api := mailrelay.NewServer(logger, mailrelay.Options{
 		Store: store, Provider: provider, Verifier: mailrelay.HTTPVerifier{Insecure: insecure},
-		Limits: mailrelay.DefaultLimits(), HashSecret: []byte(hashSecret), WebhookSecret: webhookSecret,
+		Limits: mailrelay.DefaultLimits(), HashSecret: []byte(hashSecret), WebhookSecret: webhookSecret, ResendWebhook: resendWebhook,
 		FromAddress: from, AllowInsecureOrigins: insecure,
 	})
 	api.TrustProxies(trusted)
@@ -153,7 +190,7 @@ func serve(ctx context.Context, logger *slog.Logger, store *mailrelay.Store) err
 		defer cancel()
 		_ = server.Shutdown(shutdown)
 	}()
-	logger.Info("mail relay listening", "address", address, "from", from, "webhooks", webhookSecret != "", "key_id_set", keyID != 0)
+	logger.Info("mail relay listening", "address", address, "from", from, "rusender_webhook", webhookSecret != "", "resend_webhook", resendWebhook != nil, "provider", fmt.Sprintf("%T", provider))
 	if err := server.ListenAndServe(); !errors.Is(err, http.ErrServerClosed) {
 		return err
 	}

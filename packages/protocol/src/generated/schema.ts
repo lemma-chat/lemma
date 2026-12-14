@@ -312,6 +312,86 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/me/safety": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getAccountSafety"];
+        put: operations["acceptAccountTerms"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/me/delete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["deleteOwnAccount"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/me/blocks/{actorID}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["blockActor"];
+        post?: never;
+        delete: operations["unblockActor"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/safety/reports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listSafetyReports"];
+        put?: never;
+        post: operations["submitSafetyReport"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/safety/reports/{reportID}/resolve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["resolveSafetyReport"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/me/password": {
         parameters: {
             query?: never;
@@ -531,7 +611,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** @description Public. The Coma mail relay reads it to confirm that this server answers at PUBLIC_APP_URL (ADR-0013). Holds no secret. */
+        /** @description Public. The Lemma mail relay reads it to confirm that this server answers at PUBLIC_APP_URL (ADR-0013). Holds no secret. */
         get: operations["getMailRelayChallenge"];
         put?: never;
         post?: never;
@@ -3523,7 +3603,7 @@ export interface components {
             };
         };
         /** @enum {string} */
-        ErrorCode: "action_closed" | "action_conflict" | "already_bootstrapped" | "agent_budget_exceeded" | "agent_confirmation_loosened" | "agent_conflict" | "agent_not_ready" | "agent_configuration_not_found" | "agent_not_found" | "agent_trigger_conflict" | "agent_trigger_not_found" | "architect_budget_exceeded" | "architect_busy" | "architect_connection_required" | "architect_model_error" | "architect_session_expired" | "architect_session_not_found" | "chat_conflict" | "chat_not_found" | "forbidden" | "file_conflict" | "file_not_found" | "idempotency_conflict" | "integration_in_use" | "integration_usage_changed" | "internal_error" | "invalid_credentials" | "invalid_refresh_token" | "invalid_request" | "invitation_invalid" | "knowledge_conflict" | "knowledge_not_found" | "limit_reached" | "message_not_found" | "origin_not_allowed" | "payload_too_large" | "password_change_required" | "push_unavailable" | "rate_limited" | "saved_limit_reached" | "saved_storage_full" | "scheduled_message_closed" | "scheduled_message_not_found" | "scheduled_message_not_retryable" | "service_not_ready" | "session_not_found" | "smtp_not_configured" | "storage_full" | "storage_unavailable" | "email_taken" | "reauthentication_failed" | "token_invalid" | "unauthorized" | "unsupported_format" | "validation_failed" | "version_conflict" | "voice_check_busy" | "voice_check_in_progress" | "webhook_not_found" | "webhook_rejected" | "workspace_not_found" | "chat_archived" | "not_implemented" | "not_member" | "reminder_invalid" | "reminder_limit_reached" | "reminder_not_found" | "request_audience_empty" | "request_audience_unavailable" | "request_change_too_late" | "request_closed" | "request_invalid" | "request_limit_reached" | "request_not_found" | "request_remind_too_soon" | "request_too_many_recipients" | "request_audience_forbidden" | "org_invalid" | "org_name_taken" | "org_cycle" | "org_depth_exceeded" | "org_limit_reached" | "org_version_conflict" | "department_not_found" | "position_not_found" | "department_chat_exists" | "department_chat_invalid" | "task_invalid" | "task_assignee_invalid" | "task_too_many_candidates" | "task_audience_empty" | "task_audience_forbidden" | "task_forbidden" | "task_not_found" | "task_version_conflict" | "task_already_taken" | "task_status_invalid" | "task_limit_reached" | "task_nudge_too_soon" | "poll_invalid" | "poll_not_found" | "poll_closed" | "poll_vote_final" | "poll_limit_reached" | "poll_remind_too_soon" | "away_invalid" | "away_substitute_invalid" | "away_version_conflict";
+        ErrorCode: "ownership_transfer_required" | "action_closed" | "action_conflict" | "already_bootstrapped" | "agent_budget_exceeded" | "agent_confirmation_loosened" | "agent_conflict" | "agent_not_ready" | "agent_configuration_not_found" | "agent_not_found" | "agent_trigger_conflict" | "agent_trigger_not_found" | "architect_budget_exceeded" | "architect_busy" | "architect_connection_required" | "architect_model_error" | "architect_session_expired" | "architect_session_not_found" | "chat_conflict" | "chat_not_found" | "forbidden" | "file_conflict" | "file_not_found" | "idempotency_conflict" | "integration_in_use" | "integration_usage_changed" | "internal_error" | "invalid_credentials" | "invalid_refresh_token" | "invalid_request" | "invitation_invalid" | "knowledge_conflict" | "knowledge_not_found" | "limit_reached" | "message_not_found" | "origin_not_allowed" | "payload_too_large" | "password_change_required" | "push_unavailable" | "rate_limited" | "saved_limit_reached" | "saved_storage_full" | "scheduled_message_closed" | "scheduled_message_not_found" | "scheduled_message_not_retryable" | "service_not_ready" | "session_not_found" | "smtp_not_configured" | "storage_full" | "storage_unavailable" | "email_taken" | "reauthentication_failed" | "token_invalid" | "unauthorized" | "unsupported_format" | "validation_failed" | "version_conflict" | "voice_check_busy" | "voice_check_in_progress" | "webhook_not_found" | "webhook_rejected" | "workspace_not_found" | "chat_archived" | "not_implemented" | "not_member" | "reminder_invalid" | "reminder_limit_reached" | "reminder_not_found" | "request_audience_empty" | "request_audience_unavailable" | "request_change_too_late" | "request_closed" | "request_invalid" | "request_limit_reached" | "request_not_found" | "request_remind_too_soon" | "request_too_many_recipients" | "request_audience_forbidden" | "org_invalid" | "org_name_taken" | "org_cycle" | "org_depth_exceeded" | "org_limit_reached" | "org_version_conflict" | "department_not_found" | "position_not_found" | "department_chat_exists" | "department_chat_invalid" | "task_invalid" | "task_assignee_invalid" | "task_too_many_candidates" | "task_audience_empty" | "task_audience_forbidden" | "task_forbidden" | "task_not_found" | "task_version_conflict" | "task_already_taken" | "task_status_invalid" | "task_limit_reached" | "task_nudge_too_soon" | "poll_invalid" | "poll_not_found" | "poll_closed" | "poll_vote_final" | "poll_limit_reached" | "poll_remind_too_soon" | "away_invalid" | "away_substitute_invalid" | "away_version_conflict";
         File: {
             /** Format: uuid */
             id: string;
@@ -4276,6 +4356,47 @@ export interface components {
             about?: string;
             timezone?: string;
         };
+        AccountSafety: {
+            ai_providers: string[];
+            accepted: boolean;
+            ai_allowed: boolean;
+            can_moderate: boolean;
+            blocked: {
+                /** Format: uuid */
+                id: string;
+                name: string;
+            }[];
+        };
+        SafetyConsent: {
+            /** @example 2026-12-14 */
+            terms_version: string;
+            ai_allowed: boolean;
+        };
+        DeleteOwnAccount: {
+            current_password: string;
+        };
+        SafetyReportInput: {
+            /** Format: uuid */
+            target_id: string;
+            /** Format: uuid */
+            message_id?: string;
+            /** @enum {string} */
+            reason: "spam" | "abuse" | "other";
+        };
+        SafetyReportList: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            target_id: string;
+            name: string;
+            /** Format: uuid */
+            message_id?: string;
+            excerpt: string;
+            /** @enum {string} */
+            reason: "spam" | "abuse" | "other";
+            /** Format: date-time */
+            created_at: string;
+        }[];
         ChangePasswordRequest: {
             current_password: string;
             new_password: string;
@@ -5595,7 +5716,7 @@ export interface components {
             state: "unavailable" | "registering" | "active" | "revoked" | "error";
             /** @description relay_disabled, public_https_required or the relay's last error. */
             reason?: string;
-            /** @description Letters sent through Coma mail in the last 24 hours. */
+            /** @description Letters sent through Lemma mail in the last 24 hours. */
             used?: number;
             daily_limit?: number;
             per_recipient_limit: number;
@@ -8154,6 +8275,180 @@ export interface operations {
                 };
             };
             404: components["responses"]["Error"];
+        };
+    };
+    getAccountSafety: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Current state for the authenticated person. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccountSafety"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    acceptAccountTerms: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SafetyConsent"];
+            };
+        };
+        responses: {
+            /** @description Applied. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    deleteOwnAccount: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DeleteOwnAccount"];
+            };
+        };
+        responses: {
+            /** @description Applied. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    blockActor: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                actorID: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Applied. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    unblockActor: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                actorID: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Applied. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    listSafetyReports: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Current state for the authenticated person. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SafetyReportList"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    submitSafetyReport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SafetyReportInput"];
+            };
+        };
+        responses: {
+            /** @description Applied. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    resolveSafetyReport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                reportID: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Applied. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Error"];
         };
     };
     changePassword: {

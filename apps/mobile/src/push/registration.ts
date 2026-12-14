@@ -5,6 +5,7 @@ import Constants from "expo-constants";
 import type { MessengerAPI } from "@comamessenger/core";
 import i18n from "@/i18n";
 import {
+  clearNotificationKey,
   loadPushState,
   notificationKey,
   pushRelayURL,
@@ -111,4 +112,29 @@ export async function unregisterFromPush(api: MessengerAPI): Promise<void> {
   if (!state?.deviceID || state.server !== api.apiURL) return;
   await api.deleteMobilePushDevice(state.deviceID).catch(() => undefined);
   await savePushState({ ...state, deviceID: "" });
+}
+
+/** The instance has already revoked all sessions and removed device mappings.
+ * Best-effort removal of this installation's relay handle must not prevent logout. */
+export async function removeDeletedAccountPush(
+  api: MessengerAPI,
+): Promise<boolean> {
+  registered.delete(api);
+  const state = await loadPushState();
+  if (!state || state.server !== api.apiURL) return true;
+  await Promise.all([savePushState(null), clearNotificationKey()]);
+  if (!state.handle || !pushRelayURL) return true;
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 3500);
+  try {
+    const response = await fetch(
+      pushRelayURL + "/v1/devices/" + encodeURIComponent(state.handle),
+      { method: "DELETE", signal: controller.signal },
+    );
+    return response.ok || response.status === 410;
+  } catch {
+    return false;
+  } finally {
+    clearTimeout(timeout);
+  }
 }

@@ -108,7 +108,7 @@ type indexRecord struct {
 func (s *Service) loadIndexRecord(ctx context.Context, documentID string) (indexRecord, error) {
 	var record indexRecord
 	err := s.pool.QueryRow(ctx, `SELECT document.org_id,document.collection_id,document.kind,document.file_id::text,document.body,document.content_version,
-		collection.embedding_connection_id::text
+		CASE WHEN account_allows_ai(document.created_by) AND account_allows_ai(document.updated_by) THEN collection.embedding_connection_id::text END
 		FROM knowledge_documents document
 		JOIN knowledge_collections collection ON collection.org_id=document.org_id AND collection.id=document.collection_id
 		WHERE document.id=$1`, documentID).Scan(&record.OrgID, &record.CollectionID, &record.Kind, &record.FileID, &record.Body, &record.Version, &record.EmbeddingConnectionID)

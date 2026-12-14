@@ -1,9 +1,13 @@
+import { termsVersion } from "@/safety/SafetyGate";
+import { SwitchRow } from "@/ui/Settings";
+import { LegalLinks } from "@/safety/LegalLinks";
 import { useState } from "react";
 import { router } from "expo-router";
 import { getCalendars } from "expo-localization";
 import { useTranslation } from "react-i18next";
 import { APIError } from "@comamessenger/core";
 import { useSession } from "@/session/SessionProvider";
+import { appName, publicWorkspaceName } from "@/lib/branding";
 import { messageOf } from "@/lib/errors";
 import { AuthScreen } from "@/ui/AuthScreen";
 import { Button } from "@/ui/Button";
@@ -19,11 +23,12 @@ export default function InviteScreen() {
   const [displayName, setDisplayName] = useState("");
   const [handle, setHandle] = useState("");
   const [password, setPassword] = useState("");
+  const [accepted, setAccepted] = useState(false);
   const [pending, setPending] = useState(false);
   const [invalid, setInvalid] = useState(!token);
   const [handleTaken, setHandleTaken] = useState(false);
   const [failure, setFailure] = useState("");
-  const workspace = branding?.workspace_name || "Coma";
+  const workspace = publicWorkspaceName(branding) || appName;
 
   function toLogin() {
     dismissInvite();
@@ -32,19 +37,22 @@ export default function InviteScreen() {
   }
 
   async function submit() {
-    if (!api || !token) return;
+    if (!api || !token || !accepted) return;
     setPending(true);
     setFailure("");
     setHandleTaken(false);
     try {
-      await authenticated(
-        await api.acceptInvitation(token, {
-          display_name: displayName.trim(),
-          handle: handle.trim().toLowerCase(),
-          password,
-          timezone: getCalendars()[0]?.timeZone ?? "UTC",
-        }),
-      );
+      const tokens = await api.acceptInvitation(token, {
+        display_name: displayName.trim(),
+        handle: handle.trim().toLowerCase(),
+        password,
+        timezone: getCalendars()[0]?.timeZone ?? "UTC",
+      });
+      // If the write fails, SafetyGate requests acceptance again before mounting the messenger.
+      await api
+        .acceptSafety({ terms_version: termsVersion, ai_allowed: false })
+        .catch(() => undefined);
+      await authenticated(tokens);
     } catch (cause) {
       if (cause instanceof APIError && cause.status === 409)
         setHandleTaken(true);
@@ -109,11 +117,19 @@ export default function InviteScreen() {
         editable={!pending}
         hint={t("passwordMinimumHint", { minimum: passwordMinimum })}
       />
+      <LegalLinks />
+      <SwitchRow
+        label={t("safetyAgree")}
+        value={accepted}
+        disabled={pending}
+        onChange={setAccepted}
+        testID="invite-terms"
+      />
       {failure ? <Notice title={failure} /> : null}
       <Button
         label={t("accept")}
         pending={pending}
-        disabled={!ready}
+        disabled={!ready || !accepted}
         onPress={() => void submit()}
       />
       <Button variant="ghost" label={t("goToLogin")} onPress={toLogin} />

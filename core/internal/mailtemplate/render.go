@@ -6,6 +6,8 @@ import (
 	"net/url"
 	"strings"
 	"time"
+
+	"github.com/comamessenger/comamessenger/core/internal/branding"
 )
 
 // Rendered is a ready letter.
@@ -18,12 +20,12 @@ type Rendered struct {
 }
 
 type texts struct {
-	fallbackWorkspace, fallbackInviter, via, footer, linkHost string
+	fallbackInviter, via, footer, linkHost string
 }
 
 var localized = map[string]texts{
-	"ru": {fallbackWorkspace: "Coma", fallbackInviter: "Коллега", via: "через Coma", footer: "Письмо отправила почта Coma по запросу пространства «%s». Ящик не принимает ответы.", linkHost: "Ссылка ведёт на сайт %s"},
-	"en": {fallbackWorkspace: "Coma", fallbackInviter: "A colleague", via: "via Coma", footer: "Sent by Coma mail on behalf of the «%s» workspace. Replies to this address are not read.", linkHost: "The link opens %s"},
+	"ru": {fallbackInviter: "Коллега", via: "через Lemma", footer: "Письмо отправила почта Lemma по запросу пространства «%s». Ящик не принимает ответы.", linkHost: "Ссылка ведёт на сайт %s"},
+	"en": {fallbackInviter: "A colleague", via: "via Lemma", footer: "Sent by Lemma mail on behalf of the «%s» workspace. Replies to this address are not read.", linkHost: "The link opens %s"},
 }
 
 var monthsRU = [...]string{"января", "февраля", "марта", "апреля", "мая", "июня", "июля", "августа", "сентября", "октября", "ноября", "декабря"}
@@ -78,7 +80,7 @@ func Render(m Message) Rendered {
 		locale = "ru"
 	}
 	words := localized[locale]
-	workspace := CleanName(m.WorkspaceName, words.fallbackWorkspace)
+	workspace := CleanName(m.WorkspaceName, branding.Name)
 	var subject, preview string
 	var blocks []block
 	en := locale == "en"
@@ -103,7 +105,7 @@ func Render(m Message) Rendered {
 			preview = "Accept the invitation before " + expires
 			blocks = []block{
 				{Text: "Hello!"},
-				{Text: fmt.Sprintf("%s invites you to the «%s» workspace in the Coma messenger. You will join as %s.", who, workspace, role)},
+				{Text: fmt.Sprintf("%s invites you to the «%s» workspace in Lemma. You will join as %s.", who, workspace, role)},
 				{LinkLabel: "Accept the invitation", Link: m.Data.Link},
 				{Text: fmt.Sprintf("The link works once and expires on %s. If you did not expect this invitation, delete this email.", expires), Muted: true},
 			}
@@ -117,7 +119,7 @@ func Render(m Message) Rendered {
 			preview = "Приглашение действует до " + expires
 			blocks = []block{
 				{Text: "Здравствуйте!"},
-				{Text: fmt.Sprintf("%s приглашает вас в пространство «%s» в мессенджере Coma. Вы войдёте как %s.", who, workspace, role)},
+				{Text: fmt.Sprintf("%s приглашает вас в пространство «%s» в Lemma. Вы войдёте как %s.", who, workspace, role)},
 				{LinkLabel: "Принять приглашение", Link: m.Data.Link},
 				{Text: fmt.Sprintf("Ссылка одноразовая и действует до %s. Если вы не ждали приглашения, удалите письмо.", expires), Muted: true},
 			}
@@ -190,7 +192,7 @@ func Render(m Message) Rendered {
 			preview = lines[0]
 			blocks = []block{
 				{Text: fmt.Sprintf("While you were away, in the «%s» workspace:", workspace), Lines: lines},
-				{LinkLabel: "Open Coma", Link: d.Link},
+				{LinkLabel: "Open Lemma", Link: d.Link},
 				{Text: "This email holds counters only, no message text."},
 				{LinkLabel: "How often to send these emails", Link: d.SettingsLink, Muted: true},
 			}
@@ -206,7 +208,7 @@ func Render(m Message) Rendered {
 			preview = lines[0]
 			blocks = []block{
 				{Text: fmt.Sprintf("Пока вас не было, в пространстве «%s»:", workspace), Lines: lines},
-				{LinkLabel: "Открыть Coma", Link: d.Link},
+				{LinkLabel: "Открыть Lemma", Link: d.Link},
 				{Text: "В письме только счётчики, без текста сообщений."},
 				{LinkLabel: "Как часто присылать письма", Link: d.SettingsLink, Muted: true},
 			}
@@ -264,7 +266,7 @@ var page = template.Must(template.New("letter").Parse(`<!doctype html>
 <div style="display:none;max-height:0;overflow:hidden">{{.Preview}}</div>
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f3f5f8"><tr><td align="center" style="padding:24px 12px">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;background:#ffffff;border-radius:12px">
-<tr><td style="padding:24px 28px 0 28px;font-size:20px;font-weight:700;color:#174586">Coma</td></tr>
+<tr><td style="padding:24px 28px 0 28px;font-size:20px;font-weight:700;color:#174586">Lemma</td></tr>
 <tr><td style="padding:16px 28px 8px 28px;font-size:15px;line-height:1.55">
 {{range .Blocks}}{{if .Link}}{{if .Muted}}<p style="margin:0 0 16px 0;font-size:13px;color:#5b6475"><a href="{{.Link}}" style="color:#174586">{{.LinkLabel}}</a></p>{{else}}<p style="margin:8px 0 20px 0"><a href="{{.Link}}" style="display:inline-block;background:#174586;color:#ffffff;text-decoration:none;font-weight:600;padding:12px 20px;border-radius:8px">{{.LinkLabel}}</a></p>
 {{if .LinkHost}}<p style="margin:0 0 16px 0;font-size:12px;color:#5b6475">{{.LinkHost}}</p>{{end}}{{end}}{{else}}<p style="margin:0 0 16px 0{{if .Muted}};font-size:13px;color:#5b6475{{end}}">{{.Text}}</p>{{if .Lines}}<ul style="margin:-8px 0 16px 0;padding-left:20px">{{range .Lines}}<li>{{.}}</li>{{end}}</ul>{{end}}{{end}}{{end}}

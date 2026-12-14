@@ -75,7 +75,7 @@
 
 - [ ] Настроить issue forms для bug, feature, security redirect и installation help.
 - [ ] Создать public roadmap и метки good first issue/help wanted.
-- [ ] Вести сообщество проекта в собственной Coma-инсталляции как dogfooding, сохраняя доступный резервный канал для инцидентов.
+- [ ] Вести сообщество проекта на собственном сервере Lemma, сохраняя доступный резервный канал для инцидентов.
 - [ ] Подготовить каналы обратной связи и triage rotation на первые недели.
 - [ ] Подготовить 90-дневный launch calendar и последовательно анонсировать релиз на GitHub, Habr, HN/Product Hunt и профильных self-hosted сообществах только после готовности support capacity.
 - [ ] Собирать opt-in installation/version metrics либо использовать privacy-preserving ручную обратную связь.

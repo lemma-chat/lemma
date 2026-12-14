@@ -39,7 +39,7 @@ function user(role: User["role"], permissions: Permission[] = []): User {
   return {
     id: "00000000-0000-4000-8000-000000000001",
     org_id: "00000000-0000-4000-8000-000000000002",
-    organization_name: "Coma",
+    organization_name: "Lemma",
     role,
     email: "user@example.test",
     display_name: "User",

@@ -5,7 +5,6 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"github.com/comamessenger/comamessenger/core/internal/mailtemplate"
 	"image"
 	"image/color"
 	"image/png"
@@ -32,6 +31,7 @@ import (
 	"github.com/comamessenger/comamessenger/core/internal/id"
 	"github.com/comamessenger/comamessenger/core/internal/identity"
 	"github.com/comamessenger/comamessenger/core/internal/knowledge"
+	"github.com/comamessenger/comamessenger/core/internal/mailtemplate"
 	"github.com/comamessenger/comamessenger/core/internal/message"
 	"github.com/comamessenger/comamessenger/core/internal/password"
 	"github.com/comamessenger/comamessenger/core/internal/permission"
@@ -125,13 +125,23 @@ func TestTwoUserRESTAndWebSocketE2E(t *testing.T) {
 	server.Start()
 	t.Cleanup(server.Close)
 
+	var branding workspace.PublicBranding
+	e2eRequest(t, server.Client(), standardhttp.MethodGet, baseURL+"/api/v1/branding", "", nil, standardhttp.StatusOK, &branding)
+	if branding.WorkspaceName != "Lemma" || branding.Version != 0 {
+		t.Fatalf("pre-bootstrap branding = %+v", branding)
+	}
+
 	var owner identity.Tokens
 	e2eRequest(t, server.Client(), standardhttp.MethodPost, baseURL+"/api/v1/bootstrap", "", map[string]any{
-		"organization_name": "E2E", "organization_slug": "e2e", "display_name": "Owner",
+		"organization_name": "Coma", "organization_slug": "e2e", "display_name": "Owner",
 		"handle": "owner", "email": "owner@example.test", "password": "correct horse battery staple", "timezone": "UTC",
 	}, standardhttp.StatusCreated, &owner)
-	if owner.User.OrganizationName != "E2E" {
+	if owner.User.OrganizationName != "Coma" {
 		t.Fatalf("bootstrap organization name = %q", owner.User.OrganizationName)
+	}
+	e2eRequest(t, server.Client(), standardhttp.MethodGet, baseURL+"/api/v1/branding", "", nil, standardhttp.StatusOK, &branding)
+	if branding.WorkspaceName != "Coma" || branding.Version != 1 {
+		t.Fatalf("configured workspace branding = %+v", branding)
 	}
 	if len(owner.User.Permissions) != len(permission.All()) {
 		t.Fatalf("owner permissions = %#v", owner.User.Permissions)
@@ -432,7 +442,6 @@ func TestTwoUserRESTAndWebSocketE2E(t *testing.T) {
 	if invitedByMember.User.Timezone != "Asia/Yekaterinburg" {
 		t.Fatalf("invitation default timezone = %+v", invitedByMember.User)
 	}
-	var branding workspace.PublicBranding
 	e2eRequest(t, server.Client(), standardhttp.MethodGet, baseURL+"/api/v1/branding", "", nil, standardhttp.StatusOK, &branding)
 	if branding.WorkspaceName != "E2E Team" || branding.AccentColor != "#6D5EF5" {
 		t.Fatalf("public branding = %+v", branding)
@@ -449,7 +458,8 @@ func TestTwoUserRESTAndWebSocketE2E(t *testing.T) {
 		"s3":               map[string]any{"endpoint": "https://storage.yandexcloud.net", "region": "ru-central1", "bucket": "coma-e2e", "prefix": "uploads", "force_path_style": false, "access_key": "ACCESS-1234", "secret_key": "s3-secret", "clear_credentials": false},
 		"smtp":             map[string]any{"host": "smtp.example.test", "port": 587, "username": "coma", "password": "smtp-secret", "from_address": "coma@example.test", "from_name": "Coma", "security": "starttls", "clear_credentials": false},
 	}, standardhttp.StatusOK, &infrastructure)
-	if !infrastructure.S3.CredentialsConfigured || infrastructure.S3.AccessKeyHint != "••••1234" || !infrastructure.SMTP.CredentialsConfigured {
+	if !infrastructure.S3.CredentialsConfigured || infrastructure.S3.AccessKeyHint != "••••1234" ||
+		!infrastructure.SMTP.CredentialsConfigured || infrastructure.SMTP.FromName != "Coma" {
 		t.Fatalf("masked infrastructure = %+v", infrastructure)
 	}
 	var connection workspace.ConnectionTestResult

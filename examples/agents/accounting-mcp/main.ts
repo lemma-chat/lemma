@@ -19,7 +19,7 @@ const adapter = await startAdapter({
 console.log(`Accounting API: ${accounting.url}`);
 console.log(`MCP adapter:    ${adapter.url}`);
 console.log(
-  `In Coma add an MCP connection to ${adapter.url} with header "Authorization: Bearer ${mcpToken}"`,
+  `In Lemma add an MCP connection to ${adapter.url} with header "Authorization: Bearer ${mcpToken}"`,
 );
 console.log(
   'and turn on "System in the internal network" (the adapter listens on 127.0.0.1).',

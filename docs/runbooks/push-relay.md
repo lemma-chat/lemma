@@ -1,6 +1,6 @@
 # Push relay
 
-The relay forwards encrypted notifications from self-hosted instances to APNs and FCM ([ADR-0012](../decisions/0012-mobile-push-relay.md)). It is operated by the Coma project for the published app; a white-label build runs its own relay with its own keys.
+The relay forwards encrypted notifications from self-hosted instances to APNs and FCM ([ADR-0012](../decisions/0012-mobile-push-relay.md)). It is operated by the Lemma project for the published app; a white-label build runs its own relay with its own keys.
 
 ## What the relay stores and sees
 

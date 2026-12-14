@@ -43,6 +43,9 @@ func (s *Service) AuthorizeCreateTx(ctx context.Context, tx pgx.Tx, user identit
 }
 
 func (s *Service) authorizeWrite(ctx context.Context, tx pgx.Tx, user identity.User, chatID, kind, role string, input CreateInput) error {
+	if err := allowDirect(ctx, tx, user.OrgID, user.ActorID, chatID, kind); err != nil {
+		return err
+	}
 	action := authz.MessagePublish
 	if input.ThreadRootID != nil {
 		action = authz.ThreadReply

@@ -1,0 +1,9 @@
+Lemma is an open-source team messenger. Each organization runs its own server. The server below is an isolated workspace for review with fictional members and content.
+
+1. On the Connect screen, enter https://app.lemma.chat in Server address and tap Continue. If a different server is selected, tap Change server first.
+2. Use the email and password supplied in the review credentials fields. Tap Sign in. No invitation is needed for this account. Review and accept the terms if prompted. AI sharing is optional.
+3. In Chats, select Launch room and send a message. Long-press a message to see its actions. Open a task or answer a request in the group.
+4. Go to More > Knowledge base > Field guide and read “A day at the studio”. Threads and Important are separate tabs.
+5. Long-press another member’s message to report it or block direct messages. Open More > Settings > Privacy to review the rules, unblock people, manage optional AI sharing or initiate account deletion. Deletion requires the current password. Use a separate disposable account for destructive tests.
+
+The review server has no external AI provider, email delivery or mobile push service configured. The public website at lemma.chat contains a local preview only.

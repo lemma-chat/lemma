@@ -1,6 +1,6 @@
 openapi: 3.1.0
 info:
-  title: ComaMessenger API
+  title: Lemma API
   version: 0.2.0
 servers:
   - url: http://localhost:8080
@@ -310,6 +310,97 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/AvatarUpdate" }
         "404": { $ref: "#/components/responses/Error" }
+  /api/v1/me/safety:
+    get:
+      operationId: getAccountSafety
+      security: [{ bearerAuth: [] }]
+      responses:
+        "200":
+          description: Current state for the authenticated person.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AccountSafety" }
+        default: { $ref: "#/components/responses/Error" }
+    put:
+      operationId: acceptAccountTerms
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/SafetyConsent" }
+      responses:
+        "204": { description: Applied. }
+        default: { $ref: "#/components/responses/Error" }
+  /api/v1/me/delete:
+    post:
+      operationId: deleteOwnAccount
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/DeleteOwnAccount" }
+      responses:
+        "204": { description: Applied. }
+        default: { $ref: "#/components/responses/Error" }
+  /api/v1/me/blocks/{actorID}:
+    put:
+      operationId: blockActor
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - in: path
+          name: actorID
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "204": { description: Applied. }
+        default: { $ref: "#/components/responses/Error" }
+    delete:
+      operationId: unblockActor
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - in: path
+          name: actorID
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "204": { description: Applied. }
+        default: { $ref: "#/components/responses/Error" }
+  /api/v1/safety/reports:
+    get:
+      operationId: listSafetyReports
+      security: [{ bearerAuth: [] }]
+      responses:
+        "200":
+          description: Current state for the authenticated person.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SafetyReportList" }
+        default: { $ref: "#/components/responses/Error" }
+    post:
+      operationId: submitSafetyReport
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/SafetyReportInput" }
+      responses:
+        "204": { description: Applied. }
+        default: { $ref: "#/components/responses/Error" }
+  /api/v1/safety/reports/{reportID}/resolve:
+    post:
+      operationId: resolveSafetyReport
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - in: path
+          name: reportID
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "204": { description: Applied. }
+        default: { $ref: "#/components/responses/Error" }
   /api/v1/me/password:
     post:
       operationId: changePassword
@@ -591,7 +682,7 @@ paths:
     get:
       operationId: getMailRelayChallenge
       description: >-
-        Public. The Coma mail relay reads it to confirm that this server
+        Public. The Lemma mail relay reads it to confirm that this server
         answers at PUBLIC_APP_URL (ADR-0013). Holds no secret.
       responses:
         "200":
@@ -5736,6 +5827,7 @@ components:
     ErrorCode:
       type: string
       enum:
+        - ownership_transfer_required
         - action_closed
         - action_conflict
         - already_bootstrapped
@@ -6385,6 +6477,57 @@ components:
         title: { type: string, maxLength: 120 }
         about: { type: string, maxLength: 280 }
         timezone: { type: string }
+    AccountSafety:
+      type: object
+      required: [accepted, ai_allowed, ai_providers, blocked, can_moderate]
+      properties:
+        ai_providers: { type: array, items: { type: string } }
+        accepted: { type: boolean }
+        ai_allowed: { type: boolean }
+        can_moderate: { type: boolean }
+        blocked:
+          type: array
+          items:
+            type: object
+            required: [id, name]
+            properties:
+              id: { type: string, format: uuid }
+              name: { type: string }
+    SafetyConsent:
+      type: object
+      additionalProperties: false
+      required: [terms_version, ai_allowed]
+      properties:
+        terms_version: { type: string, example: "2026-12-14" }
+        ai_allowed: { type: boolean }
+    DeleteOwnAccount:
+      type: object
+      additionalProperties: false
+      required: [current_password]
+      properties:
+        current_password: { type: string, minLength: 1, maxLength: 1024, writeOnly: true }
+    SafetyReportInput:
+      type: object
+      additionalProperties: false
+      required: [target_id, reason]
+      properties:
+        target_id: { type: string, format: uuid }
+        message_id: { type: string, format: uuid }
+        reason: { type: string, enum: [spam, abuse, other] }
+    SafetyReportList:
+      type: array
+      maxItems: 50
+      items:
+        type: object
+        required: [id, target_id, name, excerpt, reason, created_at]
+        properties:
+          id: { type: string, format: uuid }
+          target_id: { type: string, format: uuid }
+          name: { type: string }
+          message_id: { type: string, format: uuid }
+          excerpt: { type: string, maxLength: 500 }
+          reason: { type: string, enum: [spam, abuse, other] }
+          created_at: { type: string, format: date-time }
     ChangePasswordRequest:
       type: object
       additionalProperties: false
@@ -8418,7 +8561,7 @@ components:
         used:
           type: integer
           minimum: 0
-          description: Letters sent through Coma mail in the last 24 hours.
+          description: Letters sent through Lemma mail in the last 24 hours.
         daily_limit: { type: integer, minimum: 0 }
         per_recipient_limit: { type: integer, minimum: 0 }
     MailSettings:

@@ -37,7 +37,7 @@ set_env_value() {
 require_installation() {
   command -v docker >/dev/null 2>&1 || die "docker is not installed"
   docker compose version >/dev/null 2>&1 || die "the Docker Compose plugin is missing (apt install docker-compose-plugin)"
-  [ -f compose.yaml ] || die "run this script from the Coma directory (compose.yaml is missing)"
+  [ -f compose.yaml ] || die "run this script from the Lemma directory (compose.yaml is missing)"
   [ -f .env ] || die ".env is missing: create it with ./generate-env.sh <domain>"
 }
 
@@ -61,7 +61,7 @@ volume_of() {
   volume=$(docker volume ls -q \
     --filter "label=com.docker.compose.project=$(project_name)" \
     --filter "label=com.docker.compose.volume=$1" | head -n 1)
-  [ -n "$volume" ] || die "volume $1 of project $(project_name) not found: was Coma started here?"
+  [ -n "$volume" ] || die "volume $1 of project $(project_name) not found: was Lemma started here?"
   printf '%s' "$volume"
 }
 

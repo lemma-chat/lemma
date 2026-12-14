@@ -498,7 +498,7 @@ export type ComaMailUsage = {
   exhausted: boolean;
 };
 
-/** Daily spend of Coma mail, or null while the relay has no numbers. */
+/** Daily spend of Lemma mail, or null while the relay has no numbers. */
 export function comaMailUsage(
   status: ComaMailStatus | undefined,
 ): ComaMailUsage | null {
@@ -521,7 +521,7 @@ export function comaMailUsage(
   };
 }
 
-/** Message key describing the state of Coma mail. */
+/** Message key describing the state of Lemma mail. */
 export function comaMailStateKey(status: ComaMailStatus | undefined): string {
   if (!status) return "comaMailStateUnavailable";
   if (status.state === "unavailable") {

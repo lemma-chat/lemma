@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/comamessenger/comamessenger/core/internal/branding"
 	"github.com/comamessenger/comamessenger/core/internal/id"
 	"github.com/comamessenger/comamessenger/core/internal/orgstructure"
 	"github.com/comamessenger/comamessenger/core/internal/permission"
@@ -185,7 +186,7 @@ func (r *Repository) PublicBranding(ctx context.Context) (PublicBranding, error)
 	var hasLogo, hasFavicon bool
 	err := r.pool.QueryRow(ctx, `SELECT id,name,COALESCE(settings->>'accent_color','#174586'),version,EXISTS(SELECT 1 FROM organization_branding_assets a WHERE a.org_id=o.id AND kind='logo'),EXISTS(SELECT 1 FROM organization_branding_assets a WHERE a.org_id=o.id AND kind='favicon') FROM organizations o LIMIT 1`).Scan(&value.OrgID, &value.WorkspaceName, &value.AccentColor, &value.Version, &hasLogo, &hasFavicon)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return PublicBranding{WorkspaceName: "Coma", AccentColor: "#174586", Version: 0}, nil
+		return PublicBranding{WorkspaceName: branding.Name, AccentColor: "#174586", Version: 0}, nil
 	}
 	if err != nil {
 		return PublicBranding{}, err

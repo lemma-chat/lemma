@@ -13,7 +13,7 @@ describe("audit descriptions", () => {
         category: "organization",
         target_type: "organization",
         target_id: null,
-        target_name: "Coma",
+        target_name: "Lemma",
         metadata: {},
         changes: {},
         created_at: "2026-08-21T00:00:00Z",

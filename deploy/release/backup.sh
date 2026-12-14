@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Backs up a Coma installation into one archive: PostgreSQL dump, files
+# Backs up a Lemma installation into one archive: PostgreSQL dump, files
 # (local volume or bundled S3) and .env with the keys. Checks the dump, keeps
 # the newest BACKUP_KEEP archives and optionally uploads to S3-compatible
 # storage. Settings: backup.env next to this script (see backup.env.example).
@@ -27,7 +27,7 @@ trap 'rm -rf "$work"' EXIT
 
 log "backup $name"
 compose ps --status running --services 2>/dev/null | grep -qx postgres ||
-  die "PostgreSQL is not running: start Coma with docker compose up -d --wait"
+  die "PostgreSQL is not running: start Lemma with docker compose up -d --wait"
 
 log "database"
 compose exec -T postgres pg_dump -U comamessenger -d comamessenger -Fc > "$work/database.dump"

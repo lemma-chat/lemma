@@ -1,6 +1,6 @@
 # @comamessenger/agent-sdk
 
-Typed building blocks for external ComaMessenger agent workers: long-poll run claims, leases, tool calls, resumable WebSocket events, bounded streaming, declarative recipes and the `coma-agent` development CLI.
+Typed building blocks for external Lemma agent workers: long-poll run claims, leases, tool calls, resumable WebSocket events, bounded streaming, declarative recipes and the `coma-agent` development CLI.
 
 ```ts
 import { AgentClient, defineAgent } from "@comamessenger/agent-sdk";
