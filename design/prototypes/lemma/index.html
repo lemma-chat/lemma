@@ -957,6 +957,61 @@ main {
 .skip { position:fixed; z-index:9; left:12px; top:12px; translate:0 -160%; }
 .skip:focus { translate:0; }
 #showcase h2 { text-wrap: balance; }
+#download {
+  display:grid;
+  grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);
+  gap:4%;
+  position:relative;
+  isolation:isolate;
+  overflow:hidden;
+  scroll-margin-top:24px;
+  margin:0 clamp(16px,3.5vw,50px) clamp(20px,3vw,40px);
+  padding-inline:7%;
+  border-radius:clamp(24px,3vw,44px);
+  background:radial-gradient(ellipse 44% 120% at 81% 110%,#a8c9ff,transparent),#edf3ff;
+}
+.download-copy { padding-block:clamp(58px,7vw,104px); align-self:center; }
+#download h2 { margin:0; font-size:clamp(35px,4.45vw,64px); font-weight:555; letter-spacing:-.055em; line-height:1.05; text-wrap:balance; }
+.download-copy p { max-width:23em; margin:22px 0 30px; font-size:clamp(16px,1.38vw,20px); letter-spacing:-.02em; line-height:1.45; text-wrap:pretty; }
+.download-links { display:flex; gap:10px; flex-wrap:wrap; }
+.download-links .pill { min-height:52px; padding-inline:20px; }
+.download-links .outline { background:var(--sheet); box-shadow:0 1px 4px #17315710; }
+.download-links .blue svg { rotate:-45deg; }
+.phone-preview { position:relative; align-self:stretch; }
+.phone-preview img {
+  position:absolute;
+  top:clamp(38px,4vw,64px);
+  left:50%;
+  translate:-50% 0;
+  width:min(100%,360px);
+  height:auto;
+  background:white;
+  border:6px solid #17191d;
+  border-radius:clamp(28px,3vw,44px);
+  box-shadow:0 0 0 2px #9fa5b2,0 22px 48px #17387635;
+}
+@media(prefers-color-scheme:dark) {
+  #download { background:radial-gradient(ellipse 46% 140% at 80% 115%,#305ebe,transparent),#182541; }
+  .download-links .outline { background:#2a3c61; }
+}
+@media(max-width:1100px) {
+  #download { padding-inline:5%; }
+  .download-links .pill { padding-inline:15px; font-size:14px; }
+}
+@media(max-width:850px) {
+  .download-links { flex-direction:column; align-items:start; }
+  .download-links .pill { width:min(100%,240px); }
+}
+@media(max-width:710px) {
+  #download { grid-template-columns:100%; gap:0; padding-inline:22px; text-align:center; }
+  .download-copy { padding:46px 0 0; }
+  #download h2 { font-size:clamp(30px,8vw,39px); }
+  .download-copy p { margin:16px auto 22px; }
+  .download-links { align-items:center; }
+  .download-links .pill { width:min(100%,310px); font-size:16px; }
+  .phone-preview { height:clamp(204px,58vw,272px); }
+  .phone-preview img { width:min(92%,300px); top:32px; }
+}
 #server-space, #questions,footer { margin-inline:clamp(16px,3.5vw,50px); }
 #server-space {
   isolation:isolate;
@@ -1118,7 +1173,7 @@ footer .back { margin:0; font-size:15px; gap:6px; color:var(--ink); background:v
 <header>
 <button type="button" class="logo" aria-label="Лем, кивни" id="brand"><svg aria-hidden="true" class="lem" viewBox="-3 -3 40 40" fill="currentColor" shape-rendering="crispEdges"><path d="M0 10h15v7h-15ZM0 17h16v1h-16ZM0 18h31v1h-31ZM0 19h33v2h-33ZM0 21h34v5h-34ZM1 26h32v2h-32ZM3 28h28v1h-28ZM4 29h5v5h-5ZM23 29h5v5h-5Z"/><path d="M3 1h10v1h-10ZM1 2h14v1h-14ZM0 3h16v9h-16ZM1 12h14v1h-14ZM3 13h10v1h-10Z"/><path fill="#fff" d="M5 6h3v4h-3ZM11 6h3v4h-3Z"/></svg> Lemma</button>
 <nav id="site-nav" aria-label="О продукте"><button data-demo="0">Возможности</button><button data-target="server-heading">Свой сервер</button><button data-target="qa-heading">Вопросы</button></nav>
-<div class="right"><a class="pill outline" href="https://github.com/lemma-chat/lemma" target="_blank" rel="noopener"><svg aria-hidden="true" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M12 .5C5.7.5.5 5.7.5 12c0 5.1 3.3 9.4 7.9 10.9.6.1.8-.3.8-.6v-2c-3.2.7-3.9-1.5-3.9-1.5-.5-1.3-1.3-1.7-1.3-1.7-1-.7.1-.7.1-.7 1.2.1 1.8 1.2 1.8 1.2 1 1.8 2.8 1.3 3.5 1 .1-.8.4-1.3.7-1.6-2.6-.3-5.3-1.3-5.3-5.7 0-1.3.5-2.3 1.2-3.1-.1-.3-.5-1.5.1-3.2 0 0 1-.3 3.3 1.2a11.5 11.5 0 0 1 6 0C17.3 4.7 18.3 5 18.3 5c.7 1.7.2 2.9.1 3.2.8.8 1.2 1.9 1.2 3.1 0 4.4-2.7 5.4-5.3 5.7.4.4.8 1.1.8 2.2v3.3c0 .3.2.7.8.6A11.5 11.5 0 0 0 23.5 12C23.5 5.7 18.3.5 12 .5Z"/></svg> GitHub</a><a class="pill blue" href="https://t.me/levpavloff" target="_blank" rel="noopener">Обсудить внедрение</a><button class="menu" aria-controls="site-nav" aria-label="Открыть меню" aria-expanded="false"><svg viewBox="0 0 20 20"><path d="M2 6h16M2 14h16" stroke="currentColor" stroke-width="1.7"/></svg></button></div>
+<div class="right"><a class="pill outline" href="https://github.com/lemma-chat/lemma" target="_blank" rel="noopener"><svg aria-hidden="true" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M12 .5C5.7.5.5 5.7.5 12c0 5.1 3.3 9.4 7.9 10.9.6.1.8-.3.8-.6v-2c-3.2.7-3.9-1.5-3.9-1.5-.5-1.3-1.3-1.7-1.3-1.7-1-.7.1-.7.1-.7 1.2.1 1.8 1.2 1.8 1.2 1 1.8 2.8 1.3 3.5 1 .1-.8.4-1.3.7-1.6-2.6-.3-5.3-1.3-5.3-5.7 0-1.3.5-2.3 1.2-3.1-.1-.3-.5-1.5.1-3.2 0 0 1-.3 3.3 1.2a11.5 11.5 0 0 1 6 0C17.3 4.7 18.3 5 18.3 5c.7 1.7.2 2.9.1 3.2.8.8 1.2 1.9 1.2 3.1 0 4.4-2.7 5.4-5.3 5.7.4.4.8 1.1.8 2.2v3.3c0 .3.2.7.8.6A11.5 11.5 0 0 0 23.5 12C23.5 5.7 18.3.5 12 .5Z"/></svg> GitHub</a><a class="pill blue" href="#download">Скачать <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg></a><button class="menu" aria-controls="site-nav" aria-label="Открыть меню" aria-expanded="false"><svg viewBox="0 0 20 20"><path d="M2 6h16M2 14h16" stroke="currentColor" stroke-width="1.7"/></svg></button></div>
 </header>
 <section class="hero" data-enter>
 <h1>
@@ -1170,6 +1225,19 @@ footer .back { margin:0; font-size:15px; gap:6px; color:var(--ink); background:v
       <summary><time>21:00</time>Всё готово к утру?</summary>
       <p>Превратите сообщение в задачу, назначьте ответственного и добавьте список дел. А если нужно напомнить только себе, выберите время прямо у сообщения.</p>
     </details>
+  </div>
+</section>
+<section id="download" aria-labelledby="download-heading">
+  <div class="download-copy">
+    <h2 id="download-heading" tabindex="-1">Lemma на телефоне</h2>
+    <p>На iPhone скачайте Lemma из App Store. На Android вступите в закрытый тест. Для входа откройте приглашение команды.</p>
+    <div class="download-links">
+      <a class="pill blue" href="https://apps.apple.com/app/id6818282256" rel="noreferrer">Скачать на iPhone <svg aria-hidden="true" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><use href="#arrow"/></svg></a>
+      <a class="pill outline" href="/beta/">Бета-тест Android <svg aria-hidden="true" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><use href="#arrow"/></svg></a>
+    </div>
+  </div>
+  <div class="phone-preview" aria-hidden="true">
+    <img src="/beta/chats.png" width="1080" height="1920" loading="lazy" alt="">
   </div>
 </section>
 <section id="server-space" aria-labelledby="server-heading">

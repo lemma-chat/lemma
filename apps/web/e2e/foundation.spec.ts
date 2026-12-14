@@ -3700,6 +3700,9 @@ test("invitation handoff keeps the browser signed in and never forwards the toke
     const server = new URL(page.url()).origin;
     await expect(handoff).toContainText(user.organization_name);
     await expect(handoff).toContainText(server);
+    await expect(
+      handoff.getByRole("link", { name: "Скачать Lemma в App Store" }),
+    ).toHaveAttribute("href", "https://apps.apple.com/app/id6818282256");
     const open = handoff.getByRole("link", { name: "Открыть приложение" });
     await expect(open).toBeVisible();
     await expect(open).toHaveAttribute(

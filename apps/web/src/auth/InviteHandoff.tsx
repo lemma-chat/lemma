@@ -65,22 +65,17 @@ export function InviteHandoff({
         <Button variant="ghost" block onClick={onClose}>
           {t("stayInBrowser")}
         </Button>
-        {android ? (
-          <a href="https://lemma.chat/beta/" target="_blank" rel="noreferrer">
-            {t("installAndroid")}
-          </a>
-        ) : (
-          <p>
-            {t("installIOS")}{" "}
-            <a
-              href="https://apps.apple.com/app/id899247664"
-              target="_blank"
-              rel="noreferrer"
-            >
-              TestFlight
-            </a>
-          </p>
-        )}
+        <a
+          href={
+            android
+              ? "https://lemma.chat/beta/"
+              : "https://apps.apple.com/app/id6818282256"
+          }
+          target="_blank"
+          rel="noreferrer"
+        >
+          {t(android ? "installAndroid" : "installIOS")}
+        </a>
       </div>
     </Dialog>
   );

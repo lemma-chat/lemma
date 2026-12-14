@@ -2,9 +2,7 @@ import { devices, expect, test, type Page } from "@playwright/test";
 import { readFile } from "node:fs/promises";
 import { resolve } from "node:path";
 
-test("landing demo uses local conversations and the web composer", async ({
-  page,
-}) => {
+async function openLanding(page: Page) {
   const root = resolve("../../design/prototypes/lemma");
   const config = await readFile(
     "../../deploy/nginx/lemma-landing.conf",
@@ -18,9 +16,16 @@ test("landing demo uses local conversations and the web composer", async ({
   });
   await page.route("**/*", async (route) => {
     const url = route.request().url();
-    if (url === "https://lemma.test/" || url === "https://lemma.test/chat.js") {
+    const { origin, pathname } = new URL(url);
+    if (
+      origin === "https://lemma.test" &&
+      ["/", "/chat.js", "/beta/chats.png"].includes(pathname)
+    ) {
       return route.fulfill({
-        path: resolve(root, url.endsWith("/") ? "index.html" : "chat.js"),
+        path: resolve(
+          root,
+          pathname === "/" ? "index.html" : pathname.slice(1),
+        ),
         headers: { "Content-Security-Policy": csp },
       });
     }
@@ -29,6 +34,45 @@ test("landing demo uses local conversations and the web composer", async ({
   });
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto("https://lemma.test/");
+  return errors;
+}
+
+test("download card opens the iPhone listing and Android enrollment", async ({
+  page,
+}) => {
+  const errors = await openLanding(page);
+  const card = page.getByRole("region", { name: "Lemma на телефоне" });
+  const download = page.getByRole("link", { name: "Скачать", exact: true });
+  await expect(download).toBeInViewport();
+  await download.click();
+  await expect(card.getByRole("heading")).toBeInViewport();
+  const apple = card.getByRole("link", { name: "Скачать на iPhone" });
+  const android = card.getByRole("link", { name: "Бета-тест Android" });
+  await expect(apple).toHaveAttribute(
+    "href",
+    "https://apps.apple.com/app/id6818282256",
+  );
+  await expect(android).toHaveAttribute("href", "/beta/");
+  await expect(card.locator("img")).toHaveJSProperty("naturalWidth", 1080);
+  for (const width of [1440, 1024, 820, 768, 390, 320]) {
+    await page.setViewportSize({ width, height: 850 });
+    await expect(card).toBeVisible();
+    expect(
+      await card.evaluate(
+        (el) =>
+          [el, ...el.querySelectorAll("a, h2, p")].every(
+            (node) => node.scrollWidth <= node.clientWidth + 1,
+          ) && document.documentElement.scrollWidth <= innerWidth,
+      ),
+    ).toBe(true);
+  }
+  expect(errors).toEqual([]);
+});
+
+test("landing demo uses local conversations and the web composer", async ({
+  page,
+}) => {
+  const errors = await openLanding(page);
   const demo = page.frameLocator("#chat-frame");
   const field = demo.locator("textarea.composer__input");
   const log = demo.getByRole("log");

@@ -61,4 +61,20 @@ web_commit=$(docker inspect --format '{{index .Config.Labels "org.opencontainers
   exit 1
 }
 "${compose[@]}" ps --format 'table {{.Name}}\t{{.Status}}'
+# lemma.chat serves a static homepage separately from the workspace container.
+# Publish just the entry point, keeping the beta, legal and support pages intact.
+landing=/var/www/lemma-landing
+source_dir=design/prototypes/lemma
+if [[ -d "$landing" ]] && ! cmp -s "$source_dir/index.html" "$landing/index.html"; then
+  require_current_main
+  for asset in chat.js beta/chats.png beta/index.html; do
+    test -s "$landing/$asset" || { echo "Landing asset missing: $asset"; exit 1; }
+  done
+  echo "▶ updating lemma.chat homepage"
+  temp=$(mktemp "$landing/.index.XXXXXXXX")
+  trap 'rm -f "$temp"' EXIT
+  install -m 0644 "$source_dir/index.html" "$temp"
+  mv -f "$temp" "$landing/index.html"
+  trap - EXIT
+fi
 echo "✔ deployed $(git rev-parse --short HEAD)"
