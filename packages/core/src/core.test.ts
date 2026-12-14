@@ -972,6 +972,26 @@ describe("native session transport", () => {
     };
   }
 
+  it("never refreshes a session when probing a new workspace", async () => {
+    const fetch = vi.fn(async () => new Response("{}", { status: 401 }));
+    vi.stubGlobal("fetch", fetch);
+    const store = memoryStore("existing-session");
+    const api = new MessengerAPI("https://new.test", undefined, store);
+    const controller = new AbortController();
+    await expect(api.branding(controller.signal)).rejects.toMatchObject({
+      status: 401,
+    });
+    expect(fetch).toHaveBeenCalledTimes(1);
+    expect(fetch).toHaveBeenCalledWith(
+      "https://new.test/api/v1/branding",
+      expect.objectContaining({
+        credentials: "omit",
+        signal: controller.signal,
+      }),
+    );
+    expect(store.token).toBe("existing-session");
+  });
+
   it("keeps the refresh token in the store and sends it in the body", async () => {
     const requests: { url: string; init: RequestInit }[] = [];
     const responses = [

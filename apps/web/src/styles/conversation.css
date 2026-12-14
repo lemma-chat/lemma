@@ -1272,24 +1272,47 @@
   border-color: var(--coma-border);
 }
 
+.invite-handoff-dialog .ui-dialog__head h2 {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
 .invite-handoff {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  flex: none;
   gap: 12px;
-  font-size: 15px;
+  font-size: 1.07rem;
   line-height: 1.45;
+  overflow-wrap: anywhere;
 }
 .invite-handoff p {
   margin: 0;
 }
-.invite-handoff strong {
-  user-select: all;
-  overflow-wrap: anywhere;
+.invite-handoff__link {
+  display: grid;
+  gap: 10px;
+  padding: 12px;
+  border-radius: var(--coma-radius-md);
+  background: var(--coma-canvas);
 }
-.invite-handoff a {
+.invite-handoff strong {
+  -webkit-user-select: all;
+  user-select: all;
+}
+.invite-handoff__login {
+  text-align: center;
+  color: var(--coma-muted);
+}
+.invite-handoff a:not(.ui-button) {
   color: var(--coma-primary);
   text-decoration: underline;
 }
-.invite-handoff > button,
-.invite-handoff > a {
-  min-height: 44px;
+.invite-handoff .ui-button {
+  height: auto;
+  min-height: 46px;
+  padding-block: 10px;
+  white-space: normal;
+  text-align: center;
+  text-decoration: none;
+  font-size: inherit;
 }

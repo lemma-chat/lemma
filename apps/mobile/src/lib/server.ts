@@ -36,11 +36,25 @@ export function normalizeServerURL(input: string): string | null {
 
 export type ServerTarget = { serverURL: string; inviteToken?: string };
 
+// "server" is also a real screen in releases predating the handoff.
+// Accept the old "workspace" spelling, but never a redeemed invite or a login URL.
+export function parseWorkspaceLink(input: string): ServerTarget | null {
+  const match = /^coma:\/\/(?:server|workspace)\/?\?server=([^&?#]+)$/i.exec(
+    input.trim(),
+  );
+  if (!match) return null;
+  const raw = new URLSearchParams("server=" + match[1]).get("server") ?? "";
+  if (!/^https:\/\/[^/?#]+\/?$/i.test(raw)) return null;
+  const serverURL = normalizeServerURL(raw);
+  return serverURL ? { serverURL } : null;
+}
+
 /**
  * Accepts either an instance address or a full invitation link
  * (`https://chat.acme.ru/invite/<token>`), which carries both.
  */
 export function parseServerInput(input: string): ServerTarget | null {
+  if (/^coma:/i.test(input.trim())) return parseWorkspaceLink(input);
   const invite = /^(.*?)\/invite\/([A-Za-z0-9_-]+)\/?$/.exec(input.trim());
   if (invite) {
     const serverURL = normalizeServerURL(invite[1]!);

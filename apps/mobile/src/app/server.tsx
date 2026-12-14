@@ -13,12 +13,37 @@ export default function ServerScreen() {
   const { connect, phase } = useSession();
   const suggested = phase.kind === "server" ? phase.suggested : undefined;
   const [address, setAddress] = useState(suggested ?? "");
-  useEffect(() => {
-    if (suggested) setAddress(suggested);
-  }, [suggested]);
   const [invalid, setInvalid] = useState(false);
   const [unreachable, setUnreachable] = useState(false);
   const [pending, setPending] = useState(false);
+
+  useEffect(() => {
+    if (phase.kind !== "server" || !phase.suggested) return;
+    setAddress(phase.suggested);
+    setInvalid(false);
+    setUnreachable(false);
+    if (phase.confirmSwitch) return;
+
+    // A fresh install can go straight to the branded sign-in screen.
+    // Leave the address editable on failure and cancel superseded probes.
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 12000);
+    let active = true;
+    setPending(true);
+    void connect({ serverURL: phase.suggested }, controller.signal)
+      .catch(() => {
+        if (active) setUnreachable(true);
+      })
+      .finally(() => {
+        clearTimeout(timeout);
+        if (active) setPending(false);
+      });
+    return () => {
+      active = false;
+      clearTimeout(timeout);
+      controller.abort();
+    };
+  }, [phase, connect]);
 
   async function submit() {
     const target = parseServerInput(address);
@@ -49,7 +74,7 @@ export default function ServerScreen() {
         error={invalid ? t("serverInvalid") : undefined}
         autoCapitalize="none"
         autoCorrect={false}
-        autoFocus
+        autoFocus={!suggested}
         keyboardType="url"
         textContentType="URL"
         returnKeyType="go"

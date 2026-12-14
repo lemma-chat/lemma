@@ -24,7 +24,7 @@ import { cacheUser, cachedUser } from "@/messenger/cache";
 
 export type SessionPhase =
   | { kind: "loading" }
-  | { kind: "server"; suggested?: string }
+  | { kind: "server"; suggested?: string; confirmSwitch?: boolean }
   | { kind: "offline"; server: string }
   | { kind: "signed-out"; server: string; inviteToken?: string }
   | { kind: "signed-in"; server: string; user: User };
@@ -36,7 +36,7 @@ type SessionValue = {
   api: MessengerAPI | null;
   branding: PublicBranding | null;
   /** Checks that the address is a Lemma server and switches to it. */
-  connect(target: ServerTarget): Promise<void>;
+  connect(target: ServerTarget, signal?: AbortSignal): Promise<void>;
   authenticated(tokens: TokenResponse): Promise<void>;
   retry(): void;
   signOut(): Promise<void>;
@@ -112,22 +112,29 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       const server = await serverStorage.get();
       // Older releases could remember HTTP. Never send a refresh token there.
       if (!server || normalizeServerURL(server) !== server)
-        setPhase({ kind: "server" });
+        setPhase({ kind: "server", confirmSwitch: !!server });
       else await resume(server, createMessengerAPI(server));
     })();
   }, [resume]);
 
   const connect = useCallback(
-    async ({ serverURL, inviteToken }: ServerTarget) => {
+    async ({ serverURL, inviteToken }: ServerTarget, signal?: AbortSignal) => {
       const client = createMessengerAPI(serverURL);
       // The public branding endpoint doubles as a check that this is Lemma.
-      const value = await client.branding().catch(() => {
+      const value = await client.branding(signal).catch(() => {
         throw new ServerUnreachableError(serverURL);
       });
-      if ((await serverStorage.get()) !== serverURL) {
+      if (signal?.aborted) return;
+      if (!value || typeof value.workspace_name !== "string") {
+        throw new ServerUnreachableError(serverURL);
+      }
+      const previous = await serverStorage.get();
+      if (signal?.aborted) return;
+      if (previous !== serverURL) {
         await refreshTokenStore.save(null);
         await clearUserData();
       }
+      if (signal?.aborted) return;
       await serverStorage.set(serverURL);
       setAPI(client);
       setBranding(value);
@@ -149,7 +156,12 @@ export function SessionProvider({ children }: { children: ReactNode }) {
             !phase.inviteToken &&
             phase.server !== target.serverURL)
         )
-          setPhase({ kind: "server", suggested: target.serverURL });
+          setPhase({
+            kind: "server",
+            suggested: target.serverURL,
+            // Never replace a previously selected server without confirmation.
+            confirmSwitch: phase.kind === "signed-out" || phase.confirmSwitch,
+          });
         return;
       }
       void connect(target).catch(() => undefined);

@@ -991,8 +991,10 @@ export class MessengerAPI {
       { method: "DELETE" },
     );
   }
-  branding(): Promise<PublicBranding> {
-    return this.request("/api/v1/branding");
+  branding(signal?: AbortSignal): Promise<PublicBranding> {
+    // This public probe can target a new server. Never refresh a previous
+    // session in response to a 401 from that server.
+    return this.request("/api/v1/branding", { signal }, false);
   }
   async sessions(): Promise<Session[]> {
     return (await this.request<{ sessions: Session[] }>("/api/v1/sessions"))
