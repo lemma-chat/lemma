@@ -6,6 +6,7 @@ import {
   isOwnMessage,
   messageKey,
   messageMarks,
+  messageMetaPlacement,
 } from "./bubbles";
 import {
   messageMenu,
@@ -257,4 +258,46 @@ describe("mobile message shortcuts", () => {
     });
     expect(mobileMessageActions([])).toEqual({ primary: [], more: [] });
   });
+});
+
+describe("messageMetaPlacement", () => {
+  const text = {
+    hasReactions: false,
+    wide: false,
+    sizedByMedia: false,
+    hasProvenance: false,
+    photosOnly: false,
+    voiceOnly: false,
+  };
+
+  it("moves inline time to the reaction row only while reactions are present", () => {
+    expect(messageMetaPlacement(text)).toBe("inline");
+    expect(messageMetaPlacement({ ...text, hasReactions: true })).toBe(
+      "footer",
+    );
+  });
+
+  it.each([false, true])(
+    "keeps media time in one place (reactions: %s)",
+    (hasReactions) => {
+      const message = { ...text, hasReactions };
+      expect(messageMetaPlacement({ ...message, voiceOnly: true })).toBe(
+        "voice",
+      );
+      expect(
+        messageMetaPlacement({
+          ...message,
+          sizedByMedia: true,
+          photosOnly: true,
+        }),
+      ).toBe("photo");
+      expect(messageMetaPlacement({ ...message, sizedByMedia: true })).toBe(
+        "footer",
+      );
+      expect(messageMetaPlacement({ ...message, wide: true })).toBe("footer");
+      expect(messageMetaPlacement({ ...message, hasProvenance: true })).toBe(
+        "footer",
+      );
+    },
+  );
 });

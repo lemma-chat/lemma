@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
+  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -587,11 +588,13 @@ export function Composer({
   );
 }
 
+// Leave room for rounded Android corners inside the conversation's safe area.
+const edgePadding = Platform.OS === "android" ? spacing[3] : spacing[2];
 const styles = StyleSheet.create({
   wrap: {
-    paddingHorizontal: spacing[2],
+    paddingHorizontal: edgePadding,
     paddingTop: 6,
-    paddingBottom: spacing[2],
+    paddingBottom: edgePadding,
     gap: 6,
   },
   indented: { marginLeft: 48 },
