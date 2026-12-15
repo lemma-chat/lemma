@@ -25,6 +25,7 @@ import { Markdown } from "./Markdown";
 import { MessageBlocks } from "./MessageBlocks";
 import { MessageFiles } from "./MessageFiles";
 import { formatTime } from "./MessageRow";
+import { ReactionBar } from "./ReactionBar";
 import { useReactions } from "./reactions";
 import { RequestCard } from "@/requests/RequestCard";
 import { TaskCard } from "@/tasks/TaskCard";
@@ -154,38 +155,7 @@ export function ThreadRoot({
           )}
           {!deleted && <AgentWhy provenance={message.agent_provenance} />}
           {reactions.groups.length > 0 && !deleted && (
-            <View style={styles.reactions}>
-              {reactions.groups.map((group) => (
-                <Pressable
-                  key={group.emoji}
-                  accessibilityRole="button"
-                  accessibilityState={{ selected: group.own }}
-                  accessibilityLabel={t("reactionCount", group)}
-                  onPress={() =>
-                    void reactions.toggle(group.emoji).catch(() => undefined)
-                  }
-                  style={[
-                    styles.chip,
-                    {
-                      backgroundColor: group.own
-                        ? theme.primarySoft
-                        : theme.surfaceSelected,
-                    },
-                  ]}
-                >
-                  <Text size={13} allowFontScaling={false}>
-                    {group.emoji}
-                  </Text>
-                  <Text
-                    weight="semibold"
-                    size={12.5}
-                    tone={group.own ? "primary" : "default"}
-                  >
-                    {group.count}
-                  </Text>
-                </Pressable>
-              ))}
-            </View>
+            <ReactionBar reactions={reactions} />
           )}
         </Pressable>
       </ScrollView>
@@ -203,16 +173,4 @@ const styles = StyleSheet.create({
   head: { flexDirection: "row", alignItems: "center", gap: 9 },
   shrink: { flexShrink: 1 },
   italic: { fontStyle: "italic" },
-  reactions: { flexDirection: "row", flexWrap: "wrap", gap: 4, marginTop: 2 },
-  chip: {
-    minWidth: 48,
-    minHeight: 48,
-    justifyContent: "center",
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 4,
-    paddingHorizontal: 8,
-    paddingVertical: 2,
-    borderRadius: 11,
-  },
 });

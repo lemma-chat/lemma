@@ -101,3 +101,25 @@ export function messageMarks(facts: {
     ...(facts.saved ? (["star"] as const) : []),
   ];
 }
+
+/** Put the time in exactly one place. Reactions share the footer unless
+ * the photo or voice player already carries the time. */
+export function messageMetaPlacement(facts: {
+  photosOnly: boolean;
+  voiceOnly: boolean;
+  hasReactions: boolean;
+  wide: boolean;
+  sizedByMedia: boolean;
+  hasProvenance: boolean;
+}) {
+  if (facts.photosOnly) return "photo";
+  if (facts.voiceOnly) return "voice";
+  if (
+    facts.hasReactions ||
+    facts.wide ||
+    facts.sizedByMedia ||
+    facts.hasProvenance
+  )
+    return "footer";
+  return "inline";
+}

@@ -44,8 +44,14 @@ import { isVisualMedia } from "@/media/items";
 import { useMediaMaxWidth, useMediaMosaic } from "@/media/MediaMosaic";
 import { MessageBlocks } from "./MessageBlocks";
 import { AgentWhy } from "./AgentWhy";
+import { ReactionBar } from "./ReactionBar";
 import { useReactions } from "./reactions";
-import { bubbleCorners, messageMarks, type BubblePlacement } from "./bubbles";
+import {
+  bubbleCorners,
+  messageMarks,
+  messageMetaPlacement,
+  type BubblePlacement,
+} from "./bubbles";
 import { useThreadPreview } from "./useThreadPreview";
 import { replySwipeProps } from "./replySwipe";
 import { RequestCard } from "@/requests/RequestCard";
@@ -204,6 +210,7 @@ export function MessageBubble({
     author?.display_name ?? (own ? t("previewYou") : t("participant"));
   const agent = author?.type === "agent";
   const deleted = Boolean(message.deleted_at);
+  const hasReactions = !deleted && reactions.groups.length > 0;
   const time = formatTime(message.created_at, i18n.language);
   const actionable = !deleted && message.delivery !== "sending";
   // Unknown block versions fall back to the body; a card replaces its fallback text.
@@ -296,7 +303,7 @@ export function MessageBubble({
       ]
         .filter(Boolean)
         .join(", ")}
-      style={styles.meta}
+      style={[styles.meta, hasReactions && styles.reactionMeta]}
     >
       {marks.includes("pin") && <Pin size={12} color={muted} />}
       {marks.includes("star") && (
@@ -316,10 +323,14 @@ export function MessageBubble({
       {status?.icon}
     </View>
   );
-  // A bubble sized by its photos keeps the time on the last photo or
-  // under the caption, never in a line of its own above the media.
-  const inlineMeta =
-    !wide && !sizedByMedia && !message.agent_provenance && !voiceOnly;
+  const metaPlacement = messageMetaPlacement({
+    photosOnly,
+    voiceOnly,
+    hasReactions,
+    wide,
+    sizedByMedia,
+    hasProvenance: Boolean(message.agent_provenance),
+  });
   const photoTop =
     photosOnly &&
     !placement.showName &&
@@ -330,26 +341,27 @@ export function MessageBubble({
     !message.agent_provenance &&
     reactions.groups.length === 0 &&
     !hasThread;
-  const photoMeta = photosOnly ? (
-    <View
-      accessible
-      accessibilityLabel={[time, status?.label].filter(Boolean).join(", ")}
-      style={styles.photoMeta}
-    >
-      {marks.includes("pin") && <Pin size={12} color="#ffffff" />}
-      {marks.includes("star") && (
-        <Star size={12} color={theme.warning} fill={theme.warning} />
-      )}
-      <Text size={11} style={[styles.tabular, styles.photoMetaText]}>
-        {time}
-      </Text>
-      {own && (!message.delivery || message.delivery === "sent") ? (
-        <Receipt size={16} color="#ffffff" />
-      ) : (
-        status?.icon
-      )}
-    </View>
-  ) : null;
+  const photoMeta =
+    metaPlacement === "photo" ? (
+      <View
+        accessible
+        accessibilityLabel={[time, status?.label].filter(Boolean).join(", ")}
+        style={styles.photoMeta}
+      >
+        {marks.includes("pin") && <Pin size={12} color="#ffffff" />}
+        {marks.includes("star") && (
+          <Star size={12} color={theme.warning} fill={theme.warning} />
+        )}
+        <Text size={11} style={[styles.tabular, styles.photoMetaText]}>
+          {time}
+        </Text>
+        {own && (!message.delivery || message.delivery === "sent") ? (
+          <Receipt size={16} color="#ffffff" />
+        ) : (
+          status?.icon
+        )}
+      </View>
+    ) : null;
 
   let body: ReactNode = null;
   if (deleted)
@@ -473,7 +485,7 @@ export function MessageBubble({
       {request ? (
         <RequestCard message={message} part="header" preview={preview} />
       ) : null}
-      {inlineMeta ? (
+      {metaPlacement === "inline" ? (
         <View style={styles.textWithMeta}>
           {body ? <View style={styles.shrink}>{body}</View> : null}
           {meta}
@@ -519,62 +531,23 @@ export function MessageBubble({
               : undefined
           }
           overlay={photoMeta}
-          voiceMeta={voiceOnly ? meta : undefined}
+          voiceMeta={metaPlacement === "voice" ? meta : undefined}
           mosaic={images.length > 0 && !wide ? mosaic : undefined}
           onLongPress={preview ? undefined : openActions}
         />
       )}
       {!deleted && <AgentWhy provenance={message.agent_provenance} />}
-      {!inlineMeta && !photosOnly && !voiceOnly && (
+      {hasReactions ? (
+        <ReactionBar
+          reactions={reactions}
+          ownColors={ownColors}
+          onLongPress={openActions}
+        >
+          {metaPlacement === "footer" ? meta : null}
+        </ReactionBar>
+      ) : metaPlacement === "footer" ? (
         <View style={styles.metaEnd}>{meta}</View>
-      )}
-      {reactions.groups.length > 0 && !deleted && (
-        <View style={styles.reactions}>
-          {reactions.groups.map((group) => (
-            <Pressable
-              key={group.emoji}
-              accessibilityRole="button"
-              accessibilityState={{ selected: group.own }}
-              accessibilityLabel={t("reactionCount", group)}
-              onPress={() =>
-                void reactions.toggle(group.emoji).catch(() => undefined)
-              }
-              onLongPress={openActions}
-              style={[
-                styles.chip,
-                {
-                  backgroundColor: ownColors
-                    ? group.own
-                      ? theme.onOwn
-                      : theme.ownTrack
-                    : group.own
-                      ? theme.primarySoft
-                      : theme.surfaceSelected,
-                },
-              ]}
-            >
-              <Text size={13} allowFontScaling={false}>
-                {group.emoji}
-              </Text>
-              <Text
-                weight="semibold"
-                size={12.5}
-                style={{
-                  color: ownColors
-                    ? group.own
-                      ? theme.own
-                      : theme.onOwn
-                    : group.own
-                      ? theme.primary
-                      : theme.foreground,
-                }}
-              >
-                {group.count}
-              </Text>
-            </Pressable>
-          ))}
-        </View>
-      )}
+      ) : null}
       {hasThread && (
         <Pressable
           testID="thread-caption"
@@ -794,22 +767,11 @@ const styles = StyleSheet.create({
   },
   metaEnd: { flexDirection: "row" },
   tabular: { fontVariant: ["tabular-nums"] },
-  reactions: {
-    flexDirection: "row",
+  reactionMeta: {
+    maxWidth: "100%",
     flexWrap: "wrap",
-    gap: 4,
-    marginTop: 2,
-  },
-  chip: {
-    minWidth: 48,
-    minHeight: 48,
-    justifyContent: "center",
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 4,
-    paddingHorizontal: 8,
-    paddingVertical: 2,
-    borderRadius: 11,
+    justifyContent: "flex-end",
+    paddingVertical: 4,
   },
   thread: {
     flexDirection: "row",
