@@ -1,5 +1,6 @@
 import { Tabs } from "expo-router";
-import type { ColorValue } from "react-native";
+import { Platform, Text, type ColorValue } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import {
   Ellipsis,
   MessageCircle,
@@ -11,6 +12,7 @@ import {
 import { useTranslation } from "react-i18next";
 import { useStore } from "zustand";
 import { importantCounts, totalUnread } from "@comamessenger/core";
+import { spacing } from "@comamessenger/tokens";
 import { useTheme } from "@/lib/theme";
 import { useMessenger } from "@/messenger/MessengerProvider";
 import {
@@ -31,6 +33,16 @@ function tabIcon(Icon: LucideIcon) {
 export default function TabsLayout() {
   const { t } = useTranslation();
   const theme = useTheme();
+  const insets = useSafeAreaInsets();
+  // Extend the measured insets so the tab bar grows with the extra clearance.
+  const tabInsets =
+    Platform.OS === "android"
+      ? {
+          bottom: insets.bottom + spacing[1],
+          left: insets.left + spacing[1],
+          right: insets.right + spacing[1],
+        }
+      : undefined;
   const { store } = useMessenger();
   const unread = useStore(store, (state) =>
     totalUnread(state.unread, state.chats),
@@ -48,10 +60,33 @@ export default function TabsLayout() {
   useAgentLiveRefresh();
   return (
     <Tabs
+      safeAreaInsets={tabInsets}
       screenOptions={{
         headerShown: false,
         tabBarActiveTintColor: theme.primary,
         tabBarInactiveTintColor: theme.muted,
+        // The built-in badge has a fixed diameter. Scale the Android label
+        // independently and let longer translations fit their tab.
+        tabBarAllowFontScaling: Platform.OS === "android" ? false : undefined,
+        tabBarLabel:
+          Platform.OS === "android"
+            ? ({ children, color, position }) => (
+                <Text
+                  numberOfLines={1}
+                  adjustsFontSizeToFit
+                  maxFontSizeMultiplier={1.3}
+                  style={{
+                    fontFamily: fonts.medium,
+                    fontSize: 11,
+                    color,
+                    includeFontPadding: false,
+                    marginStart: position === "beside-icon" ? spacing[1] : 0,
+                  }}
+                >
+                  {children}
+                </Text>
+              )
+            : undefined,
         tabBarLabelStyle: { fontFamily: fonts.medium, fontSize: 11 },
         tabBarBadgeStyle: {
           backgroundColor: theme.danger,
