@@ -86,7 +86,7 @@ export function chatAvatarSource(chat: Chat): {
 }
 
 export function matchesFilter(
-  chat: Chat,
+  chat: Pick<Chat, "id" | "kind">,
   filter: ChatFilter,
   folderChatIDs: string[] | undefined,
 ) {
@@ -108,6 +108,9 @@ export type ChatPreviewLabels = {
   you: string;
   deleted: string;
   attachment: string;
+  joined?: string;
+  created?: string;
+  channelCreated?: string;
   /** "Voice message"; followed by the duration. Falls back to `attachment`. */
   voice?: string;
 };
@@ -119,7 +122,17 @@ export function chatPreview(
   labels: ChatPreviewLabels,
 ): { sender: string; text: string } {
   const last = chat.last_message;
-  if (!last) return { sender: "", text: chat.topic };
+  if (!last) {
+    const fallback =
+      chat.kind === "direct"
+        ? chat.direct_peer?.type === "user"
+          ? labels.joined
+          : undefined
+        : chat.kind === "channel"
+          ? labels.channelCreated
+          : labels.created;
+    return { sender: "", text: fallback ?? chat.topic };
+  }
   if (last.deleted) return { sender: "", text: labels.deleted };
   const text =
     last.voice_duration_ms != null

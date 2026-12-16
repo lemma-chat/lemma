@@ -47,7 +47,7 @@ export function FolderTabs({
   onEditFolder,
 }: {
   value: ChatListTab;
-  chats: Chat[];
+  chats: Pick<Chat, "id" | "kind">[];
   counts: Map<string, UnreadSnapshot["chats"][number]>;
   onChange(tab: ChatListTab): void;
   onNewFolder(): void;

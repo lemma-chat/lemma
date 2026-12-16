@@ -13,12 +13,18 @@ import { useInfiniteQuery } from "@tanstack/react-query";
 import { ChevronLeft, FileText, Search } from "lucide-react-native";
 import { useTranslation } from "react-i18next";
 import { useStore } from "zustand";
-import { formatListTime, type SearchResult } from "@comamessenger/core";
+import {
+  formatListTime,
+  matchesChatQuery,
+  type ChatListEntry,
+  type SearchResult,
+} from "@comamessenger/core";
 import { radius, spacing } from "@comamessenger/tokens";
 import { useMessenger } from "@/messenger/MessengerProvider";
 import { useSignedIn } from "@/session/SessionProvider";
 import { useTheme } from "@/lib/theme";
-import { chatTitle } from "@/chats/ChatRow";
+import { ChatRow, DirectoryChatRow, chatTitle } from "@/chats/ChatRow";
+import { useChatList } from "@/chats/useChatList";
 import {
   KnowledgeSearchGroup,
   useKnowledgeSearchGroup,
@@ -46,7 +52,7 @@ function Highlight({ text, query }: { text: string; query: string }) {
 export default function SearchScreen() {
   const { t, i18n } = useTranslation();
   const theme = useTheme();
-  const { api } = useSignedIn();
+  const { api, user } = useSignedIn();
   const { store } = useMessenger();
   const chats = useStore(store, (state) => state.chats);
   // Opened from a chat's info: results of that chat only.
@@ -85,6 +91,17 @@ export default function SearchScreen() {
     [search.data],
   );
 
+  const global = kind === "all" && !chatFilter;
+  const { rows, openDirectory } = useChatList(global);
+  const matches = useMemo(
+    () =>
+      global && query ? rows.filter((row) => matchesChatQuery(row, query)) : [],
+    [global, query, rows],
+  );
+  const combined = useMemo<(ChatListEntry | SearchResult)[]>(
+    () => [...matches, ...results],
+    [matches, results],
+  );
   function open(result: SearchResult) {
     router.push(
       result.thread_root_id
@@ -172,9 +189,11 @@ export default function SearchScreen() {
         })}
       </View>
       <FlatList
-        data={results}
+        data={combined}
         keyExtractor={(item) =>
-          `${item.kind}:${item.message_id}:${item.file_id ?? ""}`
+          "chat_id" in item
+            ? `${item.kind}:${item.message_id}:${item.file_id ?? ""}`
+            : item.id
         }
         keyboardDismissMode="on-drag"
         keyboardShouldPersistTaps="handled"
@@ -186,6 +205,19 @@ export default function SearchScreen() {
             void search.fetchNextPage();
         }}
         renderItem={({ item }) => {
+          if ("directory" in item)
+            return <DirectoryChatRow row={item} onOpen={openDirectory} />;
+          if (!("chat_id" in item))
+            return (
+              <ChatRow
+                chat={item}
+                ownID={user.id}
+                unreadCount={0}
+                mentionCount={0}
+                pinned={false}
+                onOpen={(id) => router.push(`/chat/${id}`)}
+              />
+            );
           const chat = chats[item.chat_id];
           return (
             <Pressable

@@ -1,3 +1,4 @@
+import { shouldOfferBrowserPush } from "../lib/browserPush";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import {
@@ -20,6 +21,7 @@ import {
   createUnreadRefresher,
   restoreSnapshot,
   parseTaskEvent,
+  refreshesDirectory,
   refreshesUnread,
   syncDeviceTimezone,
   type Chat,
@@ -108,6 +110,7 @@ export function useMessengerSession({
   }, [queryClient, user.id]);
   const [folders, setFolders] = useState<ChatFolder[]>([]);
   const [pinnedChatIDs, setPinnedChatIDs] = useState<string[]>([]);
+  const [offerPush, setOfferPush] = useState(false);
   const [snoozedUntil, setSnoozedUntil] = useState<string | null>(null);
   const [chatLoading, setChatLoading] = useState(true);
   const [chatError, setChatError] = useState("");
@@ -219,18 +222,18 @@ export function useMessengerSession({
             mention: true,
           }
         : {
-        id,
-        title,
-        body,
-        url:
-          event.chat_id && threadRoot
-            ? `/chat/${event.chat_id}/thread/${threadRoot}`
-            : event.chat_id
-              ? `/chat/${event.chat_id}`
-              : "/members",
-        avatarName: contextName,
-        avatarSeed: chat?.avatar_seed || chat?.id || user.org_id,
-        mention: mentioned,
+            id,
+            title,
+            body,
+            url:
+              event.chat_id && threadRoot
+                ? `/chat/${event.chat_id}/thread/${threadRoot}`
+                : event.chat_id
+                  ? `/chat/${event.chat_id}`
+                  : "/members",
+            avatarName: contextName,
+            avatarSeed: chat?.avatar_seed || chat?.id || user.org_id,
+            mention: mentioned,
           };
       setInAppNotifications((current) => [
         ...current.filter((item) => item.id !== id).slice(-2),
@@ -290,10 +293,15 @@ export function useMessengerSession({
             const previousTask =
               event.type === "task.updated" &&
               typeof event.data.message_id === "string"
-                ? (store.getState().taskOf(event.data.message_id) ??
-                  undefined)
+                ? (store.getState().taskOf(event.data.message_id) ?? undefined)
                 : undefined;
             const applied = store.getState().apply(event);
+            if (applied && refreshesDirectory(event)) {
+              void queryClient.invalidateQueries({
+                queryKey: ["chat-directory"],
+              });
+              void queryClient.invalidateQueries({ queryKey: ["actors"] });
+            }
             if (
               refreshesUnread(
                 event,
@@ -311,7 +319,8 @@ export function useMessengerSession({
               document.visibilityState === "visible" &&
               taskNotified.data.chat_id !== store.getState().activeChatID
             ) {
-              const taskChat = store.getState().chats[taskNotified.data.chat_id];
+              const taskChat =
+                store.getState().chats[taskNotified.data.chat_id];
               if (
                 taskNoticeAllowed(
                   taskNotified.data.kind,
@@ -354,9 +363,10 @@ export function useMessengerSession({
                     pollNotified.kind,
                     store
                       .getState()
-                      .messages[pollNotified.chat_id]?.find(
-                        (item) => item.id === pollNotified.message_id,
-                      )?.poll?.question ?? null,
+                      .messages[
+                        pollNotified.chat_id
+                      ]?.find((item) => item.id === pollNotified.message_id)
+                      ?.poll?.question ?? null,
                     pollChat?.display_name || user.organization_name,
                   ),
                   url: `/chat/${pollNotified.chat_id}?message=${pollNotified.message_id}`,
@@ -364,8 +374,11 @@ export function useMessengerSession({
             }
             // Requests and reminders: private lists and the reader's own
             // reminders, which only reach the owner's devices.
-            applyAwayEvent(queryClient, user.id, event, () =>
-              void api.me().then(onUserUpdated),
+            applyAwayEvent(
+              queryClient,
+              user.id,
+              event,
+              () => void api.me().then(onUserUpdated),
             );
             if (applyWorkplaceEvent(queryClient, user.id, event))
               return applied || event.type.startsWith("reminder.");
@@ -412,7 +425,9 @@ export function useMessengerSession({
                 playNotificationSound();
             }
             if (event.type.startsWith("reaction."))
-              void queryClient.invalidateQueries({queryKey:["message-reactions",event.subject_id]});
+              void queryClient.invalidateQueries({
+                queryKey: ["message-reactions", event.subject_id],
+              });
             const profileEvent =
               event.type === "actor.status.updated" ||
               event.type === "actor.avatar.updated";
@@ -444,6 +459,10 @@ export function useMessengerSession({
             invalidateWorkplace(queryClient, user.id);
             void queryClient.invalidateQueries({ queryKey: ["away", user.id] });
             void queryClient.invalidateQueries({ queryKey: orgKeys.all });
+            void queryClient.invalidateQueries({
+              queryKey: ["chat-directory"],
+            });
+            void queryClient.invalidateQueries({ queryKey: ["actors"] });
             await reload(watermark);
           },
           peerRead: store.getState().applyPeerRead,
@@ -456,7 +475,9 @@ export function useMessengerSession({
                 String(frame.actor_id),
                 Boolean(frame.active),
                 {
-                  action: isTypingAction(frame.action) ? frame.action : "typing",
+                  action: isTypingAction(frame.action)
+                    ? frame.action
+                    : "typing",
                   expiresAt: String(frame.expires_at ?? ""),
                   threadRootID: frame.thread_root_id
                     ? String(frame.thread_root_id)
@@ -572,11 +593,16 @@ export function useMessengerSession({
       notificationPreferences.current = preferences;
       setSnoozedUntil(preferences.snoozed_until);
     };
-    const refreshPreferences = () =>
-      void api.preferences().then((preferences) => {
-        notificationPreferences.current = preferences;
-        setSnoozedUntil(preferences.snoozed_until);
-      });
+    const refreshPreferences = () => {
+      setOfferPush(false);
+      void api
+        .preferences()
+        .then((preferences) => {
+          notificationPreferences.current = preferences;
+          setSnoozedUntil(preferences.snoozed_until);
+        })
+        .catch(() => undefined);
+    };
     window.addEventListener("coma-preferences-updated", updatePreferences);
     window.addEventListener("coma-notifications-changed", refreshPreferences);
     return () => {
@@ -602,7 +628,15 @@ export function useMessengerSession({
   useEffect(() => {
     void reload();
     void refreshDrafts(api).catch(() => undefined);
-    void Promise.all([api.preferences(), api.chatFolders(), api.pinnedChats()])
+    let active = true;
+    const preferencesRequest = api.preferences();
+    void preferencesRequest
+      .then((prefs) => shouldOfferBrowserPush(api, prefs.push_enabled))
+      .then((offer) => {
+        if (active) setOfferPush(offer);
+      })
+      .catch(() => undefined);
+    void Promise.all([preferencesRequest, api.chatFolders(), api.pinnedChats()])
       .then(([preferences, chatFolders, pinnedChats]) => {
         notificationPreferences.current = preferences;
         setTheme(preferences.theme);
@@ -615,6 +649,7 @@ export function useMessengerSession({
     coordinator.start();
     void outbox.flush();
     return () => {
+      active = false;
       coordinator.stop();
       if (reloadTimer.current !== null)
         window.clearTimeout(reloadTimer.current);
@@ -716,6 +751,8 @@ export function useMessengerSession({
     saveFolders,
     pinnedChatIDs,
     togglePinnedChat,
+    offerPush,
+    dismissPushOffer: () => setOfferPush(false),
     snoozedUntil,
     updateSnooze,
     inAppNotifications,

@@ -34,7 +34,7 @@ func TestDeactivationUpdatesTheOrgStructure(t *testing.T) {
 	}
 	deactivated, active := "deactivated", "active"
 
-	// The colleague administrator has no assignment: no event.
+	// No assignment: only the chat directory changes, not org structure.
 	events := orgUpdatedEvents(t, f)
 	if _, err := f.service.UpdateMember(ctx, f.owner, f.colleague.ActorID, UpdateMemberInput{Status: &deactivated}); err != nil {
 		t.Fatal(err)
@@ -42,6 +42,15 @@ func TestDeactivationUpdatesTheOrgStructure(t *testing.T) {
 	if got := orgUpdatedEvents(t, f); got != events {
 		t.Fatalf("org.updated without assignment: %d -> %d", events, got)
 	}
+
+	var kind string
+	if len(woken) != 1 {
+		t.Fatalf("expected one directory refresh, got %v", woken)
+	}
+	if err := pool.QueryRow(ctx, `SELECT type FROM events WHERE org_id=$1 AND seq=$2`, f.owner.OrgID, woken[0]).Scan(&kind); err != nil || kind != "directory.updated" {
+		t.Fatalf("unexpected refresh: %s %v", kind, err)
+	}
+	woken = nil
 
 	// The lead and member of the department: one event each way.
 	if _, err := f.service.UpdateMember(ctx, f.admin, f.memberID, UpdateMemberInput{Status: &deactivated}); err != nil {

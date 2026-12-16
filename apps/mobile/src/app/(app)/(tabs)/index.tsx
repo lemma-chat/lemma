@@ -26,7 +26,8 @@ import { useMessenger } from "@/messenger/MessengerProvider";
 import { useSignedIn } from "@/session/SessionProvider";
 import { useTheme } from "@/lib/theme";
 import { ChatActionsSheet } from "@/chats/ChatActionsSheet";
-import { ChatRow } from "@/chats/ChatRow";
+import { ChatRow, DirectoryChatRow } from "@/chats/ChatRow";
+import { useChatList } from "@/chats/useChatList";
 import { FolderSheet } from "@/chats/FolderSheet";
 import { FolderTabs } from "@/chats/FolderTabs";
 import { useChatDrafts } from "@/chats/useChatDrafts";
@@ -59,7 +60,13 @@ export default function ChatsScreen() {
   } = useMessenger();
   const peerReads = useStore(store, (state) => state.peerReads);
   const connectionNotice = useConnectionNotice();
-  const chatMap = useStore(store, (state) => state.chats);
+  const {
+    rows: allChats,
+    refetch,
+    isPending,
+    isError,
+    openDirectory,
+  } = useChatList();
   const unread = useStore(store, (state) => state.unread);
   const presence = useStore(store, (state) => state.presence);
   const drafts = useChatDrafts();
@@ -70,7 +77,6 @@ export default function ChatsScreen() {
 
   const tab = resolveTab(selectedTab, folders);
   const counts = useMemo(() => unreadByChat(unread), [unread]);
-  const allChats = useMemo(() => Object.values(chatMap), [chatMap]);
   const chats = useMemo(
     () =>
       sortChats(
@@ -87,40 +93,41 @@ export default function ChatsScreen() {
   );
   const refresh = useCallback(async () => {
     setRefreshing(true);
-    await reload();
+    await Promise.all([reload(), refetch()]);
     setRefreshing(false);
-  }, [reload]);
+  }, [reload, refetch]);
 
   const activeFolder = folderOfTab(tab, folders);
-  const empty = chatLoading ? (
-    <ActivityIndicator style={styles.loader} color={theme.muted} />
-  ) : chatError ? (
-    <View style={styles.state}>
-      <Notice
-        title={t("chatsLoadFailed")}
-        hint={chatError}
-        actionLabel={t("retry")}
-        onAction={() => void reload()}
-      />
-    </View>
-  ) : (
-    <View style={styles.state}>
-      <Text weight="semibold" size={17} style={styles.center}>
-        {tab === "all"
-          ? t("noChats")
-          : tab === "unread"
-            ? t("unreadEmpty")
-            : activeFolder
-              ? t("folderEmpty")
-              : t("noChatsFound")}
-      </Text>
-      {(tab === "all" || activeFolder) && (
-        <Text tone="muted" size={15} style={styles.center}>
-          {tab === "all" ? t("noChatsHint") : t("folderEmptyHint")}
+  const empty =
+    chatLoading || isPending ? (
+      <ActivityIndicator style={styles.loader} color={theme.muted} />
+    ) : chatError || isError ? (
+      <View style={styles.state}>
+        <Notice
+          title={t("chatsLoadFailed")}
+          hint={chatError}
+          actionLabel={t("retry")}
+          onAction={() => void refresh()}
+        />
+      </View>
+    ) : (
+      <View style={styles.state}>
+        <Text weight="semibold" size={17} style={styles.center}>
+          {tab === "all"
+            ? t("noChats")
+            : tab === "unread"
+              ? t("unreadEmpty")
+              : activeFolder
+                ? t("folderEmpty")
+                : t("noChatsFound")}
         </Text>
-      )}
-    </View>
-  );
+        {(tab === "all" || activeFolder) && (
+          <Text tone="muted" size={15} style={styles.center}>
+            {tab === "all" ? t("noChatsHint") : t("folderEmptyHint")}
+          </Text>
+        )}
+      </View>
+    );
 
   return (
     <View style={[styles.screen, { backgroundColor: theme.surface }]}>
@@ -170,6 +177,8 @@ export default function ChatsScreen() {
         data={chats}
         keyExtractor={(chat) => chat.id}
         renderItem={({ item, index }) => {
+          if ("directory" in item)
+            return <DirectoryChatRow row={item} onOpen={openDirectory} />;
           const count = counts.get(item.id);
           return (
             <RowBoundary kind="chat" resetKey={item}>

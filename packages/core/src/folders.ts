@@ -68,7 +68,7 @@ export function resolveTab(
 }
 
 export function matchesTab(
-  chat: Chat,
+  chat: Pick<Chat, "id" | "kind">,
   tab: ChatListTab,
   folders: ChatFolder[],
   counts: Map<string, ChatUnread>,
@@ -81,7 +81,7 @@ export function matchesTab(
 
 /** Unread messages in the chats of a tab; the sum the tab shows. */
 export function tabUnreadCount(
-  chats: Chat[],
+  chats: Pick<Chat, "id" | "kind">[],
   tab: ChatListTab,
   folders: ChatFolder[],
   counts: Map<string, ChatUnread>,
@@ -105,7 +105,9 @@ export function totalUnread(
 }
 
 /** Pinned chats first in the order they were pinned, then by last activity. */
-export function sortChats(chats: Chat[], pinnedChatIDs: string[]): Chat[] {
+export function sortChats<
+  T extends Pick<Chat, "id" | "created_at" | "last_message_at">,
+>(chats: T[], pinnedChatIDs: string[]): T[] {
   const pinned = new Map(pinnedChatIDs.map((id, index) => [id, index]));
   return [...chats].sort((left, right) => {
     const leftPin = pinned.get(left.id) ?? Infinity;

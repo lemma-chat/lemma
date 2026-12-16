@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/comamessenger/comamessenger/core/internal/directory"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -1026,10 +1027,10 @@ func (r *Repository) MarkInvitationEmailSent(ctx context.Context, orgID, invitat
 	return err
 }
 
-func (r *Repository) AcceptInvitation(ctx context.Context, acceptance InvitationAcceptance, now time.Time) (User, error) {
+func (r *Repository) AcceptInvitation(ctx context.Context, acceptance InvitationAcceptance, now time.Time) (User, int64, error) {
 	tx, err := r.pool.BeginTx(ctx, pgx.TxOptions{IsoLevel: pgx.Serializable})
 	if err != nil {
-		return User{}, fmt.Errorf("begin invitation acceptance: %w", err)
+		return User{}, 0, fmt.Errorf("begin invitation acceptance: %w", err)
 	}
 	defer tx.Rollback(ctx)
 	var invitationID, orgID, organizationName, email, role, defaultTimezone string
@@ -1042,10 +1043,10 @@ func (r *Repository) AcceptInvitation(ctx context.Context, acceptance Invitation
 		WHERE i.token_hash = $1 FOR UPDATE OF i`, acceptance.TokenHash).Scan(
 		&invitationID, &orgID, &organizationName, &email, &role, &expiresAt, &acceptedAt, &revokedAt, &defaultTimezone)
 	if errors.Is(err, pgx.ErrNoRows) || acceptedAt != nil || revokedAt != nil || !expiresAt.After(now) {
-		return User{}, ErrInvitationInvalid
+		return User{}, 0, ErrInvitationInvalid
 	}
 	if err != nil {
-		return User{}, fmt.Errorf("find invitation: %w", err)
+		return User{}, 0, fmt.Errorf("find invitation: %w", err)
 	}
 	if acceptance.Timezone == "" {
 		acceptance.Timezone = defaultTimezone
@@ -1055,53 +1056,57 @@ func (r *Repository) AcceptInvitation(ctx context.Context, acceptance Invitation
 		VALUES ($1, $2, 'user', $3, $4, $5, $6)`,
 		acceptance.ActorID, orgID, role, acceptance.DisplayName, acceptance.Handle, acceptance.Timezone)
 	if isUniqueViolation(err) {
-		return User{}, ErrHandleTaken
+		return User{}, 0, ErrHandleTaken
 	}
 	if err != nil {
-		return User{}, fmt.Errorf("insert invited actor: %w", err)
+		return User{}, 0, fmt.Errorf("insert invited actor: %w", err)
 	}
 	_, err = tx.Exec(ctx, `
 		INSERT INTO users (actor_id, org_id, email, password_hash, email_verified_at)
 		VALUES ($1, $2, $3, $4, now())`, acceptance.ActorID, orgID, email, acceptance.PasswordHash)
 	if isUniqueViolation(err) {
-		return User{}, ErrInvitationInvalid
+		return User{}, 0, ErrInvitationInvalid
 	}
 	if err != nil {
-		return User{}, fmt.Errorf("insert invited user: %w", err)
+		return User{}, 0, fmt.Errorf("insert invited user: %w", err)
 	}
 	var granted []permission.Code
 	if role == "admin" {
 		// Administrators manage the knowledge base by default; the owner may revoke it.
 		granted = []permission.Code{permission.KnowledgeManage}
 		if _, err := tx.Exec(ctx, `INSERT INTO actor_permissions(org_id,actor_id,permission) VALUES($1,$2,$3)`, orgID, acceptance.ActorID, string(permission.KnowledgeManage)); err != nil {
-			return User{}, fmt.Errorf("grant default administrator permissions: %w", err)
+			return User{}, 0, fmt.Errorf("grant default administrator permissions: %w", err)
 		}
 	}
 	if err := insertSession(ctx, tx, orgID, acceptance.ActorID, NewSession{
 		ID: acceptance.SessionID, FamilyID: acceptance.FamilyID, RefreshHash: acceptance.RefreshHash,
 		ExpiresAt: acceptance.SessionExpires, Device: acceptance.Device,
 	}); err != nil {
-		return User{}, err
+		return User{}, 0, err
 	}
 	command, err := tx.Exec(ctx, `
 		UPDATE invitations SET accepted_at = $2, accepted_by = $3
 		WHERE id = $1 AND accepted_at IS NULL AND revoked_at IS NULL`, invitationID, now, acceptance.ActorID)
 	if err != nil || command.RowsAffected() != 1 {
-		return User{}, ErrInvitationInvalid
+		return User{}, 0, ErrInvitationInvalid
 	}
 	_, err = tx.Exec(ctx, `
 		INSERT INTO audit_log (id, org_id, actor_id, action, target_type, target_id)
 		VALUES ($1, $2, $3, 'invitation.accept', 'invitation', $4)`,
 		acceptance.AuditID, orgID, acceptance.ActorID, invitationID)
 	if err != nil {
-		return User{}, fmt.Errorf("audit invitation acceptance: %w", err)
+		return User{}, 0, fmt.Errorf("audit invitation acceptance: %w", err)
+	}
+	seq, err := directory.Changed(ctx, tx, orgID)
+	if err != nil {
+		return User{}, 0, err
 	}
 	if err := tx.Commit(ctx); err != nil {
-		return User{}, fmt.Errorf("commit invitation acceptance: %w", err)
+		return User{}, 0, fmt.Errorf("commit invitation acceptance: %w", err)
 	}
 	return User{ActorID: acceptance.ActorID, OrgID: orgID, OrganizationName: organizationName, OrgRole: role, Email: email,
 		DisplayName: acceptance.DisplayName, Handle: acceptance.Handle, Timezone: acceptance.Timezone,
-		Status: "active", Permissions: permission.Effective(role, granted), CreatedAt: now}, nil
+		Status: "active", Permissions: permission.Effective(role, granted), CreatedAt: now}, seq, nil
 }
 
 type permissionQueryRower interface {

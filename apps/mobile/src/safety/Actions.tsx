@@ -1,3 +1,4 @@
+import { useQueryClient } from "@tanstack/react-query";
 import { Alert } from "react-native";
 import { useTranslation } from "react-i18next";
 import { useSignedIn } from "@/session/SessionProvider";
@@ -8,6 +9,7 @@ import { useSafety } from "./SafetyGate";
 export function useSafetyActions() {
   const { t } = useTranslation();
   const { api } = useSignedIn();
+  const queries = useQueryClient();
   const { state, refresh } = useSafety();
   const blocked = (id: string) => state.blocked.some((p) => p.id === id);
   function report(target_id: string, message_id?: string) {
@@ -46,6 +48,7 @@ export function useSafetyActions() {
     async function commit() {
       try {
         await api.blockActor(id, next);
+        void queries.invalidateQueries({ queryKey: ["chat-directory"] });
         await refresh();
       } catch (error) {
         Alert.alert(messageOf(error));

@@ -3,6 +3,7 @@ import type { components } from "@comamessenger/protocol";
 export type User = components["schemas"]["User"];
 export type Permission = components["schemas"]["Permission"];
 export type Chat = components["schemas"]["Chat"];
+export type DirectoryPerson = components["schemas"]["DirectoryPerson"];
 export type DirectoryChat = components["schemas"]["DirectoryChat"];
 export type ChatMember = components["schemas"]["ChatMember"];
 export type Message = components["schemas"]["Message"];

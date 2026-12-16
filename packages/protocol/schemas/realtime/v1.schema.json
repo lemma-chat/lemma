@@ -61,6 +61,7 @@
         "reminder.updated",
         "reminder.deleted",
         "reminder.fired",
+        "directory.updated",
         "org.updated",
         "task.updated",
         "task.notified",

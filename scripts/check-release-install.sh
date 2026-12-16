@@ -13,6 +13,9 @@ set -euo pipefail
 
 bundle=$(cd "$(dirname "${1:?usage: $0 <coma-deploy-*.tar.gz>}")" && pwd)/$(basename "$1")
 port=${COMA_CHECK_PORT:-18088}
+# The localhost check uses HTTP only. Let Docker assign loopback ports for
+# Caddy's unused HTTPS bindings on both the initial and restored installations.
+export HTTPS_PORT=127.0.0.1:0
 project=${COMA_CHECK_PROJECT:-coma-release-check}
 work=$(mktemp -d "${TMPDIR:-/tmp}/coma-release-check.XXXXXX")
 api="http://localhost:$port"

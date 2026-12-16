@@ -8,6 +8,13 @@
   border-inline-end: 1px solid var(--coma-border);
   background: var(--coma-sidebar);
 }
+.chat-list__push {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 4px 12px;
+  border-bottom: 1px solid var(--coma-border);
+}
 .chat-list__head {
   display: grid;
   flex: none;
@@ -180,6 +187,13 @@
   flex: none;
   color: var(--coma-faint);
 }
+.chat-row__join {
+  flex: none;
+  color: var(--coma-primary);
+  font-size: 12px;
+  font-weight: 500;
+}
+
 .chat-row__time {
   flex: none;
   color: var(--coma-muted);

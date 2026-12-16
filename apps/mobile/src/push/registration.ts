@@ -42,13 +42,18 @@ async function relayHandle(
   return ((await created.json()) as { handle: string }).handle;
 }
 
+type RegistrationOptions = {
+  prompt: boolean;
+  config?: Awaited<ReturnType<MessengerAPI["pushConfig"]>>;
+};
+
 /**
  * Registers this phone for push with the relay and the instance. Runs only
  * when the instance sends through the same relay this build was made for.
  */
 export function registerForPush(
   api: MessengerAPI,
-  options: { prompt: boolean },
+  options: RegistrationOptions,
 ): Promise<PushAvailability> {
   // One registration at a time. Reading the platform token can itself fire the
   // token listener, and overlapping runs each asked the relay for a new handle
@@ -64,24 +69,32 @@ const inFlight = new Map<MessengerAPI, Promise<PushAvailability>>();
 /** Platform token each signed-in session has already registered. */
 const registered = new WeakMap<MessengerAPI, string>();
 
+export function supportsMobilePush(relayURL: string) {
+  return (
+    (Platform.OS !== "ios" || Device.isDevice) &&
+    !!pushRelayURL &&
+    (relayURL ?? "").replace(/\/+$/, "") === pushRelayURL
+  );
+}
+
 async function register(
   api: MessengerAPI,
-  options: { prompt: boolean },
+  options: RegistrationOptions,
 ): Promise<PushAvailability> {
   // The iOS Simulator has no APNs token; an Android emulator with Google Play
   // services gets a real FCM token, so it registers like a phone (and one
   // without Play services fails below, which callers treat as «off»).
   if ((Platform.OS === "ios" && !Device.isDevice) || !pushRelayURL)
     return "unsupported";
-  const config = await api.pushConfig();
-  if ((config.mobile_relay_url ?? "").replace(/\/+$/, "") !== pushRelayURL)
-    return "unsupported";
+  const config = options.config ?? (await api.pushConfig());
+  if (!supportsMobilePush(config.mobile_relay_url)) return "unsupported";
+  // Create channels before asking for Android notification permission.
+  if (Platform.OS === "android") await ensureMessageChannels();
   let permission = await Notifications.getPermissionsAsync();
   if (!permission.granted && options.prompt && permission.canAskAgain)
     permission = await Notifications.requestPermissionsAsync();
   if (!permission.granted) return "denied";
 
-  if (Platform.OS === "android") await ensureMessageChannels();
   const platform = Platform.OS === "ios" ? "ios" : "android";
   const token = (await Notifications.getDevicePushTokenAsync()).data as string;
   // The same token for the same session is already registered; only a rotated

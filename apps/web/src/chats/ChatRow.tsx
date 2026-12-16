@@ -24,6 +24,9 @@ export function chatPreview(
   t: (key: string) => string,
 ): { sender: string; text: string } {
   return corePreview(chat, ownID, {
+    joined: t("previewJoined"),
+    created: t("previewCreated"),
+    channelCreated: t("previewChannelCreated"),
     you: t("previewYou"),
     deleted: t("previewDeleted"),
     attachment: t("previewAttachment"),

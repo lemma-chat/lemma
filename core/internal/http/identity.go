@@ -952,7 +952,16 @@ func (h *identityHandlers) discoverChats(w standardhttp.ResponseWriter, r *stand
 		h.internalError(w, r, err)
 		return
 	}
-	writeJSON(h.logger, w, standardhttp.StatusOK, map[string]any{"chats": result})
+	response := map[string]any{"chats": result}
+	if r.URL.Query().Get("include_people") == "true" {
+		people, err := h.chats.DiscoverPeople(r.Context(), authFromContext(r.Context()).User)
+		if err != nil {
+			h.internalError(w, r, err)
+			return
+		}
+		response["people"] = people
+	}
+	writeJSON(h.logger, w, standardhttp.StatusOK, response)
 }
 
 func (h *identityHandlers) updateChat(w standardhttp.ResponseWriter, r *standardhttp.Request) {
