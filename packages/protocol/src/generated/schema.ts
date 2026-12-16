@@ -1146,6 +1146,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
+        /** @description Refresh on directory.updated, an organization-wide event with empty data and no chat or actor ID. Discovery does not join chats or subscribe to messages. */
         get: operations["discoverChats"];
         put?: never;
         post?: never;
@@ -3874,7 +3875,7 @@ export interface components {
             parts?: components["schemas"]["CompletedFilePart"][];
         };
         /** @enum {string} */
-        DurableEventTypeV1: "message.created" | "message.updated" | "message.deleted" | "message.pinned" | "message.unpinned" | "message.saved" | "message.unsaved" | "reaction.added" | "reaction.removed" | "thread.followed" | "thread.unfollowed" | "read.marked" | "draft.updated" | "draft.deleted" | "chat.created" | "chat.updated" | "chat.archived" | "member.joined" | "member.updated" | "member.removed" | "actor.status.updated" | "actor.avatar.updated" | "scheduled_message.created" | "scheduled_message.updated" | "scheduled_message.deleted" | "scheduled_message.sent" | "scheduled_message.failed" | "request.assigned" | "request.updated" | "request.tally.updated" | "request.answer.updated" | "request.reminded" | "request.auto_reminded" | "reminder.created" | "reminder.updated" | "reminder.deleted" | "reminder.fired" | "org.updated" | "task.updated" | "task.notified" | "poll.updated" | "poll.vote.updated" | "poll.notified" | "actor.away.updated" | "away.substitute.assigned" | "away.substitute.removed";
+        DurableEventTypeV1: "message.created" | "message.updated" | "message.deleted" | "message.pinned" | "message.unpinned" | "message.saved" | "message.unsaved" | "reaction.added" | "reaction.removed" | "thread.followed" | "thread.unfollowed" | "read.marked" | "draft.updated" | "draft.deleted" | "chat.created" | "chat.updated" | "chat.archived" | "member.joined" | "member.updated" | "member.removed" | "actor.status.updated" | "actor.avatar.updated" | "scheduled_message.created" | "scheduled_message.updated" | "scheduled_message.deleted" | "scheduled_message.sent" | "scheduled_message.failed" | "request.assigned" | "request.updated" | "request.tally.updated" | "request.answer.updated" | "request.reminded" | "request.auto_reminded" | "reminder.created" | "reminder.updated" | "reminder.deleted" | "reminder.fired" | "directory.updated" | "org.updated" | "task.updated" | "task.notified" | "poll.updated" | "poll.vote.updated" | "poll.notified" | "actor.away.updated" | "away.substitute.assigned" | "away.substitute.removed";
         /**
          * Format: int32
          * @enum {integer}
@@ -6016,6 +6017,16 @@ export interface components {
             /** @enum {string} */
             visibility?: "private" | "public";
         };
+        DirectoryPerson: {
+            /** Format: uuid */
+            actor_id: string;
+            display_name: string;
+            handle: string;
+            /** Format: int64 */
+            avatar_version: number;
+            /** Format: date-time */
+            joined_at: string;
+        };
         DirectoryChat: {
             /** Format: uuid */
             id: string;
@@ -6025,6 +6036,8 @@ export interface components {
             topic: string;
             /** Format: date-time */
             created_at: string;
+            /** @description No messages have been posted yet. */
+            empty?: boolean;
         };
         ChatMember: {
             /** Format: uuid */
@@ -10066,7 +10079,10 @@ export interface operations {
     };
     discoverChats: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Include active human colleagues available for a direct chat. No chat is created. */
+                include_people?: boolean;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -10080,6 +10096,7 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
+                        people?: components["schemas"]["DirectoryPerson"][];
                         chats: components["schemas"]["DirectoryChat"][];
                     };
                 };

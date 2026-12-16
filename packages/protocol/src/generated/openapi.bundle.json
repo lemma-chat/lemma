@@ -3394,6 +3394,18 @@
     "/api/v1/chats/discover": {
       "get": {
         "operationId": "discoverChats",
+        "description": "Refresh on directory.updated, an organization-wide event with empty data and no chat or actor ID. Discovery does not join chats or subscribe to messages.",
+        "parameters": [
+          {
+            "name": "include_people",
+            "in": "query",
+            "schema": {
+              "type": "boolean",
+              "default": false
+            },
+            "description": "Include active human colleagues available for a direct chat. No chat is created."
+          }
+        ],
         "security": [
           {
             "bearerAuth": []
@@ -3410,6 +3422,12 @@
                     "chats"
                   ],
                   "properties": {
+                    "people": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/DirectoryPerson"
+                      }
+                    },
                     "chats": {
                       "type": "array",
                       "items": {
@@ -12938,6 +12956,7 @@
           "reminder.updated",
           "reminder.deleted",
           "reminder.fired",
+          "directory.updated",
           "org.updated",
           "task.updated",
           "task.notified",
@@ -20533,6 +20552,37 @@
           }
         }
       },
+      "DirectoryPerson": {
+        "type": "object",
+        "required": [
+          "actor_id",
+          "display_name",
+          "handle",
+          "avatar_version",
+          "joined_at"
+        ],
+        "properties": {
+          "actor_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "display_name": {
+            "type": "string"
+          },
+          "handle": {
+            "type": "string"
+          },
+          "avatar_version": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "joined_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
       "DirectoryChat": {
         "type": "object",
         "required": [
@@ -20563,6 +20613,10 @@
           "created_at": {
             "type": "string",
             "format": "date-time"
+          },
+          "empty": {
+            "type": "boolean",
+            "description": "No messages have been posted yet."
           }
         }
       },

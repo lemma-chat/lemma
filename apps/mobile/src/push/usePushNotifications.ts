@@ -14,6 +14,7 @@ import {
 } from "@/reminders/pushActions";
 import { registerBackgroundNotifications } from "./background";
 import { notificationRoute } from "./codec";
+import { offerPush } from "./signIn";
 import { registerForPush } from "./registration";
 
 // While the app is open realtime already shows new messages; the server also
@@ -37,9 +38,8 @@ function unreadTotal(unread: UnreadSnapshot): number {
 }
 
 /**
- * Push for the signed-in session: silent registration when permission was
- * already granted, token rotation, opening chats from notifications and the
- * app icon badge.
+ * Ask once on entry. Handle settings changes and token rotation silently
+ * for the rest of the session.
  */
 export function usePushNotifications(
   api: MessengerAPI,
@@ -50,12 +50,41 @@ export function usePushNotifications(
   useEffect(() => {
     void registerBackgroundNotifications().catch(() => undefined);
     void registerReminderCategory().catch(() => undefined);
-    void registerForPush(api, { prompt: false }).catch(() => undefined);
+    let mounted = true;
+    let checking = false;
+    let offered = false;
+    const active = () => mounted && AppState.currentState === "active";
+    const check = async () => {
+      if (checking || !active()) return;
+      checking = true;
+      try {
+        if (!offered) {
+          offered = await offerPush(api, queryClient, active);
+        } else if (
+          (await Notifications.getPermissionsAsync()).granted &&
+          active()
+        ) {
+          await registerForPush(api, { prompt: false });
+        }
+      } catch {
+        // Retry on foreground after an offline start.
+      } finally {
+        checking = false;
+      }
+    };
+    void check();
+    const foreground = AppState.addEventListener("change", (state) => {
+      if (state === "active") void check();
+    });
     const tokens = Notifications.addPushTokenListener(() => {
       void registerForPush(api, { prompt: false }).catch(() => undefined);
     });
-    return () => tokens.remove();
-  }, [api]);
+    return () => {
+      mounted = false;
+      foreground.remove();
+      tokens.remove();
+    };
+  }, [api, queryClient, userID]);
 
   // Buttons of a reminder push run here while the app is in memory.
   useEffect(() => {

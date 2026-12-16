@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { bestFragmentPerDocument, chatAvatarSource } from "@comamessenger/core";
+import { bestFragmentPerDocument, chatAvatarSource, chatDirectoryQuery } from "@comamessenger/core";
 import { BookOpen, FileText, Hash, Search } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
@@ -102,17 +102,14 @@ export function SearchPalette({
   useEffect(() => setActive(0), [deferredQuery, tab, searchType, searchChat]);
 
   const people = useQuery({
-    queryKey: ["actors", deferredQuery],
-    queryFn: () => api.actors(deferredQuery),
+    queryKey: ["actors", user.id, api.apiURL, deferredQuery],
+    queryFn: () => api.actors(deferredQuery.replace(/^@/, "")),
     enabled: tab === "people",
     staleTime: 30_000,
   });
   const directory = useQuery({
-    queryKey: ["chat-directory"],
-    queryFn: () => api.discoverChats(),
+    ...chatDirectoryQuery(api, user.id),
     enabled: tab === "people",
-    staleTime: 60_000,
-    retry: false,
   });
 
   useEffect(() => {
@@ -183,8 +180,12 @@ export function SearchPalette({
 
   const needle = deferredQuery.toLocaleLowerCase();
   const chats = useMemo(() => Object.values(chatMap), [chatMap]);
+  const available = directory.data?.people
+    ? new Set(directory.data.people.map((person) => person.actor_id))
+    : null;
   const peopleRows: Row[] = (people.data?.actors ?? [])
-    .filter((actor) => actor.actor_id !== user.id)
+    .filter((actor) => actor.actor_id !== user.id &&
+      (actor.type === "agent" || !available || available.has(actor.actor_id)))
     .slice(0, 6)
     .map((actor) => ({ kind: "person", actor }));
   const chatRows: Row[] = chats
@@ -192,7 +193,7 @@ export function SearchPalette({
     .slice(0, 8)
     .map((chat) => ({ kind: "chat", chat }));
   const joinedIDs = new Set(chats.map((chat) => chat.id));
-  const directoryRows: Row[] = (directory.data ?? [])
+  const directoryRows: Row[] = (directory.data?.chats ?? [])
     .filter((chat) => !joinedIDs.has(chat.id) && chat.name.toLocaleLowerCase().includes(needle))
     .slice(0, 4)
     .map((chat) => ({ kind: "directory", chat }));

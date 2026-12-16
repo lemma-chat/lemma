@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 
+	"github.com/comamessenger/comamessenger/core/internal/directory"
 	"github.com/comamessenger/comamessenger/core/internal/id"
 	"github.com/jackc/pgx/v5"
 )
@@ -121,6 +122,10 @@ func (s *Service) DeleteAccount(ctx context.Context, u User, sessionID, password
 		return nil, err
 	}
 	if _, err = tx.Exec(ctx, `INSERT INTO audit_log(id,org_id,actor_id,action,target_type,target_id) VALUES($1,$2,$3,'account.delete','actor',$3)`, auditID, u.OrgID, u.ActorID); err != nil {
+		return nil, err
+	}
+	seq, err = directory.Changed(ctx, tx, u.OrgID)
+	if err != nil {
 		return nil, err
 	}
 	if err = tx.Commit(ctx); err != nil {

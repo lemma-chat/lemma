@@ -1797,6 +1797,7 @@ const (
 	DurableEventTypeV1ChatArchived            DurableEventTypeV1 = "chat.archived"
 	DurableEventTypeV1ChatCreated             DurableEventTypeV1 = "chat.created"
 	DurableEventTypeV1ChatUpdated             DurableEventTypeV1 = "chat.updated"
+	DurableEventTypeV1DirectoryUpdated        DurableEventTypeV1 = "directory.updated"
 	DurableEventTypeV1DraftDeleted            DurableEventTypeV1 = "draft.deleted"
 	DurableEventTypeV1DraftUpdated            DurableEventTypeV1 = "draft.updated"
 	DurableEventTypeV1MemberJoined            DurableEventTypeV1 = "member.joined"
@@ -1855,6 +1856,8 @@ func (e DurableEventTypeV1) Valid() bool {
 	case DurableEventTypeV1ChatCreated:
 		return true
 	case DurableEventTypeV1ChatUpdated:
+		return true
+	case DurableEventTypeV1DirectoryUpdated:
 		return true
 	case DurableEventTypeV1DraftDeleted:
 		return true
@@ -7236,15 +7239,27 @@ type DetachMcpConnectionRequest struct {
 
 // DirectoryChat defines model for DirectoryChat.
 type DirectoryChat struct {
-	CreatedAt time.Time          `json:"created_at"`
-	Id        openapi_types.UUID `json:"id"`
-	Kind      DirectoryChatKind  `json:"kind"`
-	Name      string             `json:"name"`
-	Topic     string             `json:"topic"`
+	CreatedAt time.Time `json:"created_at"`
+
+	// Empty No messages have been posted yet.
+	Empty *bool              `json:"empty,omitempty"`
+	Id    openapi_types.UUID `json:"id"`
+	Kind  DirectoryChatKind  `json:"kind"`
+	Name  string             `json:"name"`
+	Topic string             `json:"topic"`
 }
 
 // DirectoryChatKind defines model for DirectoryChat.Kind.
 type DirectoryChatKind string
+
+// DirectoryPerson defines model for DirectoryPerson.
+type DirectoryPerson struct {
+	ActorId       openapi_types.UUID `json:"actor_id"`
+	AvatarVersion int64              `json:"avatar_version"`
+	DisplayName   string             `json:"display_name"`
+	Handle        string             `json:"handle"`
+	JoinedAt      time.Time          `json:"joined_at"`
+}
 
 // Draft defines model for Draft.
 type Draft struct {
@@ -10397,6 +10412,12 @@ type BootstrapParamsXComaClient string
 
 // GetBrandingAssetParamsKind defines parameters for GetBrandingAsset.
 type GetBrandingAssetParamsKind string
+
+// DiscoverChatsParams defines parameters for DiscoverChats.
+type DiscoverChatsParams struct {
+	// IncludePeople Include active human colleagues available for a direct chat. No chat is created.
+	IncludePeople *bool `form:"include_people,omitempty" json:"include_people,omitempty"`
+}
 
 // GetChatAvatarParams defines parameters for GetChatAvatar.
 type GetChatAvatarParams struct {

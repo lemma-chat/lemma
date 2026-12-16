@@ -20,6 +20,7 @@ import {
   restoreSnapshot,
   isRequestEvent,
   parseReminderEvent,
+  refreshesDirectory,
   refreshesUnread,
   requestKeys,
   syncDeviceTimezone,
@@ -205,6 +206,12 @@ export function MessengerProvider({ children }: { children: ReactNode }) {
                     )
                 : undefined;
             const applied = store.getState().apply(event);
+            if (applied && refreshesDirectory(event)) {
+              void queryClient.invalidateQueries({
+                queryKey: ["chat-directory"],
+              });
+              void queryClient.invalidateQueries({ queryKey: ["actors"] });
+            }
             // The org structure changed: read GET /org again (ETag).
             if (applied && applyOrgEvent(queryClient, event)) return true;
             if (
@@ -313,6 +320,10 @@ export function MessengerProvider({ children }: { children: ReactNode }) {
             void queryClient.invalidateQueries({
               queryKey: ["polls", user.id],
             });
+            void queryClient.invalidateQueries({
+              queryKey: ["chat-directory"],
+            });
+            void queryClient.invalidateQueries({ queryKey: ["actors"] });
             await reload(watermark);
           },
           peerRead: store.getState().applyPeerRead,
@@ -479,8 +490,11 @@ export function MessengerProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     void reload();
     void refreshDrafts(api).catch(() => undefined);
-    void api
-      .preferences()
+    void queryClient
+      .fetchQuery({
+        queryKey: ["preferences"],
+        queryFn: () => api.preferences(),
+      })
       .then((preferences) => {
         setLocale(preferences.locale);
         applyThemePreference(preferences.theme);
@@ -528,6 +542,7 @@ export function MessengerProvider({ children }: { children: ReactNode }) {
         coordinator.stop();
       } else if (state === "active" && backgrounded) {
         backgrounded = false;
+        void queryClient.invalidateQueries({ queryKey: ["chat-directory"] });
         coordinator.start();
         void reload();
         void outbox.flush();

@@ -326,6 +326,8 @@ export function Messenger({
           {showChatList && (
             <ChatListPane
               selectedID={selectedID}
+              offerPush={session.offerPush}
+              dismissPushOffer={session.dismissPushOffer}
               loading={session.chatLoading}
               error={session.chatError}
               onRetry={() => void session.reload()}

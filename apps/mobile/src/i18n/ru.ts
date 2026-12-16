@@ -108,7 +108,7 @@ export const ru = {
 
   // Chat list and folders (phase 6.1)
   tabImportant: "Важные",
-  searchMessagesAndFiles: "Поиск по сообщениям и файлам",
+  searchMessagesAndFiles: "Поиск людей, чатов и сообщений",
   filterUnread: "Непрочитанные",
   chatTabs: "Вкладки чатов",
   chatTabHint: "Долгое нажатие — изменить, переставить или удалить",
@@ -382,15 +382,24 @@ export const ru = {
 
   // Search
   search: "Поиск",
-  searchPlaceholder: "Сообщения и файлы",
-  searchHint: "Ищет по сообщениям и файлам во всех ваших чатах.",
+  searchPlaceholder: "Люди, чаты, сообщения и файлы",
+  searchHint: "Введите имя, @ник, название чата или текст сообщения.",
   searchEmpty: "Ничего не нашлось",
   messagesTab: "Сообщения",
   filesTab: "Файлы",
   searchFailed: "Поиск не удался",
 
   // More
+  previewJoined: "Присоединился(-ась) к пространству",
+  previewCreated: "Чат создан",
+  previewChannelCreated: "Канал создан",
+  directoryGroup: "Открытая группа",
+  directoryChannel: "Открытый канал",
+  directoryJoin: "Вступить",
   notifications: "Уведомления",
+  pushBothOff: "Включить уведомления для аккаунта и открыть настройки телефона, чтобы разрешить их для Lemma?",
+  pushAccountOff: "Включить уведомления о новых сообщениях для этого аккаунта?",
+  pushLater: "Не сейчас",
   notificationsOn: "Включены на этом телефоне",
   notificationsOff: "Выключены",
   notificationsDenied: "Запрещены в настройках телефона",

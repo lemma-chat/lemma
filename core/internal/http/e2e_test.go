@@ -172,6 +172,13 @@ func TestTwoUserRESTAndWebSocketE2E(t *testing.T) {
 	if member.User.Permissions == nil || len(member.User.Permissions) != 0 {
 		t.Fatalf("member permissions = %#v", member.User.Permissions)
 	}
+	var directory struct {
+		People []chat.DirectoryPerson `json:"people"`
+	}
+	e2eRequest(t, server.Client(), standardhttp.MethodGet, baseURL+"/api/v1/chats/discover?include_people=true", owner.AccessToken, nil, standardhttp.StatusOK, &directory)
+	if len(directory.People) != 1 || directory.People[0].ActorID != member.User.ActorID || directory.People[0].Handle != "member" {
+		t.Fatal("new colleague missing from directory after accepting an invitation")
+	}
 	var pendingInvitation identity.Invitation
 	e2eRequest(t, server.Client(), standardhttp.MethodPost, baseURL+"/api/v1/invitations", owner.AccessToken, map[string]any{
 		"email": "pending@example.test", "role": "admin",
@@ -669,8 +676,22 @@ func TestTwoUserRESTAndWebSocketE2E(t *testing.T) {
 		_ = ownerSocket.Close(websocket.StatusNormalClosure, "test complete")
 		_ = memberSocket.Close(websocket.StatusNormalClosure, "test complete")
 	})
-	ownerChatCreated := e2eEvent(t, ownerSocket)
-	memberChatCreated := e2eEvent(t, memberSocket)
+	// New members and account status changes invalidate the directory for everyone.
+	firstChat := func(socket *websocket.Conn) eventlog.Frame {
+		frame := e2eEvent(t, socket)
+		if frame.Type != "directory.updated" {
+			t.Fatalf("missing directory invalidation, got %s", frame.Type)
+		}
+		for frame.Type == "directory.updated" {
+			if frame.ChatID != nil || frame.SubjectID != owner.User.OrgID {
+				t.Fatal("directory invalidation exposed chat or user data")
+			}
+			frame = e2eEvent(t, socket)
+		}
+		return frame
+	}
+	ownerChatCreated := firstChat(ownerSocket)
+	memberChatCreated := firstChat(memberSocket)
 	if ownerChatCreated.Type != "chat.created" || memberChatCreated.Type != "chat.created" {
 		t.Fatalf("initial websocket events owner=%+v member=%+v", ownerChatCreated, memberChatCreated)
 	}

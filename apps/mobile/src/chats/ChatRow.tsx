@@ -21,6 +21,8 @@ import {
   formatListTime,
   formatRequestDueDay,
   isChatMuted,
+  directoryPreviewKey,
+  type DirectoryRow,
   type Chat,
 } from "@comamessenger/core";
 import { calendarLocale } from "@/requests/locale";
@@ -73,7 +75,7 @@ export const ChatRow = memo(function ChatRow({
   /** The earliest due date among them: a burning one gives the red mark. */
   tasksDueAt?: string | null;
   onOpen(chatID: string): void;
-  onActions(chatID: string): void;
+  onActions?(chatID: string): void;
   testID?: string;
 }) {
   const { t, i18n } = useTranslation();
@@ -95,6 +97,9 @@ export const ChatRow = memo(function ChatRow({
     : outgoingPreview(chat, ownID, peerReadSeq);
   const Receipt = status === "read" ? CheckCheck : Check;
   const preview = chatPreview(chat, ownID, {
+    joined: t("previewJoined"),
+    created: t("previewCreated"),
+    channelCreated: t("previewChannelCreated"),
     you: t("previewYou"),
     deleted: t("previewDeleted"),
     attachment: t("previewAttachment"),
@@ -160,15 +165,15 @@ export const ChatRow = memo(function ChatRow({
       testID={testID}
       accessibilityRole="button"
       accessibilityLabel={label}
-      accessibilityHint={t("chatActionsHint")}
-      accessibilityActions={[
-        { name: "longpress", label: t("chatActionsTitle") },
-      ]}
+      accessibilityHint={onActions ? t("chatActionsHint") : undefined}
+      accessibilityActions={
+        onActions && [{ name: "longpress", label: t("chatActionsTitle") }]
+      }
       onAccessibilityAction={(event) => {
-        if (event.nativeEvent.actionName === "longpress") onActions(chat.id);
+        if (event.nativeEvent.actionName === "longpress") onActions?.(chat.id);
       }}
       onPress={() => onOpen(chat.id)}
-      onLongPress={() => onActions(chat.id)}
+      onLongPress={onActions && (() => onActions(chat.id))}
       delayLongPress={350}
       style={({ pressed }) => [
         styles.row,
@@ -287,6 +292,60 @@ export const ChatRow = memo(function ChatRow({
     </Pressable>
   );
 });
+
+export function DirectoryChatRow({
+  row,
+  onOpen,
+}: {
+  row: DirectoryRow;
+  onOpen(row: DirectoryRow): void;
+}) {
+  const { t, i18n } = useTranslation();
+  const theme = useTheme();
+  const person = row.person;
+  return (
+    <Pressable
+      accessibilityRole="button"
+      onPress={() => onOpen(row)}
+      style={({ pressed }) => [
+        styles.row,
+        pressed && { backgroundColor: theme.surfaceSelected },
+      ]}
+    >
+      <ChatAvatar
+        name={row.display_name}
+        seed={person?.actor_id ?? row.id}
+        shape={person ? "circle" : "square"}
+        actorID={person?.actor_id}
+        avatarVersion={person?.avatar_version}
+      />
+      <View style={styles.body}>
+        <View style={styles.line}>
+          <Text
+            weight="semibold"
+            size={15.5}
+            numberOfLines={1}
+            style={styles.grow}
+          >
+            {row.display_name}
+          </Text>
+          {person ? (
+            <Text size={12} tone="muted">
+              {formatListTime(row.created_at, i18n.language, t("yesterday"))}
+            </Text>
+          ) : (
+            <Text size={13} weight="semibold" style={{ color: theme.primary }}>
+              {t("directoryJoin")}
+            </Text>
+          )}
+        </View>
+        <Text size={14} tone="muted" numberOfLines={2}>
+          {t(directoryPreviewKey(row))}
+        </Text>
+      </View>
+    </Pressable>
+  );
+}
 
 const styles = StyleSheet.create({
   // Prototype: `.row { gap: 12px; padding: 9px 14px }`.

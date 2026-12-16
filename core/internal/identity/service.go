@@ -700,13 +700,16 @@ func (s *Service) AcceptInvitation(ctx context.Context, token string, input Acce
 	if err != nil {
 		return Tokens{}, err
 	}
-	user, err := s.repository.AcceptInvitation(ctx, InvitationAcceptance{
+	user, seq, err := s.repository.AcceptInvitation(ctx, InvitationAcceptance{
 		TokenHash: tokenHash[:], ActorID: ids[0], DisplayName: input.DisplayName, Handle: input.Handle,
 		PasswordHash: passwordHash, Timezone: input.Timezone, SessionID: ids[1], FamilyID: ids[2],
 		RefreshHash: refreshHash[:], SessionExpires: now.Add(s.refreshTTL), Device: device, AuditID: ids[3],
 	}, now)
 	if err != nil {
 		return Tokens{}, err
+	}
+	if s.afterCommit != nil {
+		s.afterCommit(user.OrgID, seq)
 	}
 	_, _, allowMembers, policyErr := s.repository.InvitationPolicy(ctx, user.OrgID)
 	if policyErr != nil {

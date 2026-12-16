@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/comamessenger/comamessenger/core/internal/branding"
+	"github.com/comamessenger/comamessenger/core/internal/directory"
 	"github.com/comamessenger/comamessenger/core/internal/id"
 	"github.com/comamessenger/comamessenger/core/internal/orgstructure"
 	"github.com/comamessenger/comamessenger/core/internal/permission"
@@ -28,7 +29,8 @@ func (r *Repository) SetAfterCommit(callback func(string, int64)) { r.afterCommi
 // announceStatusToOrg runs right after a committed change of status: under
 // the organization lock (taken first, as message and scheduled delivery do)
 // it checks whether the person is in the org structure and, if so, raises
-// org_version with one org.updated. Reading the committed status under that
+// org_version with one org.updated. Otherwise directory.updated refreshes
+// the chat list alone. Reading the committed status under that
 // lock means a concurrent org write either is seen here or itself announces
 // a structure without the person, so no client keeps a stale tree. It is not
 // in the member transaction: there the member row is locked before the
@@ -60,8 +62,15 @@ func (r *Repository) announceStatusOnce(ctx context.Context, orgID, currentActor
 		return 0, err
 	}
 	assigned, err := orgstructure.HasAssignment(ctx, tx, orgID, targetActorID)
-	if err != nil || !assigned {
+	if err != nil {
 		return 0, err
+	}
+	if !assigned {
+		seq, err := directory.Changed(ctx, tx, orgID)
+		if err != nil {
+			return 0, err
+		}
+		return seq, tx.Commit(ctx)
 	}
 	_, seq, err := orgstructure.BumpVersion(ctx, tx, orgID, currentActorID, orgstructure.ReasonPersonStatus)
 	if err != nil {

@@ -1652,6 +1652,12 @@ paths:
   /api/v1/chats/discover:
     get:
       operationId: discoverChats
+      description: Refresh on directory.updated, an organization-wide event with empty data and no chat or actor ID. Discovery does not join chats or subscribe to messages.
+      parameters:
+        - name: include_people
+          in: query
+          schema: { type: boolean, default: false }
+          description: Include active human colleagues available for a direct chat. No chat is created.
       security: [{ bearerAuth: [] }]
       responses:
         "200":
@@ -1662,6 +1668,9 @@ paths:
                 type: object
                 required: [chats]
                 properties:
+                  people:
+                    type: array
+                    items: { $ref: "#/components/schemas/DirectoryPerson" }
                   chats:
                     {
                       type: array,
@@ -9020,6 +9029,15 @@ components:
           description: 1 to 80 characters (Unicode code points) after trimming. A name longer than that, set before the limit, stays until renamed.
         topic: { type: string, maxLength: 500 }
         visibility: { type: string, enum: [private, public] }
+    DirectoryPerson:
+      type: object
+      required: [actor_id, display_name, handle, avatar_version, joined_at]
+      properties:
+        actor_id: { type: string, format: uuid }
+        display_name: { type: string }
+        handle: { type: string }
+        avatar_version: { type: integer, format: int64, minimum: 0 }
+        joined_at: { type: string, format: date-time }
     DirectoryChat:
       type: object
       required: [id, kind, name, topic, created_at]
@@ -9029,6 +9047,7 @@ components:
         name: { type: string }
         topic: { type: string }
         created_at: { type: string, format: date-time }
+        empty: { type: boolean, description: No messages have been posted yet. }
     ChatMember:
       type: object
       required:

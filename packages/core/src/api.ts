@@ -1167,6 +1167,9 @@ export class MessengerAPI {
       body: JSON.stringify(input),
     });
   }
+  chatDirectory(): Promise<import("./chatDirectory").ChatDirectory> {
+    return this.request("/api/v1/chats/discover?include_people=true");
+  }
   async discoverChats(): Promise<DirectoryChat[]> {
     return (
       await this.request<{ chats: DirectoryChat[] }>("/api/v1/chats/discover")

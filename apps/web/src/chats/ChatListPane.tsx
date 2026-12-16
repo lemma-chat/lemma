@@ -1,8 +1,19 @@
 import { useEffect, useMemo, useState } from "react";
-import { FolderPlus, MessageCircle, Plus, Search } from "lucide-react";
+import { Bell, X, FolderPlus, MessageCircle, Plus, Search } from "lucide-react";
 import { useTranslation } from "react-i18next";
+import { useQuery } from "@tanstack/react-query";
+import { enableBrowserPush } from "../lib/browserPush";
+import { messageOf } from "../errors";
+import { formatListTime } from "../lib/format";
 import { useStore } from "zustand";
 import {
+  directoryPreviewKey,
+  chatDirectoryQuery,
+  chatListEntries,
+  matchesChatQuery,
+  openDirectoryRow,
+  sortChats,
+  type DirectoryRow,
   chatRequestBadge,
   chatTaskBadge,
   toggleChatInFolder,
@@ -11,6 +22,7 @@ import {
 } from "@comamessenger/core";
 import { useWorkplaceFeatures } from "../requests/format";
 import {
+  Avatar,
   Button,
   Chip,
   EmptyState,
@@ -24,8 +36,8 @@ import {
   chatFilterFromURL,
   isChatMuted,
   matchesFilter,
-  systemChatFilters,
   titleOf,
+  systemChatFilters,
   writeChatFilterToURL,
   type ChatFilter,
 } from "../lib/chats";
@@ -52,11 +64,15 @@ function scopeKey(filter: ChatFilter) {
 }
 
 export function ChatListPane({
+  offerPush,
+  dismissPushOffer,
   selectedID,
   loading,
   error,
   onRetry,
 }: {
+  offerPush: boolean;
+  dismissPushOffer(): void;
   selectedID: string | null;
   loading: boolean;
   error: string;
@@ -93,31 +109,61 @@ export function ChatListPane({
     return () => window.removeEventListener("coma-chat-filter", listener);
   }, []);
 
-  const chats = useMemo(() => Object.values(chatMap), [chatMap]);
+  const directory = useQuery(chatDirectoryQuery(api, user.id));
+  const [openError, setOpenError] = useState("");
+  const [enabling, setEnabling] = useState(false);
+  async function enableNotifications() {
+    if (enabling) return;
+    if (Notification.permission === "denied") {
+      openDialog({ kind: "notifications" });
+      dismissPushOffer();
+      return;
+    }
+    setOpenError("");
+    setEnabling(true);
+    try {
+      await enableBrowserPush(api, t("notificationUnavailable"));
+      dismissPushOffer();
+    } catch (cause) {
+      setOpenError(messageOf(cause));
+    } finally {
+      setEnabling(false);
+    }
+  }
+  const [opening, setOpening] = useState<string | null>(null);
+  const chats = useMemo(
+    () => chatListEntries(Object.values(chatMap), directory.data, user.id),
+    [chatMap, directory.data, user.id],
+  );
+  async function openDirectory(row: DirectoryRow) {
+    if (opening) return;
+    setOpening(row.id);
+    setOpenError("");
+    try {
+      const chat = await openDirectoryRow(api, row);
+      store.setState((state) => ({
+        chats: { ...state.chats, [chat.id]: chat },
+      }));
+      navigate(`/chat/${chat.id}`);
+    } catch (cause) {
+      setOpenError(messageOf(cause));
+      void directory.refetch();
+    } finally {
+      setOpening(null);
+    }
+  }
   const activeFolder = filter.startsWith("folder:")
     ? folders.find((folder) => `folder:${folder.id}` === filter)
     : undefined;
   const normalizedQuery = query.trim().toLocaleLowerCase();
-  const pinnedOrder = new Map(pinnedChatIDs.map((id, index) => [id, index]));
-  const filtered = chats
-    .filter((chat) => {
-      if (!matchesFilter(chat, filter, activeFolder?.chat_ids)) return false;
-      if (!normalizedQuery) return true;
-      return `${titleOf(chat, [], user.id)} ${chat.last_message?.body ?? ""}`
-        .toLocaleLowerCase()
-        .includes(normalizedQuery);
-    })
-    .sort((left, right) => {
-      const leftPin = pinnedOrder.get(left.id);
-      const rightPin = pinnedOrder.get(right.id);
-      if (leftPin !== undefined && rightPin !== undefined)
-        return leftPin - rightPin;
-      if (leftPin !== undefined) return -1;
-      if (rightPin !== undefined) return 1;
-      return (right.last_message_at ?? right.created_at).localeCompare(
-        left.last_message_at ?? left.created_at,
-      );
-    });
+  const filtered = sortChats(
+    chats.filter(
+      (chat) =>
+        matchesFilter(chat, filter, activeFolder?.chat_ids) &&
+        matchesChatQuery(chat, normalizedQuery, true),
+    ),
+    pinnedChatIDs,
+  );
 
   function selectFilter(next: ChatFilter) {
     setFilter(next);
@@ -234,15 +280,38 @@ export function ChatListPane({
           loading && "chat-list__scroll--loading",
         )}
       >
-        {error && !loading && (
+        {offerPush && (
+          <div className="chat-list__push">
+            <Button
+              variant="ghost"
+              pending={enabling}
+              onClick={() => void enableNotifications()}
+            >
+              <Bell size={16} />
+              {t("notificationEnable")}
+            </Button>
+            <IconButton
+              size="icon-sm"
+              label={t("skip")}
+              onClick={dismissPushOffer}
+            >
+              <X />
+            </IconButton>
+          </div>
+        )}
+        {openError && <InlineError title={openError} />}
+        {(error || directory.isError) && !loading && (
           <InlineError
             title={t("chatListRefreshFailed")}
             hint={t("chatListRefreshFailedHint")}
             retryLabel={t("retry")}
-            onRetry={onRetry}
+            onRetry={() => {
+              onRetry();
+              void directory.refetch();
+            }}
           />
         )}
-        {loading ? (
+        {loading || (!chats.length && directory.isPending) ? (
           <div className="chat-list__skeleton" aria-busy="true">
             {["62%", "48%", "70%", "40%", "55%", "66%", "45%"].map(
               (width, index) => (
@@ -259,6 +328,52 @@ export function ChatListPane({
         ) : filtered.length ? (
           <div className="chat-list__rows">
             {filtered.map((chat) => {
+              if ("directory" in chat) {
+                const person = chat.person;
+                return (
+                  <button
+                    key={chat.id}
+                    className="chat-row"
+                    type="button"
+                    aria-busy={opening === chat.id}
+                    onClick={() => void openDirectory(chat)}
+                  >
+                    <Avatar
+                      name={chat.display_name}
+                      seed={person?.actor_id ?? chat.id}
+                      actorID={person?.actor_id}
+                      avatarVersion={person?.avatar_version}
+                      glyph={chat.kind === "channel" ? "#" : undefined}
+                      size="lg"
+                      className="chat-row__avatar"
+                    />
+                    <span className="chat-row__body">
+                      <span className="chat-row__top">
+                        <strong className="truncate">
+                          {chat.display_name}
+                        </strong>
+                        {person ? (
+                          <time
+                            className="chat-row__time"
+                            dateTime={chat.created_at}
+                          >
+                            {formatListTime(chat.created_at)}
+                          </time>
+                        ) : (
+                          <span className="chat-row__join">
+                            {t("directoryJoin")}
+                          </span>
+                        )}
+                      </span>
+                      <span className="chat-row__bottom">
+                        <span className="chat-row__preview truncate">
+                          {t(directoryPreviewKey(chat))}
+                        </span>
+                      </span>
+                    </span>
+                  </button>
+                );
+              }
               const counts = unread.chats.find(
                 (item) => item.chat_id === chat.id,
               );

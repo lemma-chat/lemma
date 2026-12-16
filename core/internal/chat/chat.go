@@ -12,6 +12,7 @@ import (
 
 	"github.com/comamessenger/comamessenger/core/internal/authz"
 	"github.com/comamessenger/comamessenger/core/internal/awayview"
+	"github.com/comamessenger/comamessenger/core/internal/directory"
 	"github.com/comamessenger/comamessenger/core/internal/id"
 	"github.com/comamessenger/comamessenger/core/internal/identity"
 	"github.com/comamessenger/comamessenger/core/internal/lastseen"
@@ -137,6 +138,7 @@ type DirectoryChat struct {
 	Name      string    `json:"name"`
 	Topic     string    `json:"topic"`
 	CreatedAt time.Time `json:"created_at"`
+	Empty     bool      `json:"empty"`
 }
 
 type Service struct {
@@ -349,7 +351,7 @@ func (s *Service) ListActors(ctx context.Context, user identity.User, query, aft
 
 func (s *Service) Discover(ctx context.Context, user identity.User) ([]DirectoryChat, error) {
 	rows, err := s.pool.Query(ctx, `
-		SELECT c.id, c.kind, c.name, c.topic, c.created_at
+		SELECT c.id, c.kind, c.name, c.topic, c.created_at, c.last_message_at IS NULL
 		FROM chats c
 		WHERE c.org_id = $1 AND c.visibility = 'public' AND c.archived_at IS NULL
 		  AND c.kind IN ('group', 'channel')
@@ -364,7 +366,7 @@ func (s *Service) Discover(ctx context.Context, user identity.User) ([]Directory
 	result := make([]DirectoryChat, 0)
 	for rows.Next() {
 		var chat DirectoryChat
-		if err := rows.Scan(&chat.ID, &chat.Kind, &chat.Name, &chat.Topic, &chat.CreatedAt); err != nil {
+		if err := rows.Scan(&chat.ID, &chat.Kind, &chat.Name, &chat.Topic, &chat.CreatedAt, &chat.Empty); err != nil {
 			return nil, fmt.Errorf("scan discoverable chat: %w", err)
 		}
 		result = append(result, chat)
@@ -481,6 +483,12 @@ func (s *Service) CreateWithin(ctx context.Context, user identity.User, input Cr
 	if err != nil {
 		return Chat{}, err
 	}
+	if input.Visibility == "public" {
+		seq, err = directory.Changed(ctx, tx, user.OrgID)
+		if err != nil {
+			return Chat{}, err
+		}
+	}
 	if within != nil {
 		if err := within(ctx, tx, chatID); err != nil {
 			return Chat{}, err
@@ -568,6 +576,12 @@ func (s *Service) Update(ctx context.Context, user identity.User, chatID string,
 	if err != nil {
 		return Chat{}, err
 	}
+	if current.Visibility == "public" || visibility == "public" {
+		seq, err = directory.Changed(ctx, tx, user.OrgID)
+		if err != nil {
+			return Chat{}, err
+		}
+	}
 	if err := tx.Commit(ctx); err != nil {
 		return Chat{}, fmt.Errorf("commit chat update: %w", err)
 	}
@@ -599,24 +613,32 @@ func (s *Service) Archive(ctx context.Context, user identity.User, chatID string
 	if err := lockOrganization(ctx, tx, user.OrgID); err != nil {
 		return err
 	}
-	command, err := tx.Exec(ctx, `
+	var visibility string
+	err = tx.QueryRow(ctx, `
 		UPDATE chats SET archived_at = now()
 		WHERE id = $1 AND org_id = $2 AND archived_at IS NULL
 		  AND ($4::boolean OR EXISTS (
 			SELECT 1 FROM chat_members manager WHERE manager.chat_id = $1 AND manager.actor_id = $3 AND `+managerSQL+`
-		  ))`, chatID, user.OrgID, user.ActorID, moderator)
+		  )) RETURNING visibility`, chatID, user.OrgID, user.ActorID, moderator).Scan(&visibility)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return ErrConflict
+	}
 	if err != nil {
 		return fmt.Errorf("archive chat: %w", err)
 	}
-	if command.RowsAffected() != 1 {
-		return ErrConflict
-	}
+
 	if err := audit(ctx, tx, auditID, user, "chat.archive", "chat", chatID); err != nil {
 		return err
 	}
 	seq, err := appendDurableEvent(ctx, tx, user, chatID, "chat.archived", nil, map[string]any{"chat_id": chatID})
 	if err != nil {
 		return err
+	}
+	if visibility == "public" {
+		seq, err = directory.Changed(ctx, tx, user.OrgID)
+		if err != nil {
+			return err
+		}
 	}
 	if err := tx.Commit(ctx); err != nil {
 		return fmt.Errorf("commit chat archive: %w", err)
