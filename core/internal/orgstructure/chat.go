@@ -73,7 +73,7 @@ func (s *Service) CreateDepartmentChat(ctx context.Context, user identity.User, 
 	var created chat.Chat
 	var version, seq int64
 	for attempt := 0; ; attempt++ {
-		members, err := expandAll(ctx, s.pool, user.OrgID, []string{departmentID})
+		members, err := directPeople(ctx, s.pool, user.OrgID, departmentID, "")
 		if err != nil {
 			return DepartmentChatResult{}, err
 		}
@@ -98,7 +98,7 @@ func (s *Service) CreateDepartmentChat(ctx context.Context, user identity.User, 
 				}
 				// The members were read before the lock: whoever left the
 				// department meanwhile must not get into its private chat.
-				now, err := expandAll(ctx, tx, user.OrgID, []string{departmentID})
+				now, err := directPeople(ctx, tx, user.OrgID, departmentID, "")
 				if err != nil {
 					return err
 				}
@@ -180,6 +180,9 @@ func (s *Service) LinkDepartmentChat(ctx context.Context, user identity.User, de
 				WHERE org_id = $1 AND id = $2`, user.OrgID, row.id, chatID); err != nil {
 				return err
 			}
+			if err := chat.AddDepartmentMembersTx(ctx, tx, user, row.id, nil); err != nil {
+				return err
+			}
 			work.touch(ReasonDepartment)
 			work.audit("org.department_chat.link", "department", row.id, map[string]any{"chat_id": chatID})
 		}
@@ -246,34 +249,17 @@ func departmentChatAccess(ctx context.Context, q departmentQuerier, user identit
 	return *chatID, nil
 }
 
-// missingPeople are the active people of the department (with
-// subdepartments) who are not in the chat.
-func missingPeople(ctx context.Context, q Querier, orgID, departmentID, chatID string) ([]string, error) {
-	people, err := expandAll(ctx, q, orgID, []string{departmentID})
-	if err != nil {
-		return nil, err
-	}
-	if len(people) == 0 {
-		return []string{}, nil
-	}
+// directPeople excludes descendants and, when chatID is set, current members.
+func directPeople(ctx context.Context, q Querier, orgID, departmentID, chatID string) ([]string, error) {
 	rows, err := q.Query(ctx, `
-		SELECT a.id FROM actors a
-		WHERE a.org_id = $1 AND a.id = ANY($2::uuid[])
-		  AND NOT EXISTS (SELECT 1 FROM chat_members cm WHERE cm.org_id = a.org_id AND cm.chat_id = $3 AND cm.actor_id = a.id)
-		ORDER BY a.id`, orgID, people, chatID)
+		SELECT a.id FROM department_members dm JOIN actors a ON a.org_id=dm.org_id AND a.id=dm.actor_id
+		WHERE dm.org_id=$1 AND dm.department_id=$2 AND a.type='user' AND a.status='active' AND a.deleted_at IS NULL
+		AND NOT EXISTS (SELECT 1 FROM chat_members cm WHERE cm.chat_id=NULLIF($3,'')::uuid AND cm.actor_id=a.id)
+		ORDER BY a.id`, orgID, departmentID, chatID)
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
-	result := make([]string, 0)
-	for rows.Next() {
-		var actorID string
-		if err := rows.Scan(&actorID); err != nil {
-			return nil, err
-		}
-		result = append(result, actorID)
-	}
-	return result, rows.Err()
+	return pgx.CollectRows(rows, pgx.RowTo[string])
 }
 
 func (s *Service) DepartmentChatMissing(ctx context.Context, user identity.User, departmentID string) (DepartmentChatMissing, error) {
@@ -286,7 +272,7 @@ func (s *Service) DepartmentChatMissing(ctx context.Context, user identity.User,
 	if err != nil {
 		return DepartmentChatMissing{}, err
 	}
-	missing, err := missingPeople(ctx, tx, user.OrgID, departmentID, chatID)
+	missing, err := directPeople(ctx, tx, user.OrgID, departmentID, chatID)
 	if err != nil {
 		return DepartmentChatMissing{}, err
 	}
@@ -336,7 +322,7 @@ func (s *Service) AddDepartmentChatMissing(ctx context.Context, user identity.Us
 			if current != chatID {
 				return nil, ErrForbidden
 			}
-			return missingPeople(ctx, tx, user.OrgID, departmentID, chatID)
+			return directPeople(ctx, tx, user.OrgID, departmentID, chatID)
 		},
 		func(ctx context.Context, tx pgx.Tx, added []string) error {
 			if len(added) == 0 {

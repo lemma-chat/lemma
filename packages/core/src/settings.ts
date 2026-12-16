@@ -1,4 +1,6 @@
-import type { Permission, User } from "./types";
+import { normalizeSearch } from "./people";
+import type { RegistryChat } from "./types";
+import type { OrganizationMember, Permission, User } from "./types";
 
 /**
  * Settings sections of the web and the phone: which ones exist, how they nest
@@ -18,11 +20,68 @@ export const workspacePermissions = [
   "agents.approve",
   "agents.observe",
   "audit.read",
+  "chats.access",
   "chats.moderate",
   "knowledge.manage",
   "org.manage",
   "requests.address_groups",
 ] as const satisfies readonly Permission[];
+
+// Templates replace only the pending permission list. Roles and ownership
+// are never copied. Access to private chats is opt-in outside "all".
+export const adminPresets = [
+  {
+    label: "presetHR",
+    permissions: [
+      "members.manage",
+      "invitations.manage",
+      "org.manage",
+      "requests.address_groups",
+    ],
+  },
+  { label: "presetModerator", permissions: ["chats.moderate", "audit.read"] },
+  {
+    label: "presetIT",
+    permissions: [
+      "workspace.settings",
+      "workspace.policies",
+      "branding.manage",
+      "integrations.manage",
+    ],
+  },
+  { label: "presetAll", permissions: workspacePermissions },
+] as const satisfies readonly {
+  label: string;
+  permissions: readonly Permission[];
+}[];
+
+// Older self-hosted servers reject unknown grants, including in "all".
+export function availableAdminPermissions(features: Iterable<string>) {
+  const registry = hasFeature(features, "chat_registry");
+  return workspacePermissions.filter(
+    (code) => registry || code !== "chats.access",
+  );
+}
+
+export function permissionSources(
+  members: readonly OrganizationMember[],
+  target: string,
+) {
+  return members
+    .filter(
+      (member) =>
+        member.role === "admin" &&
+        member.status === "active" &&
+        member.actor_id !== target,
+    )
+    .map((member) => ({
+      id: member.actor_id,
+      label: member.display_name + " · @" + member.handle,
+      permissions: workspacePermissions.filter((code) =>
+        member.permissions.includes(code),
+      ),
+    }));
+}
 
 export const permissionLabelKeys: Record<Permission, string> = {
   "members.manage": "permissionMembersManage",
@@ -37,11 +96,37 @@ export const permissionLabelKeys: Record<Permission, string> = {
   "agents.approve": "permissionAgentsApprove",
   "agents.observe": "permissionAgentsObserve",
   "audit.read": "permissionAuditRead",
+  "chats.access": "permissionChatsAccess",
   "chats.moderate": "permissionChatsModerate",
   "knowledge.manage": "permissionKnowledgeManage",
   "org.manage": "permissionOrgManage",
   "requests.address_groups": "permissionRequestsAddressGroups",
 };
+
+export function matchingRegistryChats(
+  chats: readonly RegistryChat[],
+  search: string,
+) {
+  const needle = normalizeSearch(search);
+  return chats.filter((chat) =>
+    normalizeSearch(chat.name + " " + chat.owner).includes(needle),
+  );
+}
+
+export function registryDetails(
+  chat: RegistryChat,
+  t: (key: string, values?: Record<string, string | number>) => string,
+) {
+  return [
+    t(chat.kind),
+    t(chat.visibility === "public" ? "registryPublic" : "registryPrivate"),
+    chat.owner && t("registryOwner", { name: chat.owner }),
+    t("registryMembers", { count: chat.member_count }),
+    chat.archived && t("registryArchive"),
+  ]
+    .filter(Boolean)
+    .join(" · ");
+}
 
 export type SettingsPageID =
   | "profile"
@@ -49,6 +134,7 @@ export type SettingsPageID =
   | "security"
   | "workspace"
   | "workspace-general"
+  | "workspace-chats"
   | "workspace-members"
   | "workspace-invitations"
   | "workspace-policies"
@@ -101,6 +187,7 @@ export const settingsRegistry: readonly SettingsEntry[] = [
     labelKey: "workspace",
     access: {
       anyOf: [
+        "chats.access",
         "members.manage",
         "invitations.manage",
         "workspace.settings",
@@ -116,6 +203,15 @@ export const settingsRegistry: readonly SettingsEntry[] = [
     parent: "workspace",
     labelKey: "workspaceGeneral",
     access: { permission: "workspace.settings" },
+  },
+  {
+    id: "workspace-chats",
+    path: "/settings/workspace/chats",
+    group: "workspace",
+    parent: "workspace",
+    labelKey: "chatRegistry",
+    access: { permission: "chats.access" },
+    feature: "chat_registry",
   },
   {
     id: "workspace-members",

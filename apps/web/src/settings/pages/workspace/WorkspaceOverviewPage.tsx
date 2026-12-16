@@ -14,6 +14,7 @@ import { useServerFeatures } from "../../../org/useOrg";
 
 const descriptions: Record<string, string> = {
   "workspace-general": "workspaceGeneralHint",
+  "workspace-chats": "chatRegistryHint",
   "workspace-members": "membersAccessHint",
   "workspace-invitations": "invitationPolicyHint",
   "workspace-policies": "creationPolicyHint",

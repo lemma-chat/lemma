@@ -74,6 +74,7 @@ export function DepartmentScreen({ departmentID }: { departmentID: string }) {
   const { store, scheduleReload } = useMessenger();
   const queryClient = useQueryClient();
   const org = useOrg();
+  const enrollment = org.features.includes("department_chat_enrollment");
   const refresh = useOrgRefresh();
   const everyone = useAllPeople();
   const structure = org.structure;
@@ -150,7 +151,7 @@ export function DepartmentScreen({ departmentID }: { departmentID: string }) {
     if (chat.kind === "create")
       Alert.alert(
         t("orgCreateChat"),
-        t("orgCreateChatConfirm", { name: department.name }),
+        t(enrollment ? "orgCreateChatConfirm" : "orgCreateChatLegacy", { name: department.name }),
         [
           { text: t("cancel"), style: "cancel" },
           {
@@ -489,7 +490,7 @@ export function DepartmentScreen({ departmentID }: { departmentID: string }) {
             onClose={() => setLinking(false)}
           >
             <Text tone="muted" size={13.5} style={styles.sheetHint}>
-              {linkable.length ? t("orgLinkChatHint") : t("orgLinkChatEmpty")}
+              {linkable.length ? t(enrollment ? "orgLinkChatHint" : "orgChatLinkLegacy") : t("orgLinkChatEmpty")}
             </Text>
             {linkable.map((item) => {
               const title = chatTitle(item, t("directChat"));

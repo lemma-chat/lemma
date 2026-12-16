@@ -88,8 +88,61 @@ func TestWorkspaceChatModeratorManagesNonOwnedChats(t *testing.T) {
 	if _, err := service.Update(ctx, plainAdmin, groupID, patch); !errors.Is(err, ErrNotFound) {
 		t.Fatalf("admin outside private group: %v", err)
 	}
+	t.Run("registry and explicit entry", func(t *testing.T) {
+		owner := identity.User{OrgID: orgID, ActorID: workspaceOwnerID, OrgRole: "owner"}
+		if _, err := service.AddMember(ctx, moderator, groupID, MemberInput{ActorID: moderatorID}); !errors.Is(err, ErrForbidden) {
+			t.Fatalf("moderator self-add: %v", err)
+		}
+		for _, u := range []identity.User{moderator, plainAdmin} {
+			if _, err := service.Registry(ctx, u); !errors.Is(err, ErrForbidden) {
+				t.Fatalf("access without grant: %v", err)
+			}
+			if _, err := service.AdminJoin(ctx, u, groupID); !errors.Is(err, ErrForbidden) {
+				t.Fatalf("join without grant: %v", err)
+			}
+		}
+		if _, err := pool.Exec(ctx, "INSERT INTO actor_permissions(org_id,actor_id,permission,granted_by) VALUES($1,$2,'chats.access',$3)", orgID, adminID, workspaceOwnerID); err != nil {
+			t.Fatal(err)
+		}
+		for _, u := range []identity.User{owner, plainAdmin} {
+			list, err := service.Registry(ctx, u)
+			if err != nil || len(list) != 1 || list[0].ID != groupID || list[0].Owner != "chat-owner" || list[0].Joined || list[0].MemberCount != 1 {
+				t.Fatalf("registry: %+v %v", list, err)
+			}
+			if _, err := service.Get(ctx, u, groupID); !errors.Is(err, ErrNotFound) {
+				t.Fatalf("read before join: %v", err)
+			}
+			if _, err := service.Join(ctx, u, groupID); !errors.Is(err, ErrNotFound) {
+				t.Fatalf("normal private join: %v", err)
+			}
+			if _, err := service.AdminJoin(ctx, u, directID); !errors.Is(err, ErrNotFound) {
+				t.Fatalf("direct: %v", err)
+			}
+		}
+		for range 2 {
+			got, err := service.AdminJoin(ctx, plainAdmin, groupID)
+			if err != nil || got.Role != "member" {
+				t.Fatalf("explicit join: %+v %v", got, err)
+			}
+		}
+		var audits, jobs int
+		err := pool.QueryRow(ctx, `SELECT (SELECT count(*) FROM audit_log WHERE org_id=$1 AND target_id=$2 AND actor_id=$3 AND action='chat.admin_join'),
+		(SELECT count(*) FROM events e JOIN notification_jobs j ON j.org_id=e.org_id AND j.event_seq=e.seq
+		WHERE e.org_id=$1 AND e.chat_id=$2 AND e.actor_id=$3 AND e.type='member.joined' AND e.data->>'admin_entry'='true')`, orgID, groupID, adminID).Scan(&audits, &jobs)
+		if err != nil || audits != 1 || jobs != 1 {
+			t.Fatalf("audits=%d jobs=%d err=%v", audits, jobs, err)
+		}
+		if _, err := pool.Exec(ctx, "DELETE FROM actor_permissions WHERE actor_id=$1", adminID); err != nil {
+			t.Fatal(err)
+		}
+		plainAdmin.Permissions = []permission.Code{permission.ChatsAccess}
+		if _, err := service.AdminJoin(ctx, plainAdmin, groupID); !errors.Is(err, ErrForbidden) {
+			t.Fatalf("stale grant: %v", err)
+		}
+		plainAdmin.Permissions = nil
+	})
 	if _, err := pool.Exec(ctx, `INSERT INTO chat_members(chat_id,actor_id,org_id,role)
-		VALUES ($1,$2,$3,'member'),($1,$4,$3,'member')`, groupID, adminID, orgID, workspaceOwnerID); err != nil {
+		VALUES ($1,$2,$3,'member')`, groupID, workspaceOwnerID, orgID); err != nil {
 		t.Fatal(err)
 	}
 	workspaceOwner := identity.User{ActorID: workspaceOwnerID, OrgID: orgID, OrgRole: "owner", Status: "active"}

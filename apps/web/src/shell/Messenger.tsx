@@ -15,6 +15,7 @@ import {
   SecuritySettingsPage,
   WorkspaceGeneralPage,
   WorkspaceInvitationsPage,
+  WorkspaceChatsPage,
   WorkspaceMembersPage,
   WorkspaceOrgPage,
   WorkspaceOverviewPage,
@@ -256,6 +257,8 @@ export function Messenger({
     />
   ) : activeSettings?.id === "workspace-general" ? (
     <WorkspaceGeneralPage api={api} user={user} navigate={navigate} />
+  ) : activeSettings?.id === "workspace-chats" ? (
+    <WorkspaceChatsPage />
   ) : activeSettings?.id === "workspace-members" ? (
     <WorkspaceMembersPage
       api={api}

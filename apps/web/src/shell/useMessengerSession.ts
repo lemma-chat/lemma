@@ -205,7 +205,10 @@ export function useMessengerSession({
           : event.type === "reaction.added"
             ? i18n.t("inAppNewReaction", { chat: contextName })
             : i18n.t("inAppChatEvent", { chat: contextName });
-      const body = messageBody || i18n.t("inAppOpenChat");
+      const body =
+        event.type === "member.joined" && event.data.admin_entry === true
+          ? i18n.t("registryEntryNotice", {name: event.data.admin_name})
+          : messageBody || i18n.t("inAppOpenChat");
       const threadRoot =
         typeof event.data.thread_root_id === "string"
           ? event.data.thread_root_id
@@ -405,7 +408,8 @@ export function useMessengerSession({
               : undefined;
             if (
               document.visibilityState === "visible" &&
-              event.chat_id !== store.getState().activeChatID &&
+              (event.chat_id !== store.getState().activeChatID ||
+                (event.type === "member.joined" && event.data.admin_entry === true)) &&
               shouldShowInAppNotification(
                 event,
                 user,

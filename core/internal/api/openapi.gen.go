@@ -3215,6 +3215,7 @@ const (
 	AgentsPublish         Permission = "agents.publish"
 	AuditRead             Permission = "audit.read"
 	BrandingManage        Permission = "branding.manage"
+	ChatsAccess           Permission = "chats.access"
 	ChatsModerate         Permission = "chats.moderate"
 	IntegrationsManage    Permission = "integrations.manage"
 	InvitationsManage     Permission = "invitations.manage"
@@ -3242,6 +3243,8 @@ func (e Permission) Valid() bool {
 	case AuditRead:
 		return true
 	case BrandingManage:
+		return true
+	case ChatsAccess:
 		return true
 	case ChatsModerate:
 		return true
@@ -4109,6 +4112,42 @@ const (
 func (e RealtimeTypingFrameV1Op) Valid() bool {
 	switch e {
 	case RealtimeTypingFrameV1OpTyping:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for RegistryChatKind.
+const (
+	RegistryChatKindChannel RegistryChatKind = "channel"
+	RegistryChatKindGroup   RegistryChatKind = "group"
+)
+
+// Valid indicates whether the value is a known member of the RegistryChatKind enum.
+func (e RegistryChatKind) Valid() bool {
+	switch e {
+	case RegistryChatKindChannel:
+		return true
+	case RegistryChatKindGroup:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for RegistryChatVisibility.
+const (
+	RegistryChatVisibilityPrivate RegistryChatVisibility = "private"
+	RegistryChatVisibilityPublic  RegistryChatVisibility = "public"
+)
+
+// Valid indicates whether the value is a known member of the RegistryChatVisibility enum.
+func (e RegistryChatVisibility) Valid() bool {
+	switch e {
+	case RegistryChatVisibilityPrivate:
+		return true
+	case RegistryChatVisibilityPublic:
 		return true
 	default:
 		return false
@@ -8724,7 +8763,7 @@ type RealtimeHelloFrameV1 struct {
 	ConnectionId  openapi_types.UUID `json:"connection_id"`
 	CurrentSeq    int64              `json:"current_seq"`
 
-	// Features Optional protocol additions this server accepts. typing_actions: the action field on typing frames. message_requests: requests («Запрос») — the request REST routes, Message.request and the request.* events. message_reminders: personal reminders («Напомнить мне») — the reminder REST routes and the reminder.* events. org_structure: departments and positions («Оргструктура») — the org REST routes, the org fields of ActorSummary, OrganizationMember and Message, mentioned_department_ids in message, request and scheduled message bodies, the department and position request audiences and the org.updated event. message_tasks: tasks («Задача») — the task REST routes, GET /api/v1/inbox/waiting, Message.task, the task fields of the unread snapshot and the task.updated and task.notified events. message_polls: polls («Опрос») — the poll REST routes, Message.poll and Message.poll_viewer, kind=polls of GET /api/v1/inbox/waiting, the poll fields of the unread snapshot and the poll.updated, poll.vote.updated and poll.notified events. actor_away: «Отсутствую» — GET/PUT/DELETE /api/v1/me/away, GET /api/v1/me/substituting, the away field of User, ActorSummary, ChatMember and OrganizationMember, presence on GET /api/v1/actors, Message.auto_reply and the actor.away.updated, away.substitute.assigned and away.substitute.removed events. A client hides a feature the server does not list.
+	// Features Optional protocol additions this server accepts. typing_actions: the action field on typing frames. message_requests: requests («Запрос») — the request REST routes, Message.request and the request.* events. message_reminders: personal reminders («Напомнить мне») — the reminder REST routes and the reminder.* events. org_structure: departments and positions («Оргструктура») — the org REST routes, the org fields of ActorSummary, OrganizationMember and Message, mentioned_department_ids in message, request and scheduled message bodies, the department and position request audiences and the org.updated event. message_tasks: tasks («Задача») — the task REST routes, GET /api/v1/inbox/waiting, Message.task, the task fields of the unread snapshot and the task.updated and task.notified events. message_polls: polls («Опрос») — the poll REST routes, Message.poll and Message.poll_viewer, kind=polls of GET /api/v1/inbox/waiting, the poll fields of the unread snapshot and the poll.updated, poll.vote.updated and poll.notified events. actor_away: «Отсутствую» — GET/PUT/DELETE /api/v1/me/away, GET /api/v1/me/substituting, the away field of User, ActorSummary, ChatMember and OrganizationMember, presence on GET /api/v1/actors, Message.auto_reply and the actor.away.updated, away.substitute.assigned and away.substitute.removed events. chat_registry enables the group and channel registry and audited private entry with chats.access. department_chat_enrollment enrolls direct department members in linked groups. A client hides a feature the server does not list.
 	Features            *[]string              `json:"features,omitempty"`
 	HeartbeatIntervalMs int                    `json:"heartbeat_interval_ms"`
 	MaxUnackedEvents    int                    `json:"max_unacked_events"`
@@ -9102,6 +9141,24 @@ type RealtimeTypingFrameV1Op string
 type RefreshRequest struct {
 	RefreshToken string `json:"refresh_token"`
 }
+
+// RegistryChat defines model for RegistryChat.
+type RegistryChat struct {
+	Archived    bool                   `json:"archived"`
+	Id          openapi_types.UUID     `json:"id"`
+	Joined      bool                   `json:"joined"`
+	Kind        RegistryChatKind       `json:"kind"`
+	MemberCount int                    `json:"member_count"`
+	Name        string                 `json:"name"`
+	Owner       string                 `json:"owner"`
+	Visibility  RegistryChatVisibility `json:"visibility"`
+}
+
+// RegistryChatKind defines model for RegistryChat.Kind.
+type RegistryChatKind string
+
+// RegistryChatVisibility defines model for RegistryChat.Visibility.
+type RegistryChatVisibility string
 
 // Reminder A personal reminder about a message. Only its owner sees it. The message is included only while the owner can read it.
 type Reminder struct {

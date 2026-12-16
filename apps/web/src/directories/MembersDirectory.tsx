@@ -1,10 +1,8 @@
 import { useMemo, useState, type ReactNode } from "react";
 import { ChevronDown, Users } from "lucide-react";
-import { useInfiniteQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { useStore } from "zustand";
 import {
-  awayKeys,
   awayPresenceFilterLabelKeys,
   awayPresenceFilters,
   awayPresenceParam,
@@ -99,24 +97,16 @@ export function MembersDirectory({
   const structure = org.data ?? null;
   const hasOrg = Boolean(orgAvailable && structure?.departments.length);
   const view: View = hasOrg ? storedView : "list";
-  const everyone = useAllActors(api, hasOrg);
-  const actorMap = useActorMap(everyone.data);
-
   const presenceParam = presenceFilters.length
     ? awayPresenceParam(presenceFilter)
     : undefined;
-  const query = useInfiniteQuery({
-    queryKey: presenceParam
-      ? ["actors", ...awayKeys.people(user.id, presenceFilter)]
-      : ["actors", "directory"],
-    queryFn: ({ pageParam }) => api.actors("", pageParam, presenceParam),
-    initialPageParam: "",
-    getNextPageParam: (page) => page.next_after_id ?? undefined,
-  });
+  const everyone = useAllActors(api, hasOrg || !presenceParam);
+  const actorMap = useActorMap(everyone.data);
+  const filtered = useAllActors(api, Boolean(presenceParam), presenceParam);
+  const query = presenceParam ? filtered : everyone;
   const loaded = useMemo(
     () =>
-      (query.data?.pages ?? [])
-        .flatMap((page) => page.actors)
+      (query.data ?? [])
         .filter((actor) => actor.actor_id !== user.id)
         .map((actor) => withCurrentAway(actor, awayOverrides)),
     [awayOverrides, query.data, user.id],
@@ -361,7 +351,7 @@ export function MembersDirectory({
         title={t("threadsLoadFailed")}
         onRetry={() => {
           void query.refetch();
-          void everyone.refetch();
+          if (presenceParam && hasOrg) void everyone.refetch();
         }}
         retryLabel={t("retry")}
       />
@@ -417,17 +407,6 @@ export function MembersDirectory({
     body = (
       <>
         {visible.map((actor) => memberRow(actor))}
-        {query.hasNextPage && !needle && (
-          <div className="directory-list__more">
-            <Button
-              variant="ghost"
-              pending={query.isFetchingNextPage}
-              onClick={() => void query.fetchNextPage()}
-            >
-              {t("loadMore")}
-            </Button>
-          </div>
-        )}
       </>
     );
 

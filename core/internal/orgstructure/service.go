@@ -68,16 +68,6 @@ func Expand(ctx context.Context, q Querier, orgID string, departmentIDs, positio
 	if chatID == "" || uuid.Validate(chatID) != nil {
 		return nil, fmt.Errorf("%w: expand needs a chat", ErrInvalid)
 	}
-	return expand(ctx, q, orgID, departmentIDs, positionIDs, chatID)
-}
-
-// expandAll is Expand without the chat: who belongs to a department, for its
-// own chat. It is not exported so that no message path can skip the chat.
-func expandAll(ctx context.Context, q Querier, orgID string, departmentIDs []string) ([]string, error) {
-	return expand(ctx, q, orgID, departmentIDs, nil, "")
-}
-
-func expand(ctx context.Context, q Querier, orgID string, departmentIDs, positionIDs []string, chatID string) ([]string, error) {
 	for _, value := range append(append([]string(nil), departmentIDs...), positionIDs...) {
 		if uuid.Validate(value) != nil {
 			return nil, fmt.Errorf("%w: invalid id", ErrInvalid)
@@ -107,10 +97,10 @@ func expand(ctx context.Context, q Querier, orgID string, departmentIDs, positio
 		SELECT a.id FROM people p
 		JOIN actors a ON a.org_id = $1 AND a.id = p.actor_id
 		WHERE a.type = 'user' AND a.status = 'active' AND a.deleted_at IS NULL
-		  AND (NULLIF($4, '') IS NULL OR EXISTS (
+		  AND EXISTS (
 			SELECT 1 FROM chat_members cm
-			WHERE cm.org_id = $1 AND cm.chat_id = NULLIF($4, '')::uuid AND cm.actor_id = a.id
-		  ))
+			WHERE cm.org_id = $1 AND cm.chat_id = $4 AND cm.actor_id = a.id
+		  )
 		ORDER BY a.id`, orgID, departmentIDs, positionIDs, chatID)
 	if err != nil {
 		return nil, fmt.Errorf("expand org structure: %w", err)
@@ -287,12 +277,21 @@ func nullableIDs(values []string) any {
 	return values
 }
 
+// Only new assignments enroll people, so a manual exit survives later edits.
+func (work *change) assigned(departmentID, actorID string) {
+	if work.assignments == nil {
+		work.assignments = make(map[string][]string)
+	}
+	work.assignments[departmentID] = append(work.assignments[departmentID], actorID)
+}
+
 // change collects what one write did.
 type change struct {
-	reason   string
-	changed  bool
-	audits   []auditEntry
-	lockedTo map[string]bool
+	assignments map[string][]string
+	reason      string
+	changed     bool
+	audits      []auditEntry
+	lockedTo    map[string]bool
 }
 
 type auditEntry struct {
@@ -401,6 +400,11 @@ func finish(ctx context.Context, tx pgx.Tx, user identity.User, work *change) (i
 		var version int64
 		err := tx.QueryRow(ctx, `SELECT org_version FROM organizations WHERE id = $1`, user.OrgID).Scan(&version)
 		return version, 0, err
+	}
+	for departmentID, people := range work.assignments {
+		if err := chat.AddDepartmentMembersTx(ctx, tx, user, departmentID, people); err != nil {
+			return 0, 0, err
+		}
 	}
 	version, seq, err := BumpVersion(ctx, tx, user.OrgID, user.ActorID, work.reason)
 	return version, seq, err

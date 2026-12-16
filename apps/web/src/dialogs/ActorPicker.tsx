@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from "react";
 import { X } from "lucide-react";
 import { useTranslation } from "react-i18next";
-import type { ActorSummary } from "@comamessenger/core";
-import { Avatar, FloatingPopover, SkeletonRow, cx } from "../ui";
+import { useAllActors, useOrgStructure } from "../org/useOrg";
+import { filterPeople, type ActorSummary } from "@comamessenger/core";
+import { Avatar, FloatingPopover, InlineError, SkeletonRow, cx } from "../ui";
 import { useMessenger } from "../shell/MessengerContext";
 
 /** Token input with a workspace-wide actor suggestion popover. */
@@ -25,7 +26,9 @@ export function ActorPicker({
   const { api, user } = useMessenger();
   const [query, setQuery] = useState("");
   const [focused, setFocused] = useState(false);
-  const [suggestions, setSuggestions] = useState<ActorSummary[] | null>(null);
+  const people = useAllActors(api, focused);
+  const org = useOrgStructure(api, focused);
+  const menu = useRef<HTMLDivElement>(null);
   const [active, setActive] = useState(0);
   const control = useRef<HTMLDivElement>(null);
   const input = useRef<HTMLInputElement>(null);
@@ -34,26 +37,15 @@ export function ActorPicker({
     const frame = requestAnimationFrame(() => input.current?.focus());
     return () => cancelAnimationFrame(frame);
   }, [autoFocus]);
+  const visible = filterPeople(people.data ?? [], {
+    query,
+    structure: org.data,
+    exclude: [user.id, ...exclude, ...selected.map((actor) => actor.actor_id)],
+  });
   useEffect(() => {
     if (!focused) return;
-    let alive = true;
-    const timer = window.setTimeout(() => {
-      void api
-        .actors(query.trim())
-        .then((page) => {
-          if (alive) setSuggestions(page.actors);
-        })
-        .catch(() => {
-          if (alive) setSuggestions([]);
-        });
-    }, 150);
-    return () => {
-      alive = false;
-      window.clearTimeout(timer);
-    };
-  }, [api, focused, query]);
-  const hidden = new Set([user.id, ...exclude, ...selected.map((actor) => actor.actor_id)]);
-  const visible = (suggestions ?? []).filter((actor) => !hidden.has(actor.actor_id)).slice(0, 6);
+    menu.current?.querySelector('[aria-selected="true"]')?.scrollIntoView?.({ block: "nearest" });
+  }, [active, focused, query, visible.length]);
   function add(actor: ActorSummary) {
     onChange([...selected, actor]);
     setQuery("");
@@ -119,8 +111,10 @@ export function ActorPicker({
       </div>
       {focused && (
         <FloatingPopover anchorRef={control} matchAnchorWidth gap={4} className="actor-picker__popover" onDismiss={() => setFocused(false)}>
-          <div className="actor-picker__menu" role="listbox" aria-label={label}>
-            {suggestions === null ? (
+          <div ref={menu} onMouseDown={(event) => event.preventDefault()} className="actor-picker__menu" role="listbox" aria-label={label}>
+            {people.isError ? (
+              <InlineError title={t("searchUnavailable")} onRetry={() => void people.refetch()} retryLabel={t("retry")} />
+            ) : people.isLoading ? (
               <SkeletonRow avatar={24} />
             ) : visible.length === 0 ? (
               <span className="actor-picker__empty">{t("searchNoPeople")}</span>

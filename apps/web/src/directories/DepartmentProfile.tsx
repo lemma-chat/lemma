@@ -33,7 +33,7 @@ import { departmentPathOf } from "./routes";
 import { DepartmentIcon, OrgMark } from "../org/DepartmentIcon";
 import { OrgDepartmentLink, OrgPersonLink } from "../org/OrgRows";
 import { LinkDepartmentChatDialog } from "../org/LinkDepartmentChatDialog";
-import { openOrgEditor, orgErrorText, useOrgRefresh } from "../org/useOrg";
+import { openOrgEditor, orgErrorText, useOrgRefresh, useServerFeatures } from "../org/useOrg";
 
 /**
  * The department card (prototype tab B): lead, "Part of", subdepartments,
@@ -57,6 +57,7 @@ export function DepartmentProfile({
   const { t } = useTranslation();
   const { api, user, navigate, reload } = useMessenger();
   const { toast } = useToast();
+  const enrollment = useServerFeatures().includes("department_chat_enrollment");
   const refresh = useOrgRefresh();
   const index = orgIndex(structure);
   const department = index.departments.get(departmentID);
@@ -205,6 +206,9 @@ export function DepartmentProfile({
                 </IconButton>
               )}
             </div>
+            {enrollment && managesChat && (chat?.kind === "create" || (chat?.kind === "open" && !chat.archived)) && (
+              <p className="org-card__note">{t("orgChatEnrollment")}</p>
+            )}
             {chat?.kind === "notMember" && (
               <p className="org-card__note">
                 {chat.archived ? t("orgChatArchived") : t("orgChatNotMember")}

@@ -4,8 +4,7 @@ import { defineCatalog } from "../i18n/catalog";
 export const orgCatalog = defineCatalog(
   {
     orgStructure: "Оргструктура",
-    orgSettingsHint:
-      "Отделы, руководители, должности и кто где работает",
+    orgSettingsHint: "Отделы, руководители, должности и кто где работает",
     orgSection: "Оргструктура",
     orgDepartment: "Отдел",
     orgPosition: "Должность",
@@ -57,7 +56,11 @@ export const orgCatalog = defineCatalog(
     orgAgentsGroupHint: "Не входят в отделы",
 
     orgChatOpen: "Чат отдела",
+    orgChatLinkLegacy:
+      "Группы, где вы владелец или администратор. Состав чата не изменится.",
     orgChatCreate: "Создать чат отдела",
+    orgChatEnrollment:
+      "Сотрудники этого отдела, включая новых, автоматически получат доступ к истории группы. При переводе они останутся в чате. Подотделы не входят.",
     orgChatNotMember:
       "У отдела есть чат, но вас в нём нет. Попросите руководителя отдела добавить вас.",
     orgChatArchived: "Чат отдела в архиве",
@@ -72,7 +75,7 @@ export const orgCatalog = defineCatalog(
     orgChatUnlinked: "Чат отвязан. Он остался, участники тоже",
     orgChatLinkTitle: "Чат для отдела «{name}»",
     orgChatLinkHint:
-      "Подойдёт группа, где вы владелец или администратор. Состав чата не изменится.",
+      "Подойдёт группа, где вы владелец или администратор. Сотрудники этого отдела, включая новых, автоматически получат доступ к истории группы. При переводе они останутся в чате. Подотделы не входят.",
     orgChatLinkSearch: "Найти группу",
     orgChatLinkAction: "Привязать",
     orgChatLinkEmpty: "Нет подходящих групп",
@@ -103,14 +106,14 @@ export const orgCatalog = defineCatalog(
     orgPrimaryToggle: "Основной отдел",
     orgPrimaryToggleOn:
       "Отдел станет основным: из прежнего основного люди уйдут",
-    orgPrimaryToggleOff: "Отдел добавится дополнительным, основной не изменится",
+    orgPrimaryToggleOff:
+      "Отдел добавится дополнительным, основной не изменится",
     orgLeadNeedsMembers: "Сначала выберите сотрудников",
     orgLeadOutside: "{name} · не в отделе",
     orgLeadJoins: "Руководитель войдёт в отдел дополнительным сотрудником.",
     orgAddMembers: "Добавить",
     orgAddMembersTitle: "Сотрудники в «{name}»",
-    orgAddSelected:
-      "{count, plural, =0 {Добавить} other {Добавить · #}}",
+    orgAddSelected: "{count, plural, =0 {Добавить} other {Добавить · #}}",
     orgMakePrimary: "Сделать основным",
     orgRemoveMember: "Убрать",
     orgMemberRemoved: "{name} больше не в отделе",
@@ -186,11 +189,11 @@ export const orgCatalog = defineCatalog(
     orgErrorCycle: "Отдел нельзя вложить в его же подотдел",
     orgErrorDepth: "Больше 8 уровней вложенности нельзя",
     orgErrorLimit: "Достигнут предел оргструктуры",
-    orgErrorConflict:
-      "Оргструктуру только что изменили. Проверьте и повторите",
+    orgErrorConflict: "Оргструктуру только что изменили. Проверьте и повторите",
     orgErrorDepartmentGone: "Отдела больше нет",
     orgErrorPositionGone: "Должности больше нет",
-    orgErrorChatExists: "У отдела уже есть чат или этот чат занят другим отделом",
+    orgErrorChatExists:
+      "У отдела уже есть чат или этот чат занят другим отделом",
     orgErrorChatInvalid:
       "Подойдёт только группа не в архиве, где вы владелец или администратор",
     orgErrorInvalid: "Проверьте поля",
@@ -250,7 +253,11 @@ export const orgCatalog = defineCatalog(
     orgAgentsGroupHint: "Not part of departments",
 
     orgChatOpen: "Department chat",
+    orgChatLinkLegacy:
+      "Groups you own or administer. Membership stays unchanged.",
     orgChatCreate: "Create department chat",
+    orgChatEnrollment:
+      "Current and future direct members of this department will see the group history. Transfers keep access. Subdepartments are excluded.",
     orgChatNotMember:
       "The department has a chat, but you are not in it. Ask the department lead to add you.",
     orgChatArchived: "The department chat is archived",
@@ -265,7 +272,7 @@ export const orgCatalog = defineCatalog(
     orgChatUnlinked: "Chat unlinked. The chat and its members stay",
     orgChatLinkTitle: "Chat for {name}",
     orgChatLinkHint:
-      "Any group you own or administer. Its members stay as they are.",
+      "Any group you own or administer. Current and future direct members of this department will see the group history. Transfers keep access. Subdepartments are excluded.",
     orgChatLinkSearch: "Find a group",
     orgChatLinkAction: "Link",
     orgChatLinkEmpty: "No suitable groups",
@@ -290,7 +297,8 @@ export const orgCatalog = defineCatalog(
     orgNameRequired: "Enter a name",
     orgDepartmentCreated: "{name} created",
     orgPickDepartment: "Pick a department",
-    orgPickDepartmentHint: "Departments of the workspace are on the left. Or create one.",
+    orgPickDepartmentHint:
+      "Departments of the workspace are on the left. Or create one.",
     orgMembersField: "People",
     orgFindPerson: "Find a person",
     orgPrimaryToggle: "Primary department",
@@ -332,7 +340,8 @@ export const orgCatalog = defineCatalog(
     orgAssignPosition: "Set position",
     orgChooseDepartment: "Department…",
     orgChoosePosition: "Position…",
-    orgAssigned: "{count, plural, one {Set for # person} other {Set for # people}}",
+    orgAssigned:
+      "{count, plural, one {Set for # person} other {Set for # people}}",
     orgUnassignedEmpty: "Everyone has a department",
     orgUnassignedEmptyHint: "New people without a department show up here.",
 

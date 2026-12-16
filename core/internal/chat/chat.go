@@ -648,6 +648,10 @@ func (s *Service) Archive(ctx context.Context, user identity.User, chatID string
 }
 
 func (s *Service) Join(ctx context.Context, user identity.User, chatID string) (Chat, error) {
+	return s.join(ctx, user, chatID, false)
+}
+
+func (s *Service) join(ctx context.Context, user identity.User, chatID string, administrative bool) (Chat, error) {
 	auditID, err := id.New()
 	if err != nil {
 		return Chat{}, err
@@ -660,29 +664,40 @@ func (s *Service) Join(ctx context.Context, user identity.User, chatID string) (
 	if err := lockOrganization(ctx, tx, user.OrgID); err != nil {
 		return Chat{}, err
 	}
+	visibility, action := "public", "chat.join"
+	data := map[string]any{"actor_id": user.ActorID, "role": "member"}
+	if administrative {
+		if err := requireChatAccess(ctx, tx, user); err != nil {
+			return Chat{}, err
+		}
+		visibility, action = "private", "chat.admin_join"
+		data["admin_name"] = user.DisplayName
+		data["admin_entry"] = true
+	}
 	command, err := tx.Exec(ctx, `
 		INSERT INTO chat_members (chat_id, actor_id, org_id, role)
 		SELECT id, $2, org_id, 'member' FROM chats
-		WHERE id = $1 AND org_id = $3 AND visibility = 'public'
+		WHERE id = $1 AND org_id = $3 AND visibility = $4
 		  AND kind IN ('group', 'channel') AND archived_at IS NULL
-		ON CONFLICT (chat_id, actor_id) DO NOTHING`, chatID, user.ActorID, user.OrgID)
+		ON CONFLICT (chat_id, actor_id) DO NOTHING`, chatID, user.ActorID, user.OrgID, visibility)
 	if err != nil {
 		return Chat{}, fmt.Errorf("join chat: %w", err)
 	}
 	if command.RowsAffected() == 0 {
 		var exists bool
-		if err := tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM chat_members WHERE chat_id = $1 AND actor_id = $2)`, chatID, user.ActorID).Scan(&exists); err != nil {
+		if err := tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM chat_members cm JOIN chats c ON c.id=cm.chat_id
+			WHERE cm.chat_id = $1 AND cm.actor_id = $2 AND c.org_id=$3 AND c.kind IN ('group','channel') AND c.archived_at IS NULL)`, chatID, user.ActorID, user.OrgID).Scan(&exists); err != nil {
 			return Chat{}, fmt.Errorf("check chat membership: %w", err)
 		}
 		if !exists {
 			return Chat{}, ErrNotFound
 		}
-	} else if err := audit(ctx, tx, auditID, user, "chat.join", "chat", chatID); err != nil {
+	} else if err := audit(ctx, tx, auditID, user, action, "chat", chatID); err != nil {
 		return Chat{}, err
 	}
 	seq := int64(0)
 	if command.RowsAffected() == 1 {
-		seq, err = appendDurableEvent(ctx, tx, user, chatID, "member.joined", nil, map[string]any{"actor_id": user.ActorID, "role": "member"})
+		seq, err = appendDurableEvent(ctx, tx, user, chatID, "member.joined", nil, data)
 		if err != nil {
 			return Chat{}, err
 		}
@@ -771,6 +786,10 @@ func (s *Service) AddMember(ctx context.Context, user identity.User, chatID stri
 	if input.ActorID == "" || !validRole(input.Role) {
 		return Member{}, fmt.Errorf("%w: actor_id and a valid role are required", ErrInvalid)
 	}
+	// A moderator outside the chat must use Join or the audited AdminJoin.
+	if role == "" && strings.EqualFold(input.ActorID, user.ActorID) {
+		return Member{}, ErrForbidden
+	}
 	if input.Role == "owner" && role != "owner" {
 		return Member{}, ErrForbidden
 	}
@@ -796,7 +815,7 @@ func (s *Service) AddMember(ctx context.Context, user identity.User, chatID stri
 			WHERE manager.chat_id = $1 AND manager.actor_id = $5 AND `+managerSQL+`
 			  AND c.kind IN ('group', 'channel') AND c.archived_at IS NULL
 			  AND ($4::text <> 'owner' OR manager.role = 'owner')
-		  ) OR ($6::boolean AND $4::text <> 'owner'))
+		  ) OR ($6::boolean AND target.id<>$5 AND $4::text <> 'owner'))
 		ON CONFLICT (chat_id, actor_id) DO NOTHING`, chatID, input.ActorID, user.OrgID, input.Role, user.ActorID, moderator)
 	if err != nil {
 		return Member{}, fmt.Errorf("add chat member: %w", err)
@@ -860,32 +879,9 @@ func (s *Service) AddMembersResolved(ctx context.Context, user identity.User, ch
 	if err != nil {
 		return nil, err
 	}
-	added := make([]string, 0, len(candidates))
-	seq := int64(0)
-	for _, actorID := range candidates {
-		command, err := tx.Exec(ctx, `
-			INSERT INTO chat_members (chat_id, actor_id, org_id, role)
-			SELECT $1, target.id, target.org_id, 'member' FROM actors target
-			WHERE target.id = $2 AND target.org_id = $3 AND target.type = 'user'
-			  AND target.status = 'active' AND target.deleted_at IS NULL
-			ON CONFLICT (chat_id, actor_id) DO NOTHING`, chatID, actorID, user.OrgID)
-		if err != nil {
-			return nil, fmt.Errorf("add chat member: %w", err)
-		}
-		if command.RowsAffected() != 1 {
-			continue
-		}
-		auditID, err := id.New()
-		if err != nil {
-			return nil, err
-		}
-		if err := audit(ctx, tx, auditID, user, "chat.member.add", "actor", actorID); err != nil {
-			return nil, err
-		}
-		if seq, err = appendDurableEvent(ctx, tx, user, chatID, "member.joined", nil, map[string]any{"actor_id": actorID, "role": "member"}); err != nil {
-			return nil, err
-		}
-		added = append(added, actorID)
+	added, seq, err := addActivePeopleTx(ctx, tx, user, chatID, candidates)
+	if err != nil {
+		return nil, err
 	}
 	if then != nil {
 		if err := then(ctx, tx, added); err != nil {
@@ -902,6 +898,61 @@ func (s *Service) AddMembersResolved(ctx context.Context, user identity.User, ch
 		s.notify(user.OrgID, seq)
 	}
 	return added, nil
+}
+
+// AddDepartmentMembersTx follows an authorized department link under the
+// organization lock. A nil selection enrolls the whole department on link.
+// Subsequent assignments only enroll the newly assigned people.
+func AddDepartmentMembersTx(ctx context.Context, tx pgx.Tx, user identity.User, departmentID string, selection []string) error {
+	var chatID string
+	var people []string
+	err := tx.QueryRow(ctx, `
+	SELECT c.id, array_agg(dm.actor_id ORDER BY dm.actor_id)
+	FROM departments d
+	JOIN chats c ON c.org_id=d.org_id AND c.id=d.chat_id AND c.kind='group' AND c.archived_at IS NULL
+	JOIN department_members dm ON dm.org_id=d.org_id AND dm.department_id=d.id
+	WHERE d.org_id=$1 AND d.id=$2 AND ($3::uuid[] IS NULL OR dm.actor_id=ANY($3))
+	AND NOT EXISTS (SELECT 1 FROM chat_members cm WHERE cm.chat_id=c.id AND cm.actor_id=dm.actor_id)
+	GROUP BY c.id`, user.OrgID, departmentID, selection).Scan(&chatID, &people)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	_, _, err = addActivePeopleTx(ctx, tx, user, chatID, people)
+	return err
+}
+
+func addActivePeopleTx(ctx context.Context, tx pgx.Tx, user identity.User, chatID string, candidates []string) ([]string, int64, error) {
+	added := make([]string, 0, len(candidates))
+	seq := int64(0)
+	for _, actorID := range candidates {
+		command, err := tx.Exec(ctx, `
+			INSERT INTO chat_members (chat_id, actor_id, org_id, role)
+			SELECT $1, target.id, target.org_id, 'member' FROM actors target
+			WHERE target.id = $2 AND target.org_id = $3 AND target.type = 'user'
+			  AND target.status = 'active' AND target.deleted_at IS NULL
+			ON CONFLICT (chat_id, actor_id) DO NOTHING`, chatID, actorID, user.OrgID)
+		if err != nil {
+			return nil, 0, fmt.Errorf("add chat member: %w", err)
+		}
+		if command.RowsAffected() != 1 {
+			continue
+		}
+		auditID, err := id.New()
+		if err != nil {
+			return nil, 0, err
+		}
+		if err := audit(ctx, tx, auditID, user, "chat.member.add", "actor", actorID); err != nil {
+			return nil, 0, err
+		}
+		if seq, err = appendDurableEvent(ctx, tx, user, chatID, "member.joined", nil, map[string]any{"actor_id": actorID, "role": "member"}); err != nil {
+			return nil, 0, err
+		}
+		added = append(added, actorID)
+	}
+	return added, seq, nil
 }
 
 func (s *Service) UpdateMember(ctx context.Context, user identity.User, chatID, actorID string, input UpdateMemberInput) (Member, error) {

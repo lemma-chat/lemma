@@ -20,8 +20,10 @@ import {
   ownershipCandidates,
   permissionLabelKeys,
   roleLabelKey,
+  availableAdminPermissions,
+  adminPresets,
+  permissionSources,
   withPermission,
-  workspacePermissions,
   type MemberFilter,
   type OrganizationMember,
   type Permission,
@@ -47,6 +49,7 @@ import {
   SettingsGroup,
   SwitchRow,
 } from "@/ui/Settings";
+import { PickerSheet } from "@/ui/PickerSheet";
 import { TabChip } from "@/ui/TabChip";
 import { Text } from "@/ui/Text";
 import { TextField } from "@/ui/TextField";
@@ -423,29 +426,17 @@ export function MemberScreen({ actorID }: { actorID: string }) {
                 />
               )}
 
-              {rules.showsAdminPermissions && (
-                <SettingsGroup title={t("administratorPermissions")}>
-                  {workspacePermissions.map((code: Permission, index) => (
-                    <View key={code}>
-                      {index > 0 && <Divider />}
-                      <SwitchRow
-                        testID={`member-permission-${code}`}
-                        label={t(permissionLabelKeys[code])}
-                        value={member.permissions.includes(code)}
-                        disabled={busy !== null}
-                        onChange={(checked) =>
-                          void update("permissions", {
-                            permissions: withPermission(
-                              member.permissions,
-                              code,
-                              checked,
-                            ),
-                          })
-                        }
-                      />
-                    </View>
-                  ))}
-                </SettingsGroup>
+              {rules.showsAdminPermissions && member.status === "active" && (
+                <AdminPermissionEditor
+                  features={features}
+                  key={member.actor_id + ":" + member.permissions.join()}
+                  member={member}
+                  members={members.data ?? []}
+                  busy={busy !== null}
+                  save={(permissions) =>
+                    void update("permissions", { permissions })
+                  }
+                />
               )}
 
               <SettingsGroup
@@ -715,3 +706,105 @@ const styles = StyleSheet.create({
   identity: { alignItems: "center", gap: spacing[1] },
   note: { padding: spacing[3], borderRadius: radius.md },
 });
+
+function AdminPermissionEditor({
+  features,
+  member,
+  members,
+  busy,
+  save,
+}: {
+  member: OrganizationMember;
+  members: OrganizationMember[];
+  features: Iterable<string>;
+  busy: boolean;
+  save: (permissions: Permission[]) => void;
+}) {
+  const { t } = useTranslation();
+  const permissions = availableAdminPermissions(features);
+  const [draft, setDraft] = useState(member.permissions);
+  const [picker, setPicker] = useState<"adminTemplate" | "adminCopy" | null>(
+    null,
+  );
+  const sources = permissionSources(members, member.actor_id);
+  const dirty = permissions.some(
+    (code) => draft.includes(code) !== member.permissions.includes(code),
+  );
+  const options =
+    picker === "adminCopy"
+      ? sources.map((item) => ({
+          value: item.id,
+          label: item.label,
+          permissions: item.permissions,
+        }))
+      : adminPresets.map((item) => ({
+          value: item.label,
+          label: t(item.label),
+          permissions: item.permissions,
+        }));
+  return (
+    <>
+      <SettingsGroup
+        title={t("administratorPermissions")}
+        hint={t("adminTemplateHint")}
+      >
+        <NavRow
+          label={t("adminTemplate")}
+          disabled={busy}
+          onPress={() => setPicker("adminTemplate")}
+        />
+        {sources.length > 0 && (
+          <NavRow
+            label={t("adminCopy")}
+            disabled={busy}
+            onPress={() => setPicker("adminCopy")}
+          />
+        )}
+        {permissions.map((code) => (
+          <View key={code}>
+            <Divider />
+            <SwitchRow
+              testID={`member-permission-${code}`}
+              label={t(permissionLabelKeys[code])}
+              value={draft.includes(code)}
+              disabled={busy}
+              onChange={(checked) =>
+                setDraft(withPermission(draft, code, checked))
+              }
+            />
+          </View>
+        ))}
+        {dirty && (
+          <>
+            <ActionRow
+              label={t("save")}
+              pending={busy}
+              onPress={() => save(draft)}
+            />
+            <ActionRow
+              label={t("cancel")}
+              disabled={busy}
+              onPress={() => setDraft(member.permissions)}
+            />
+          </>
+        )}
+      </SettingsGroup>
+      {picker && (
+        <PickerSheet
+          visible
+          title={t(picker)}
+          value=""
+          options={options}
+          onClose={() => setPicker(null)}
+          onSelect={(value) => {
+            const option = options.find((item) => item.value === value);
+            if (option)
+              setDraft(
+                option.permissions.filter((code) => permissions.includes(code)),
+              );
+          }}
+        />
+      )}
+    </>
+  );
+}

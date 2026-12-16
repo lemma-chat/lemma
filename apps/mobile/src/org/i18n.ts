@@ -26,9 +26,11 @@ export const orgRu = {
     "{count, plural, one {# сотрудник} few {# сотрудника} many {# сотрудников} other {# сотрудника}}",
   orgDepartment: "Отдел",
   orgDepartmentChat: "Чат отдела",
+  orgChatLinkLegacy: "Группы, где вы владелец или администратор. Состав чата не изменится.",
+  orgCreateChatLegacy: "Создать закрытую группу «{name}» со всеми сотрудниками отдела и подотделов?",
   orgCreateChat: "Создать чат отдела",
   orgCreateChatConfirm:
-    "Создать закрытую группу «{name}» со всеми сотрудниками отдела и подотделов?",
+    "Создать закрытую группу «{name}» для отдела? Сотрудники этого отдела, включая новых, автоматически получат доступ к истории группы. При переводе они останутся в чате. Подотделы не входят.",
   orgCreateChatAction: "Создать",
   orgChatArchived: "Чат отдела в архиве",
   orgChatNotMember:
@@ -53,7 +55,7 @@ export const orgRu = {
   orgLinkChat: "Привязать чат",
   orgUnlinkChat: "Отвязать чат",
   orgLinkChatHint:
-    "Группы, где вы владелец или администратор. Состав чата не меняется.",
+    "Группы, где вы владелец или администратор. Сотрудники этого отдела, включая новых, автоматически получат доступ к истории группы. При переводе они останутся в чате. Подотделы не входят.",
   orgLinkChatEmpty: "Нет групп, которые можно привязать",
   orgUnlinkConfirm: "Отвязать чат от отдела?",
   orgUnlinkConfirmHint: "Чат и его участники останутся.",
@@ -224,9 +226,11 @@ export const orgEn: Record<keyof typeof orgRu, string> = {
   orgEmployees: "{count, plural, one {# member} other {# members}}",
   orgDepartment: "Department",
   orgDepartmentChat: "Department chat",
+  orgChatLinkLegacy: "Groups you own or administer. Membership stays unchanged.",
+  orgCreateChatLegacy: "Create a private group “{name}” with everyone in the department and its subdepartments?",
   orgCreateChat: "Create department chat",
   orgCreateChatConfirm:
-    "Create a private group «{name}» with everyone in the department and its subdepartments?",
+    "Create a private group «{name}» for the department? Current and future direct members of this department will see the group history. Transfers keep access. Subdepartments are excluded.",
   orgCreateChatAction: "Create",
   orgChatArchived: "The department chat is archived",
   orgChatNotMember:
@@ -250,7 +254,7 @@ export const orgEn: Record<keyof typeof orgRu, string> = {
   orgMore: "More",
   orgLinkChat: "Link a chat",
   orgUnlinkChat: "Unlink the chat",
-  orgLinkChatHint: "Groups you own or administer. Chat members do not change.",
+  orgLinkChatHint: "Groups you own or administer. Current and future direct members of this department will see the group history. Transfers keep access. Subdepartments are excluded.",
   orgLinkChatEmpty: "No groups to link",
   orgUnlinkConfirm: "Unlink the chat from the department?",
   orgUnlinkConfirmHint: "The chat and its members stay.",
