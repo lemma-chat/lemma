@@ -157,7 +157,7 @@ func TestSecurityEventsStopPendingMessages(t *testing.T) {
 				rotated, w.orgID, w.author.User.ActorID, w.author.SessionID)
 			w.exec(t, `UPDATE sessions SET revoked_at=now(), replaced_by=$2 WHERE id=$1`, w.author.SessionID, rotated)
 			stolen := sha256.Sum256([]byte("stolen"))
-			if _, err := w.identityRepo().RotateSession(ctx, stolen[:], identity.NewSession{}, time.Now()); !errors.Is(err, identity.ErrRefreshReuse) {
+			if _, _, err := w.identityRepo().RotateSession(ctx, stolen[:], identity.NewSession{}, time.Now()); !errors.Is(err, identity.ErrRefreshReuse) {
 				t.Fatalf("RotateSession() error = %v", err)
 			}
 		}},
@@ -572,7 +572,7 @@ func (w *world) setRefresh(t *testing.T, sessionID, token string, expired bool) 
 
 func (w *world) rotate(hash []byte) error {
 	fresh := sha256.Sum256([]byte(uuid.NewString()))
-	_, err := w.identityRepo().RotateSession(context.Background(), hash, identity.NewSession{
+	_, _, err := w.identityRepo().RotateSession(context.Background(), hash, identity.NewSession{
 		ID: uuid.NewString(), RefreshHash: fresh[:], ExpiresAt: time.Now().Add(time.Hour),
 	}, time.Now())
 	return err

@@ -3,6 +3,7 @@ package identity
 import (
 	"context"
 	"crypto/sha256"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"net/mail"
@@ -139,7 +140,7 @@ func (s *Service) Login(ctx context.Context, input LoginInput, device Device) (T
 	return s.issue(user, ids[0], refreshToken)
 }
 
-func (s *Service) Refresh(ctx context.Context, oldRefresh string, device Device) (Tokens, error) {
+func (s *Service) Refresh(ctx context.Context, oldRefresh string, device Device, nativeNonce string) (Tokens, error) {
 	if oldRefresh == "" || len(oldRefresh) > 1024 {
 		return Tokens{}, ErrInvalidRefreshToken
 	}
@@ -147,13 +148,26 @@ func (s *Service) Refresh(ctx context.Context, oldRefresh string, device Device)
 	if err != nil {
 		return Tokens{}, err
 	}
-	refreshToken, refreshHash, err := access.NewRefreshToken()
-	if err != nil {
-		return Tokens{}, err
+	var refreshToken string
+	if nativeNonce != "" {
+		if len(nativeNonce) != 64 {
+			return Tokens{}, ErrInvalidRefreshToken
+		}
+		nonce, err := hex.DecodeString(nativeNonce)
+		if err != nil {
+			return Tokens{}, ErrInvalidRefreshToken
+		}
+		refreshToken = s.tokens.NativeRefreshToken(oldRefresh, nonce)
+	} else {
+		refreshToken, _, err = access.NewRefreshToken()
+		if err != nil {
+			return Tokens{}, err
+		}
 	}
+	refreshHash := access.HashRefreshToken(refreshToken)
 	now := s.now().UTC()
-	oldHash := sha256.Sum256([]byte(oldRefresh))
-	user, err := s.repository.RotateSession(ctx, oldHash[:], NewSession{
+	oldHash := access.HashRefreshToken(oldRefresh)
+	user, sessionID, err := s.repository.RotateSession(ctx, oldHash[:], NewSession{
 		ID: sessionID, RefreshHash: refreshHash[:], ExpiresAt: now.Add(s.refreshTTL), Device: device,
 	}, now)
 	if err != nil {

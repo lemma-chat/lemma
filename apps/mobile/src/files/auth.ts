@@ -14,11 +14,17 @@ export async function withAuthorization<T extends { status: number }>(
   api: MessengerAPI,
   run: (authorization: string) => Promise<T>,
 ): Promise<T> {
-  const first = await run(await authorization(api));
+  const sent = await authorization(api);
+  const owner = api.tokenOwnerID();
+  const first = await run(sent);
   if (first.status !== 401) return first;
-  api.clearToken();
-  await api.refresh();
-  return run(await authorization(api));
+  if (sent === `Bearer ${api.token()}`) {
+    api.clearToken();
+    await api.refresh();
+  }
+  const next = await authorization(api);
+  if (owner && owner !== api.tokenOwnerID()) return first;
+  return run(next);
 }
 
 export function absoluteURL(api: MessengerAPI, url: string): string {

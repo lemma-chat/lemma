@@ -15,7 +15,7 @@ import type {
 } from "@comamessenger/core";
 import { createMessengerAPI } from "@/lib/api";
 import { claimUserData, clearUserData, serverStorage } from "@/lib/database";
-import { isNetworkError } from "@/lib/errors";
+import { isRefreshRejected } from "@comamessenger/core";
 import { pendingInvite } from "@/lib/inviteLinks";
 import { normalizeServerURL, type ServerTarget } from "@/lib/server";
 import { refreshTokenStore } from "@/lib/session";
@@ -76,23 +76,19 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       .branding()
       .then(setBranding)
       .catch(() => undefined);
-    if (!(await refreshTokenStore.load())) {
-      setPhase({ kind: "signed-out", server });
-      return;
-    }
     try {
       const tokens = await client.refresh();
       await claimUserData(tokens.user.id);
       setPhase({ kind: "signed-in", server, user: tokens.user });
     } catch (cause) {
-      if (!isNetworkError(cause)) {
+      if (isRefreshRejected(cause)) {
         setPhase({ kind: "signed-out", server });
         return;
       }
-      // Without network the stored session is still valid; asking for the
-      // password again would needlessly create a second session. With a
-      // cached account the app opens on saved data and reconnects by itself.
-      const user = await cachedUser().catch(() => null);
+      // Keep transient failures offline. Never show cached account data
+      // while secure storage is inaccessible or a logout has cleared it.
+      const stored = await refreshTokenStore.load().catch(() => null);
+      const user = stored ? await cachedUser().catch(() => null) : null;
       setPhase(
         user
           ? { kind: "signed-in", server, user }

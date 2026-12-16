@@ -1,4 +1,4 @@
-import { APIError, type MessengerAPI } from "./api";
+import { isRefreshRejected, type MessengerAPI } from "./api";
 import type {
   DurableEvent,
   MessageTask,
@@ -331,7 +331,7 @@ export class RealtimeCoordinator {
     } catch (cause) {
       if (this.stopped || generation !== this.generation) return;
       // A rejected refresh ends the session; retrying would loop forever.
-      if (cause instanceof APIError && cause.status === 401) {
+      if (isRefreshRejected(cause)) {
         this.callbacks.state("session_expired");
         this.callbacks.sessionExpired?.();
         return;
@@ -351,7 +351,7 @@ export class RealtimeCoordinator {
         void this.connect(true);
     } catch (cause) {
       if (this.stopped || generation !== this.generation) return;
-      if (cause instanceof APIError && cause.status === 401) {
+      if (isRefreshRejected(cause)) {
         this.callbacks.state("session_expired");
         this.callbacks.sessionExpired?.();
         return;

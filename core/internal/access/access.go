@@ -1,6 +1,7 @@
 package access
 
 import (
+	"crypto/hmac"
 	"crypto/rand"
 	"crypto/sha256"
 	"encoding/base64"
@@ -102,6 +103,16 @@ func NewRefreshToken() (plain string, hash [sha256.Size]byte, err error) {
 	plain = base64.RawURLEncoding.EncodeToString(random)
 	hash = sha256.Sum256([]byte(plain))
 	return plain, hash, nil
+}
+
+// NativeRefreshToken reproduces one mobile rotation after a lost response.
+// Separate this MAC from JWT signatures. Only its hash reaches the database.
+func (m *Manager) NativeRefreshToken(previous string, nonce []byte) string {
+	mac := hmac.New(sha256.New, m.key)
+	mac.Write([]byte("lemma/native-refresh/v1\x00"))
+	mac.Write(nonce) // fixed 32 bytes
+	mac.Write([]byte(previous))
+	return base64.RawURLEncoding.EncodeToString(mac.Sum(nil))
 }
 
 func HashRefreshToken(value string) [sha256.Size]byte {

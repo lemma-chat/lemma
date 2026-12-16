@@ -619,10 +619,10 @@ func insertSession(ctx context.Context, db execer, orgID, actorID string, sessio
 	return nil
 }
 
-func (r *Repository) RotateSession(ctx context.Context, refreshHash []byte, replacement NewSession, now time.Time) (User, error) {
+func (r *Repository) RotateSession(ctx context.Context, refreshHash []byte, replacement NewSession, now time.Time) (User, string, error) {
 	tx, err := r.pool.BeginTx(ctx, pgx.TxOptions{IsoLevel: pgx.Serializable})
 	if err != nil {
-		return User{}, fmt.Errorf("begin refresh rotation: %w", err)
+		return User{}, "", fmt.Errorf("begin refresh rotation: %w", err)
 	}
 	defer tx.Rollback(ctx)
 
@@ -644,7 +644,7 @@ func (r *Repository) RotateSession(ctx context.Context, refreshHash []byte, repl
 		JOIN actors a ON a.id = s.actor_id
 		JOIN users u ON u.actor_id = a.id
 		JOIN organizations o ON o.id = a.org_id
-		WHERE s.refresh_hash = $1
+		WHERE s.refresh_hash = $1 AND a.deleted_at IS NULL
 		FOR UPDATE OF s`, refreshHash).Scan(
 		&sessionID, &familyID, &expiresAt, &revokedAt, &replacedBy,
 		&user.ActorID, &user.OrgID, &user.OrganizationName, &user.OrgRole, &user.Email, &user.DisplayName,
@@ -652,15 +652,40 @@ func (r *Repository) RotateSession(ctx context.Context, refreshHash []byte, repl
 		&user.StatusEmoji, &user.StatusText, &user.StatusExpiresAt, &user.AvatarVersion, &user.Away,
 	)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return User{}, ErrInvalidRefreshToken
+		return User{}, "", ErrInvalidRefreshToken
 	}
 	if err != nil {
-		return User{}, fmt.Errorf("find refresh session: %w", err)
+		return User{}, "", fmt.Errorf("find refresh session: %w", err)
 	}
 
+	// A mobile retry must prove it knows the original random nonce as well
+	// as the old token. A different rotation (including every cookie refresh)
+	// produces a different hash and follows the normal reuse path below.
+	if replacedBy != nil && user.Status == "active" {
+		var successor string
+		err := tx.QueryRow(ctx, `
+			SELECT id FROM sessions
+			WHERE id=$1 AND family_id=$2 AND actor_id=$3 AND org_id=$4 AND refresh_hash=$5
+			  AND revoked_at IS NULL AND replaced_by IS NULL AND expires_at>$6
+			  AND created_at > $6::timestamptz - interval '24 hours'
+			FOR UPDATE`,
+			*replacedBy, familyID, user.ActorID, user.OrgID, replacement.RefreshHash, now).Scan(&successor)
+		if err == nil {
+			if err := loadPermissions(ctx, tx, &user); err != nil {
+				return User{}, "", err
+			}
+			if err := tx.Commit(ctx); err != nil {
+				return User{}, "", fmt.Errorf("commit refresh retry: %w", err)
+			}
+			return user, successor, nil
+		}
+		if !errors.Is(err, pgx.ErrNoRows) {
+			return User{}, "", fmt.Errorf("check refresh retry: %w", err)
+		}
+	}
 	if revokedAt != nil || replacedBy != nil {
 		if _, err := tx.Exec(ctx, `UPDATE sessions SET revoked_at = COALESCE(revoked_at, $2) WHERE family_id = $1`, familyID, now); err != nil {
-			return User{}, fmt.Errorf("revoke reused session family: %w", err)
+			return User{}, "", fmt.Errorf("revoke reused session family: %w", err)
 		}
 		// Only a token that was already replaced by a rotation and comes
 		// back may be stolen: what this device scheduled stops. A token of a
@@ -668,47 +693,47 @@ func (r *Repository) RotateSession(ctx context.Context, refreshHash []byte, repl
 		// replaced_by) is a stale retry, not a security event.
 		if replacedBy != nil {
 			if err := scheduledreset.RevokeFamilyTx(ctx, tx, user.OrgID, user.ActorID, familyID, scheduledreset.FamilyRefreshReuse); err != nil {
-				return User{}, err
+				return User{}, "", err
 			}
 		}
 		if err := tx.Commit(ctx); err != nil {
-			return User{}, fmt.Errorf("commit refresh reuse revocation: %w", err)
+			return User{}, "", fmt.Errorf("commit refresh reuse revocation: %w", err)
 		}
 		if replacedBy != nil {
 			scheduledreset.ReconcileAfter(ctx, r.pool, user.OrgID, user.ActorID)
 		}
-		return User{}, ErrRefreshReuse
+		return User{}, "", ErrRefreshReuse
 	}
 	if !expiresAt.After(now) || user.Status != "active" {
 		if _, err := tx.Exec(ctx, `UPDATE sessions SET revoked_at = COALESCE(revoked_at, $2) WHERE family_id = $1`, familyID, now); err != nil {
-			return User{}, fmt.Errorf("revoke expired session family: %w", err)
+			return User{}, "", fmt.Errorf("revoke expired session family: %w", err)
 		}
 		if err := tx.Commit(ctx); err != nil {
-			return User{}, fmt.Errorf("commit expired session revocation: %w", err)
+			return User{}, "", fmt.Errorf("commit expired session revocation: %w", err)
 		}
-		return User{}, ErrInvalidRefreshToken
+		return User{}, "", ErrInvalidRefreshToken
 	}
 
 	replacement.FamilyID = familyID
 	if err := insertSession(ctx, tx, user.OrgID, user.ActorID, replacement); err != nil {
-		return User{}, err
+		return User{}, "", err
 	}
 	command, err := tx.Exec(ctx, `
 		UPDATE sessions SET revoked_at = $2, replaced_by = $3, last_seen_at = $2
 		WHERE id = $1 AND revoked_at IS NULL AND replaced_by IS NULL`, sessionID, now, replacement.ID)
 	if err != nil {
-		return User{}, fmt.Errorf("replace refresh session: %w", err)
+		return User{}, "", fmt.Errorf("replace refresh session: %w", err)
 	}
 	if command.RowsAffected() != 1 {
-		return User{}, ErrInvalidRefreshToken
+		return User{}, "", ErrInvalidRefreshToken
 	}
 	if err := loadPermissions(ctx, tx, &user); err != nil {
-		return User{}, err
+		return User{}, "", err
 	}
 	if err := tx.Commit(ctx); err != nil {
-		return User{}, fmt.Errorf("commit refresh rotation: %w", err)
+		return User{}, "", fmt.Errorf("commit refresh rotation: %w", err)
 	}
-	return user, nil
+	return user, replacement.ID, nil
 }
 
 func (r *Repository) ResolveSession(ctx context.Context, sessionID, actorID string, now time.Time) (User, error) {
