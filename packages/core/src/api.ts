@@ -223,6 +223,14 @@ export class APIError extends Error {
     this.name = "APIError";
   }
 }
+export function isRefreshRejected(error: unknown): boolean {
+  return (
+    error instanceof APIError &&
+    error.status === 401 &&
+    error.code === "invalid_refresh_token"
+  );
+}
+
 export async function getHealth(apiURL: string): Promise<ServiceHealth> {
   try {
     const response = await fetch(`${apiURL}/healthz`);
@@ -237,6 +245,8 @@ export async function getHealth(apiURL: string): Promise<ServiceHealth> {
  * auth requests to body transport; the store must be platform secure storage.
  */
 export interface RefreshTokenStore {
+  /** A durable, per-token random nonce for retrying a lost rotation response. */
+  nonce?(token: string): Promise<string>;
   load(): Promise<string | null>;
   save(token: string | null): Promise<void>;
 }
@@ -2329,18 +2339,26 @@ export class MessengerAPI {
         "invalid_refresh_token",
         "Refresh token is invalid.",
       );
+    const nonce = await store.nonce?.(refreshToken);
     try {
-      return await this.request<TokenResponse>(
+      const tokens = await this.request<TokenResponse>(
         "/api/v1/auth/refresh",
         {
           method: "POST",
+          headers: nonce ? { "X-Lemma-Refresh-Nonce": nonce } : undefined,
           body: JSON.stringify({ refresh_token: refreshToken }),
         },
         false,
       );
+      if ((await store.load()) !== refreshToken)
+        throw new Error("Session changed during refresh.");
+      return tokens;
     } catch (error) {
-      if (error instanceof APIError && error.status === 401)
+      if (isRefreshRejected(error)) {
+        if ((await store.load()) !== refreshToken)
+          throw new Error("Session changed during refresh.");
         await store.save(null);
+      }
       throw error;
     }
   }
@@ -2359,6 +2377,8 @@ export class MessengerAPI {
   ): Promise<T> {
     if (ownerID !== undefined && this.tokenOwnerID() !== ownerID)
       throw new APIError(401, "unauthorized", "Signed in as another person.");
+    const sentToken = this.accessToken;
+    const sentOwner = this.tokenOwnerID();
     const headers = new Headers(init.headers);
     if (init.body && !headers.has("Content-Type"))
       headers.set("Content-Type", "application/json");
@@ -2370,13 +2390,18 @@ export class MessengerAPI {
       headers,
       credentials,
     });
-    if (response.status === 401 && retry && path !== "/api/v1/auth/refresh") {
+    if (
+      response.status === 401 &&
+      retry &&
+      path !== "/api/v1/auth/refresh" &&
+      path !== "/api/v1/auth/login"
+    ) {
       try {
-        await this.refresh();
+        await this.refreshIfNeeded(sentToken, sentOwner);
         return this.request<T>(path, init, false, ownerID);
-      } catch {
-        this.accessToken = null;
-        this.accessTokenOwner = null;
+      } catch (cause) {
+        if (this.refreshTokens && !isRefreshRejected(cause)) throw cause;
+        this.clearToken(sentToken);
       }
     }
     if (!response.ok) {
@@ -2399,7 +2424,19 @@ export class MessengerAPI {
     if (!body) return undefined as T;
     return JSON.parse(body) as T;
   }
+  // Slow 401s often arrive after a parallel request already refreshed.
+  private async refreshIfNeeded(
+    sentToken: string | null,
+    sentOwner: string | null,
+  ): Promise<void> {
+    if (!this.accessToken || this.accessToken === sentToken)
+      await this.refresh();
+    if (sentOwner && sentOwner !== this.tokenOwnerID())
+      throw new APIError(401, "unauthorized", "Signed in as another person.");
+  }
   private async requestBlob(path: string, retry = true): Promise<Blob> {
+    const sentToken = this.accessToken;
+    const sentOwner = this.tokenOwnerID();
     const headers = new Headers();
     if (this.accessToken)
       headers.set("Authorization", `Bearer ${this.accessToken}`);
@@ -2409,7 +2446,7 @@ export class MessengerAPI {
       credentials,
     });
     if (response.status === 401 && retry) {
-      await this.refresh();
+      await this.refreshIfNeeded(sentToken, sentOwner);
       return this.requestBlob(path, false);
     }
     if (!response.ok) {

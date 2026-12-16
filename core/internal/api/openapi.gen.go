@@ -10375,6 +10375,9 @@ type LoginParamsXComaClient string
 type RefreshParams struct {
 	// XComaClient `native` switches refresh token transport from the HttpOnly cookie to JSON bodies. Ignored when an Origin header is present.
 	XComaClient *RefreshParamsXComaClient `json:"X-Coma-Client,omitempty"`
+
+	// XLemmaRefreshNonce Native only. Persist 32 random bytes per refresh token before sending. An identical retry within 24 hours recovers only the still-active direct successor. Treat as sensitive.
+	XLemmaRefreshNonce *string `json:"X-Lemma-Refresh-Nonce,omitempty"`
 }
 
 // RefreshParamsXComaClient defines parameters for Refresh.

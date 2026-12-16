@@ -1097,7 +1097,7 @@ func e2eRequest(t *testing.T, client *standardhttp.Client, method, endpoint, tok
 
 // e2eClientRequest sends a POST as the native mobile client would, optionally
 // with a browser Origin to check that the cookie transport cannot be bypassed.
-func e2eClientRequest(t *testing.T, client *standardhttp.Client, endpoint, origin string, body any, wantStatus int, output any) standardhttp.Header {
+func e2eClientRequest(t *testing.T, client *standardhttp.Client, endpoint, origin string, body any, wantStatus int, output any, nonce ...string) standardhttp.Header {
 	t.Helper()
 	encoded, err := json.Marshal(body)
 	if err != nil {
@@ -1109,6 +1109,9 @@ func e2eClientRequest(t *testing.T, client *standardhttp.Client, endpoint, origi
 	}
 	request.Header.Set("Content-Type", "application/json")
 	request.Header.Set(clientKindHeader, "native")
+	if len(nonce) > 0 {
+		request.Header.Set("X-Lemma-Refresh-Nonce", nonce[0])
+	}
 	if origin != "" {
 		request.Header.Set("Origin", origin)
 	}

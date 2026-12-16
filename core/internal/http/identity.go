@@ -608,7 +608,11 @@ func (h *identityHandlers) refresh(w standardhttp.ResponseWriter, r *standardhtt
 		h.writeError(w, r, standardhttp.StatusUnauthorized, "invalid_refresh_token", "Refresh token is invalid.")
 		return
 	}
-	tokens, err := h.service.Refresh(r.Context(), refreshToken, h.requestDevice(r))
+	var nonce string
+	if h.nativeClient(r) {
+		nonce = r.Header.Get("X-Lemma-Refresh-Nonce")
+	}
+	tokens, err := h.service.Refresh(r.Context(), refreshToken, h.requestDevice(r), nonce)
 	if errors.Is(err, identity.ErrInvalidRefreshToken) || errors.Is(err, identity.ErrRefreshReuse) {
 		h.clearRefreshCookie(w)
 		h.writeError(w, r, standardhttp.StatusUnauthorized, "invalid_refresh_token", "Refresh token is invalid.")

@@ -79,6 +79,10 @@ paths:
       description: "Browsers present the HttpOnly refresh cookie. Native clients send `X-Coma-Client: native` without an Origin header and pass the refresh token in the body instead."
       parameters:
         - { $ref: "#/components/parameters/ClientKind" }
+        - name: X-Lemma-Refresh-Nonce
+          in: header
+          description: Native only. Persist 32 random bytes per refresh token before sending. An identical retry within 24 hours recovers only the still-active direct successor. Treat as sensitive.
+          schema: { type: string, pattern: "^[0-9a-fA-F]{64}$" }
       requestBody:
         required: false
         content:

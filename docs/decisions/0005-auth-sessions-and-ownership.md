@@ -11,7 +11,7 @@ Phase 1 introduces the first security boundary: one organization, human users, b
 
 - Passwords use Argon2id with a per-password random salt and versioned parameters stored in the encoded hash.
 - Access tokens are short-lived signed JWTs. Refresh tokens are opaque random values; only their SHA-256 hashes are stored.
-- Every refresh rotation creates a new session row in the same family and revokes the previous row. Reuse of any replaced token revokes the complete family.
+- Every refresh rotation creates a new session row in the same family and revokes the previous row. Reuse of a replaced token revokes the complete family. Native clients can retry the same rotation after losing the response. They persist a fresh 256-bit nonce in secure storage before each rotation. The server derives the successor using a domain-separated HMAC over the nonce and previous token. For up to 24 hours an exact retry can recover only the active direct successor, without extending its lifetime. A previous token alone, a different nonce or a superseded successor still triggers reuse detection. Keep nonces out of logs.
 - Browser refresh tokens use `HttpOnly`, `SameSite=Lax` cookies. `Secure` is mandatory outside development. Cookie-authenticated mutation endpoints validate `Origin` against `PUBLIC_APP_URL`.
 - An organization may have several owners. Database-level deferred constraints prevent a transaction from leaving it without an active owner.
 - Group chats and channels may have several owners. Database-level deferred constraints prevent a non-archived group or channel from losing its last active owner membership.

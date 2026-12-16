@@ -7918,6 +7918,8 @@ export interface operations {
             header?: {
                 /** @description `native` switches refresh token transport from the HttpOnly cookie to JSON bodies. Ignored when an Origin header is present. */
                 "X-Coma-Client"?: components["parameters"]["ClientKind"];
+                /** @description Native only. Persist 32 random bytes per refresh token before sending. An identical retry within 24 hours recovers only the still-active direct successor. Treat as sensitive. */
+                "X-Lemma-Refresh-Nonce"?: string;
             };
             path?: never;
             cookie?: never;
