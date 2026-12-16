@@ -8016,8 +8016,9 @@ type MessageDepartmentMention struct {
 
 // MessagePage defines model for MessagePage.
 type MessagePage struct {
-	Messages      []Message `json:"messages"`
-	NextBeforeSeq *int64    `json:"next_before_seq"`
+	Authors       *map[string]string `json:"authors,omitempty"`
+	Messages      []Message          `json:"messages"`
+	NextBeforeSeq *int64             `json:"next_before_seq"`
 }
 
 // MessagePin defines model for MessagePin.
@@ -8763,7 +8764,7 @@ type RealtimeHelloFrameV1 struct {
 	ConnectionId  openapi_types.UUID `json:"connection_id"`
 	CurrentSeq    int64              `json:"current_seq"`
 
-	// Features Optional protocol additions this server accepts. typing_actions: the action field on typing frames. message_requests: requests («Запрос») — the request REST routes, Message.request and the request.* events. message_reminders: personal reminders («Напомнить мне») — the reminder REST routes and the reminder.* events. org_structure: departments and positions («Оргструктура») — the org REST routes, the org fields of ActorSummary, OrganizationMember and Message, mentioned_department_ids in message, request and scheduled message bodies, the department and position request audiences and the org.updated event. message_tasks: tasks («Задача») — the task REST routes, GET /api/v1/inbox/waiting, Message.task, the task fields of the unread snapshot and the task.updated and task.notified events. message_polls: polls («Опрос») — the poll REST routes, Message.poll and Message.poll_viewer, kind=polls of GET /api/v1/inbox/waiting, the poll fields of the unread snapshot and the poll.updated, poll.vote.updated and poll.notified events. actor_away: «Отсутствую» — GET/PUT/DELETE /api/v1/me/away, GET /api/v1/me/substituting, the away field of User, ActorSummary, ChatMember and OrganizationMember, presence on GET /api/v1/actors, Message.auto_reply and the actor.away.updated, away.substitute.assigned and away.substitute.removed events. chat_registry enables the group and channel registry and audited private entry with chats.access. department_chat_enrollment enrolls direct department members in linked groups. A client hides a feature the server does not list.
+	// Features Optional protocol additions this server accepts. typing_actions: the action field on typing frames. message_requests: requests («Запрос») — the request REST routes, Message.request and the request.* events. message_reminders: personal reminders («Напомнить мне») — the reminder REST routes and the reminder.* events. org_structure: departments and positions («Оргструктура») — the org REST routes, the org fields of ActorSummary, OrganizationMember and Message, mentioned_department_ids in message, request and scheduled message bodies, the department and position request audiences and the org.updated event. message_tasks: tasks («Задача») — the task REST routes, GET /api/v1/inbox/waiting, Message.task, the task fields of the unread snapshot and the task.updated and task.notified events. message_polls: polls («Опрос») — the poll REST routes, Message.poll and Message.poll_viewer, kind=polls of GET /api/v1/inbox/waiting, the poll fields of the unread snapshot and the poll.updated, poll.vote.updated and poll.notified events. actor_away: «Отсутствую» — GET/PUT/DELETE /api/v1/me/away, GET /api/v1/me/substituting, the away field of User, ActorSummary, ChatMember and OrganizationMember, presence on GET /api/v1/actors, Message.auto_reply and the actor.away.updated, away.substitute.assigned and away.substitute.removed events. chat_archive enables member-only read-only history and audited restoration with chats.access. chat_registry enables the group and channel registry and audited private entry with chats.access. department_chat_enrollment enrolls direct department members in linked groups. A client hides a feature the server does not list.
 	Features            *[]string              `json:"features,omitempty"`
 	HeartbeatIntervalMs int                    `json:"heartbeat_interval_ms"`
 	MaxUnackedEvents    int                    `json:"max_unacked_events"`
@@ -10474,6 +10475,12 @@ type GetBrandingAssetParamsKind string
 type DiscoverChatsParams struct {
 	// IncludePeople Include active human colleagues available for a direct chat. No chat is created.
 	IncludePeople *bool `form:"include_people,omitempty" json:"include_people,omitempty"`
+}
+
+// ArchivedMessagesParams defines parameters for ArchivedMessages.
+type ArchivedMessagesParams struct {
+	BeforeSeq *int64 `form:"before_seq,omitempty" json:"before_seq,omitempty"`
+	Limit     *int   `form:"limit,omitempty" json:"limit,omitempty"`
 }
 
 // GetChatAvatarParams defines parameters for GetChatAvatar.

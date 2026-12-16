@@ -207,6 +207,52 @@ func TestWorkspaceChatModeratorManagesNonOwnedChats(t *testing.T) {
 	if err := service.Archive(ctx, moderator, groupID); err != nil {
 		t.Fatalf("moderator Archive(group) error = %v", err)
 	}
+	t.Run("archive respects membership and separate restoration permission", func(t *testing.T) {
+		member := identity.User{OrgID: orgID, ActorID: chatOwnerID, OrgRole: "member"}
+		list, err := service.Archived(ctx, member)
+		if err != nil || len(list) != 1 || !list[0].Archived || !list[0].Joined || list[0].ID != groupID {
+			t.Fatalf("archive for member: %+v %v", list, err)
+		}
+		if list, err := service.Archived(ctx, identity.User{ActorID: targetID, OrgID: orgID}); err != nil || len(list) != 0 {
+			t.Fatalf("removed before archive: %+v %v", list, err)
+		}
+		if list, err := service.Archived(ctx, moderator); err != nil || len(list) != 0 {
+			t.Fatalf("outsider: %+v %v", list, err)
+		}
+		for _, u := range []identity.User{member, moderator, plainAdmin} {
+			if err := service.Restore(ctx, u, groupID); !errors.Is(err, ErrForbidden) {
+				t.Fatalf("restore without grant: %v", err)
+			}
+		}
+		if err := service.Restore(ctx, workspaceOwner, groupID); err != nil {
+			t.Fatal(err)
+		}
+		if err := service.Restore(ctx, workspaceOwner, groupID); !errors.Is(err, ErrConflict) {
+			t.Fatalf("double restore: %v", err)
+		}
+		if err := service.Restore(ctx, workspaceOwner, directID); !errors.Is(err, ErrConflict) {
+			t.Fatalf("direct: %v", err)
+		}
+		if list, err := service.Archived(ctx, member); err != nil || len(list) != 0 {
+			t.Fatalf("restored in archive: %+v %v", list, err)
+		}
+		if err := service.Archive(ctx, workspaceOwner, groupID); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := pool.Exec(ctx, "INSERT INTO actor_permissions(org_id,actor_id,permission,granted_by) VALUES($1,$2,'chats.access',$3)", orgID, moderatorID, workspaceOwnerID); err != nil {
+			t.Fatal(err)
+		}
+		if err := service.Restore(ctx, moderator, groupID); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := service.Get(ctx, moderator, groupID); !errors.Is(err, ErrNotFound) {
+			t.Fatalf("restore gave membership: %v", err)
+		}
+		var n int
+		if err := pool.QueryRow(ctx, "SELECT count(*) FROM audit_log WHERE target_id=$1 AND action='chat.restore'", groupID).Scan(&n); err != nil || n != 2 {
+			t.Fatalf("restore audit: %d %v", n, err)
+		}
+	})
 	var auditCount int
 	if err := pool.QueryRow(ctx, `
 		SELECT count(*) FROM audit_log

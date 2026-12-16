@@ -1,5 +1,6 @@
 import { useState, type ReactNode } from "react";
 import {
+  Archive,
   Bell,
   BookOpen,
   ChevronDown,
@@ -221,6 +222,17 @@ export function MorePage() {
             onClick={() => navigate("/settings/profile")}
           />
           <div className="more-page__divider" />
+          {canAccessSettingsPage(user, "archive", features) && (
+            <>
+              <MoreRow
+                icon={<Archive aria-hidden="true" />}
+                title={t("personalArchiveTitle")}
+                hint={t("personalArchiveHint")}
+                onClick={() => navigate("/settings/archive")}
+              />
+              <div className="more-page__divider" />
+            </>
+          )}
           <MoreRow
             icon={<Clock3 aria-hidden="true" />}
             title={t("scheduledTitle")}

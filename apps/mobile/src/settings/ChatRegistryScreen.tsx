@@ -18,22 +18,41 @@ import { ActionRow, Divider, SettingsGroup } from "@/ui/Settings";
 import { Text } from "@/ui/Text";
 import { SettingsScreen } from "./SettingsScreen";
 
-export function ChatRegistryScreen() {
+export function ChatRegistryScreen({ archive = false }: { archive?: boolean }) {
   const { t } = useTranslation();
   const { api, user } = useSignedIn();
   const { store, scheduleReload } = useMessenger();
   const [search, setSearch] = useState("");
   const [pending, setPending] = useState("");
   const features = useStore(store, (state) => state.features);
-  const allowed = canAccessSettingsPage(user, "workspace-chats", features);
+  const hasArchive = canAccessSettingsPage(user, "archive", features);
+  const registryAccess = canAccessSettingsPage(
+    user,
+    "workspace-chats",
+    features,
+  );
+  const allowed = archive ? hasArchive : registryAccess;
   const query = useQuery({
-    queryKey: ["chat-registry", api.apiURL, user.id],
-    queryFn: () => api.chatRegistry(),
+    queryKey: [archive ? "chat-archive" : "chat-registry", api.apiURL, user.id],
+    queryFn: () => (archive ? api.archivedChats() : api.chatRegistry()),
     enabled: allowed,
     gcTime: 0,
     retry: false,
   });
   const rows = matchingRegistryChats(query.data ?? [], search);
+  async function restore(row: RegistryChat) {
+    if (pending) return;
+    setPending(row.id);
+    try {
+      await api.restoreChat(row.id);
+      scheduleReload();
+    } catch (cause) {
+      Alert.alert(t("actionFailed"), messageOf(cause));
+    } finally {
+      await query.refetch();
+      setPending("");
+    }
+  }
   async function join(row: RegistryChat) {
     if (pending || row.archived) return;
     setPending(row.id);
@@ -54,7 +73,15 @@ export function ChatRegistryScreen() {
     }
   }
   function open(row: RegistryChat) {
-    if (row.archived || pending) return;
+    if (pending) return;
+    if (row.archived) {
+      if (row.joined && hasArchive)
+        router.push({
+          pathname: "/settings/archive",
+          params: { id: row.id, name: row.name },
+        } as never);
+      return;
+    }
     if (row.joined) return router.push(`/chat/${row.id}`);
     if (row.visibility === "public") return void join(row);
     Alert.alert(t("registryJoin"), t("registryConfirm", { name: row.name }), [
@@ -63,8 +90,14 @@ export function ChatRegistryScreen() {
     ]);
   }
   return (
-    <SettingsScreen allowed={allowed} title={t("chatRegistry")} query={query}>
-      <Text tone="muted">{t("chatRegistryHint")}</Text>
+    <SettingsScreen
+      allowed={allowed}
+      title={t(archive ? "personalArchiveTitle" : "chatRegistry")}
+      query={query}
+    >
+      <Text tone="muted">
+        {t(archive ? "personalArchiveHint" : "chatRegistryHint")}
+      </Text>
       <SearchField
         value={search}
         onChange={setSearch}
@@ -82,16 +115,40 @@ export function ChatRegistryScreen() {
               <ActionRow
                 label={
                   row.archived
-                    ? row.name
+                    ? row.joined && hasArchive
+                      ? [row.name, t("archiveHistory")].join(" · ")
+                      : row.name
                     : [row.name, t(row.joined ? "open" : "registryJoin")].join(
                         " · ",
                       )
                 }
                 hint={registryDetails(row, t)}
-                disabled={row.archived || !!pending}
-                pending={pending === row.id}
+                disabled={
+                  (row.archived && (!row.joined || !hasArchive)) || !!pending
+                }
+                pending={!row.archived && pending === row.id}
                 onPress={() => open(row)}
               />
+              {row.archived && hasArchive && registryAccess && (
+                <ActionRow
+                  label={t("archiveRestore")}
+                  disabled={!!pending}
+                  pending={pending === row.id}
+                  onPress={() =>
+                    Alert.alert(
+                      t("archiveRestore"),
+                      t("archiveConfirm", { name: row.name }),
+                      [
+                        { text: t("cancel"), style: "cancel" },
+                        {
+                          text: t("archiveRestore"),
+                          onPress: () => void restore(row),
+                        },
+                      ],
+                    )
+                  }
+                />
+              )}
             </View>
           ))}
         </SettingsGroup>

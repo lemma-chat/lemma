@@ -26,6 +26,56 @@ func TestValidation(t *testing.T) {
 	}
 }
 
+func TestArchiveReadOnly(t *testing.T) {
+	pool := testdb.New(t)
+	f := seedFixture(t, pool)
+	s := NewService(pool, 64*1024, 100, nil)
+	ctx := context.Background()
+	for _, chatID := range []string{f.groupID, f.channelID} {
+		removed, _, err := s.Create(ctx, f.owner, chatID, CreateInput{ClientMsgID: mustID(t), Body: "removed", BodyFormat: "plain"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := s.Delete(ctx, f.owner, removed.ID); err != nil {
+			t.Fatal(err)
+		}
+		root, _, err := s.Create(ctx, f.owner, chatID, CreateInput{ClientMsgID: mustID(t), Body: "hello", BodyFormat: "plain"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		reply, _, err := s.Create(ctx, f.owner, chatID, CreateInput{ClientMsgID: mustID(t), Body: "reply", BodyFormat: "plain", ThreadRootID: &root.ID})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := s.ListArchived(ctx, f.member, chatID, ListOptions{}); !errors.Is(err, ErrNotFound) {
+			t.Fatalf("active: %v", err)
+		}
+		if _, err := pool.Exec(ctx, "UPDATE chats SET archived_at=now() WHERE id=$1", chatID); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := s.List(ctx, f.member, chatID, ListOptions{}); !errors.Is(err, ErrNotFound) {
+			t.Fatalf("normal listing: %v", err)
+		}
+		if _, _, err := s.Create(ctx, f.owner, chatID, CreateInput{ClientMsgID: mustID(t), Body: "blocked", BodyFormat: "plain"}); !errors.Is(err, ErrNotFound) {
+			t.Fatalf("write: %v", err)
+		}
+		if _, err := s.ListArchived(ctx, f.moderator, chatID, ListOptions{}); !errors.Is(err, ErrNotFound) {
+			t.Fatalf("outsider: %v", err)
+		}
+		page, err := s.ListArchived(ctx, f.member, chatID, ListOptions{Limit: 1})
+		if err != nil || len(page.Messages) != 1 || page.Messages[0].ID != reply.ID || page.NextBeforeSeq == nil || page.Authors[f.owner.ActorID] != "owner" {
+			t.Fatalf("page 1: %+v %v", page, err)
+		}
+		page, err = s.ListArchived(ctx, f.member, chatID, ListOptions{BeforeSeq: page.NextBeforeSeq})
+		if err != nil || len(page.Messages) != 2 || page.Messages[0].ID != root.ID || page.NextBeforeSeq != nil {
+			t.Fatalf("page 2: %+v %v", page, err)
+		}
+		if item := page.Messages[1]; item.DeletedAt == nil || item.Body != "" || len(item.Files) > 0 || item.Blocks != nil {
+			t.Fatalf("deleted message returned content")
+		}
+	}
+}
+
 func TestMessageCoreIntegration(t *testing.T) {
 	pool := testdb.New(t)
 	fixture := seedFixture(t, pool)

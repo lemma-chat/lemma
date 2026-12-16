@@ -49,13 +49,23 @@ func requireChatAccess(ctx context.Context, tx pgx.Tx, user identity.User) error
 }
 
 func (s *Service) Registry(ctx context.Context, user identity.User) ([]RegistryEntry, error) {
+	return s.registry(ctx, user, false)
+}
+
+func (s *Service) Archived(ctx context.Context, user identity.User) ([]RegistryEntry, error) {
+	return s.registry(ctx, user, true)
+}
+
+func (s *Service) registry(ctx context.Context, user identity.User, ownArchive bool) ([]RegistryEntry, error) {
 	tx, err := s.pool.Begin(ctx)
 	if err != nil {
 		return nil, err
 	}
 	defer tx.Rollback(ctx)
-	if err := requireChatAccess(ctx, tx, user); err != nil {
-		return nil, err
+	if !ownArchive {
+		if err := requireChatAccess(ctx, tx, user); err != nil {
+			return nil, err
+		}
 	}
 	rows, err := tx.Query(ctx, `
 		SELECT c.id, c.name, c.kind, c.visibility, COALESCE(max(a.display_name), ''), count(cm.actor_id),
@@ -64,7 +74,13 @@ func (s *Service) Registry(ctx context.Context, user identity.User) ([]RegistryE
 		LEFT JOIN chat_members cm ON cm.org_id=c.org_id AND cm.chat_id=c.id
 		LEFT JOIN actors a ON cm.role='owner' AND a.org_id=c.org_id AND a.id=cm.actor_id
 		WHERE c.org_id=$1 AND c.kind IN ('group','channel')
-		GROUP BY c.id ORDER BY c.archived_at IS NOT NULL, lower(c.name), c.id`, user.OrgID, user.ActorID)
+		  AND (NOT $3::boolean OR (c.archived_at IS NOT NULL AND EXISTS (
+			SELECT 1 FROM chat_members mine
+			JOIN actors viewer ON viewer.org_id=mine.org_id AND viewer.id=mine.actor_id
+			WHERE mine.org_id=c.org_id AND mine.chat_id=c.id AND mine.actor_id=$2
+			  AND viewer.type='user' AND viewer.status='active' AND viewer.deleted_at IS NULL
+		  )))
+		 GROUP BY c.id ORDER BY c.archived_at IS NOT NULL, lower(c.name), c.id`, user.OrgID, user.ActorID, ownArchive)
 	if err != nil {
 		return nil, err
 	}
