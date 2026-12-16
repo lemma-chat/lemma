@@ -39,6 +39,22 @@ function user(role: User["role"], permissions: Permission[] = []): User {
 }
 
 describe("settings registry", () => {
+  it("shows the personal archive only on compatible servers, independently of registry access", () => {
+    const member = user("member");
+    expect(canAccessSettingsPage(member, "archive", ["chat_registry"])).toBe(
+      false,
+    );
+    expect(canAccessSettingsPage(member, "archive", ["chat_archive"])).toBe(
+      true,
+    );
+    expect(
+      canAccessSettingsPage(member, "workspace-chats", [
+        "chat_registry",
+        "chat_archive",
+      ]),
+    ).toBe(false);
+    expect(settingForPath("/settings/archive")?.id).toBe("archive");
+  });
   it("keeps private entry distinct from moderation and out of the usual presets", () => {
     const features = ["chat_registry"];
     expect(canAccessSettingsPage(user("owner"), "workspace-chats")).toBe(false);

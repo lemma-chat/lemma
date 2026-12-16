@@ -257,6 +257,8 @@ export function Messenger({
     />
   ) : activeSettings?.id === "workspace-general" ? (
     <WorkspaceGeneralPage api={api} user={user} navigate={navigate} />
+  ) : activeSettings?.id === "archive" ? (
+    <WorkspaceChatsPage key="archive" archive />
   ) : activeSettings?.id === "workspace-chats" ? (
     <WorkspaceChatsPage />
   ) : activeSettings?.id === "workspace-members" ? (

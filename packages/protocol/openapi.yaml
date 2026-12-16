@@ -1728,6 +1728,62 @@ paths:
         "403": { $ref: "#/components/responses/Error" }
         "404": { $ref: "#/components/responses/Error" }
         "422": { $ref: "#/components/responses/Error" }
+  /api/v1/chats/archived:
+    get:
+      operationId: archivedChats
+      description: Only archived groups and channels where the caller retained membership.
+      security: [{ bearerAuth: [] }]
+      responses:
+        "200":
+          description: Includes archived groups and channels.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [chats]
+                properties:
+                  chats:
+                    type: array
+                    items: { $ref: "#/components/schemas/RegistryChat" }
+        "403": { $ref: "#/components/responses/Error" }
+  /api/v1/chats/{chat_id}/restore:
+    post:
+      operationId: restoreChat
+      description: Restore an archived group or channel without joining it. Requires ownership or chats.access.
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { $ref: "#/components/parameters/ChatId" }
+      responses:
+        "204": { description: Restored and audited. }
+        "403": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+  /api/v1/chats/{chat_id}/archived-messages:
+    get:
+      operationId: archivedMessages
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { $ref: "#/components/parameters/ChatId" }
+        - {
+            name: before_seq,
+            in: query,
+            schema: { type: integer, format: int64, minimum: 1 },
+          }
+        - {
+            name: limit,
+            in: query,
+            schema: { type: integer, minimum: 1, maximum: 100, default: 50 },
+          }
+      responses:
+        "200":
+          description: Read-only history including thread replies, newest first. Archived chat members only.
+          content:
+            {
+              application/json:
+                { schema: { $ref: "#/components/schemas/MessagePage" } },
+            }
+        "404": { $ref: "#/components/responses/Error" }
+        "429": { $ref: "#/components/responses/Error" }
+        "422": { $ref: "#/components/responses/Error" }
   /api/v1/chats/registry:
     get:
       operationId: chatRegistry
@@ -9560,6 +9616,7 @@ components:
       additionalProperties: false
       required: [messages, next_before_seq]
       properties:
+        authors: { type: object, additionalProperties: { type: string } }
         messages:
           { type: array, items: { $ref: "#/components/schemas/Message" } }
         next_before_seq: { type: [integer, "null"], format: int64, minimum: 1 }

@@ -134,6 +134,7 @@ export type SettingsPageID =
   | "security"
   | "workspace"
   | "workspace-general"
+  | "archive"
   | "workspace-chats"
   | "workspace-members"
   | "workspace-invitations"
@@ -173,6 +174,13 @@ export const settingsRegistry: readonly SettingsEntry[] = [
     path: "/settings/notifications",
     group: "personal",
     labelKey: "notifications",
+  },
+  {
+    id: "archive",
+    path: "/settings/archive",
+    group: "personal",
+    labelKey: "personalArchiveTitle",
+    feature: "chat_archive",
   },
   {
     id: "security",

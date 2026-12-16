@@ -13,6 +13,15 @@ import (
 )
 
 func (h *identityHandlers) listMessages(w standardhttp.ResponseWriter, r *standardhttp.Request) {
+	h.messagePage(w, r, false)
+}
+
+func (h *identityHandlers) archivedMessages(w standardhttp.ResponseWriter, r *standardhttp.Request) {
+	w.Header().Set("Cache-Control", "no-store")
+	h.messagePage(w, r, true)
+}
+
+func (h *identityHandlers) messagePage(w standardhttp.ResponseWriter, r *standardhttp.Request, archived bool) {
 	options := message.ListOptions{}
 	if raw := r.URL.Query().Get("before_seq"); raw != "" {
 		value, err := strconv.ParseInt(raw, 10, 64)
@@ -33,7 +42,11 @@ func (h *identityHandlers) listMessages(w standardhttp.ResponseWriter, r *standa
 	if value := r.URL.Query().Get("thread_root_id"); value != "" {
 		options.ThreadRootID = &value
 	}
-	result, err := h.messages.List(r.Context(), authFromContext(r.Context()).User, chi.URLParam(r, "chatID"), options)
+	list := h.messages.List
+	if archived {
+		list = h.messages.ListArchived
+	}
+	result, err := list(r.Context(), authFromContext(r.Context()).User, chi.URLParam(r, "chatID"), options)
 	if err != nil {
 		h.messageError(w, r, err)
 		return

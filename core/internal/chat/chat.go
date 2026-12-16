@@ -17,6 +17,7 @@ import (
 	"github.com/comamessenger/comamessenger/core/internal/identity"
 	"github.com/comamessenger/comamessenger/core/internal/lastseen"
 	"github.com/comamessenger/comamessenger/core/internal/permission"
+	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
@@ -627,10 +628,53 @@ func (s *Service) Archive(ctx context.Context, user identity.User, chatID string
 		return fmt.Errorf("archive chat: %w", err)
 	}
 
-	if err := audit(ctx, tx, auditID, user, "chat.archive", "chat", chatID); err != nil {
+	return s.finishArchiveChange(ctx, tx, user, chatID, visibility, auditID, "chat.archive", "chat.archived")
+}
+
+// Restore never grants the caller membership, even for a private group.
+func (s *Service) Restore(ctx context.Context, user identity.User, chatID string) error {
+	if _, err := uuid.Parse(chatID); err != nil {
+		return ErrInvalid
+	}
+	auditID, err := id.New()
+	if err != nil {
 		return err
 	}
-	seq, err := appendDurableEvent(ctx, tx, user, chatID, "chat.archived", nil, map[string]any{"chat_id": chatID})
+	tx, err := s.pool.Begin(ctx)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback(ctx)
+	if err := lockOrganization(ctx, tx, user.OrgID); err != nil {
+		return err
+	}
+	if err := requireChatAccess(ctx, tx, user); err != nil {
+		return err
+	}
+	var visibility string
+	err = tx.QueryRow(ctx, `
+		UPDATE chats c SET archived_at=NULL
+		WHERE c.org_id=$1 AND c.id=$2 AND c.kind IN ('group','channel') AND c.archived_at IS NOT NULL
+		  AND EXISTS (
+			SELECT 1 FROM chat_members cm JOIN actors a ON a.org_id=cm.org_id AND a.id=cm.actor_id
+			WHERE cm.org_id=c.org_id AND cm.chat_id=c.id AND cm.role='owner'
+			  AND a.status='active' AND a.deleted_at IS NULL
+		  )
+		 RETURNING visibility`, user.OrgID, chatID).Scan(&visibility)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return ErrConflict
+	}
+	if err != nil {
+		return err
+	}
+	return s.finishArchiveChange(ctx, tx, user, chatID, visibility, auditID, "chat.restore", "chat.updated")
+}
+
+func (s *Service) finishArchiveChange(ctx context.Context, tx pgx.Tx, user identity.User, chatID, visibility, auditID, action, event string) error {
+	if err := audit(ctx, tx, auditID, user, action, "chat", chatID); err != nil {
+		return err
+	}
+	seq, err := appendDurableEvent(ctx, tx, user, chatID, event, nil, map[string]any{"chat_id": chatID})
 	if err != nil {
 		return err
 	}
@@ -640,8 +684,18 @@ func (s *Service) Archive(ctx context.Context, user identity.User, chatID string
 			return err
 		}
 	}
+	var linked bool
+	if err := tx.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM departments WHERE org_id=$1 AND chat_id=$2)`, user.OrgID, chatID).Scan(&linked); err != nil {
+		return err
+	}
+	if linked {
+		_, seq, err = directory.BumpVersion(ctx, tx, user.OrgID, user.ActorID, "department")
+		if err != nil {
+			return err
+		}
+	}
 	if err := tx.Commit(ctx); err != nil {
-		return fmt.Errorf("commit chat archive: %w", err)
+		return fmt.Errorf("commit archive change: %w", err)
 	}
 	s.notify(user.OrgID, seq)
 	return nil

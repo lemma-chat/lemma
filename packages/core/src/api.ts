@@ -1175,6 +1175,16 @@ export class MessengerAPI {
       await this.request<{ chats: DirectoryChat[] }>("/api/v1/chats/discover")
     ).chats;
   }
+  async archivedChats(): Promise<components["schemas"]["RegistryChat"][]> {
+    const result = await this.request<{ chats: components["schemas"]["RegistryChat"][] }>("/api/v1/chats/archived");
+    return result.chats;
+  }
+  archivedMessages(id: string, beforeSeq?: number): Promise<MessagePage> {
+    return this.request(`/api/v1/chats/${id}/archived-messages${beforeSeq ? `?before_seq=${beforeSeq}` : ""}`);
+  }
+  restoreChat(id: string): Promise<void> {
+    return this.request(`/api/v1/chats/${id}/restore`, { method: "POST" });
+  }
   async chatRegistry(): Promise<components["schemas"]["RegistryChat"][]> {
     const result = await this.request<{ chats: components["schemas"]["RegistryChat"][] }>("/api/v1/chats/registry");
     return result.chats;

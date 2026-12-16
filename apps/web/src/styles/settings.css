@@ -448,6 +448,32 @@
   font-size: 13px;
   line-height: 1.5;
 }
+.settings-row.registry-chat,
+.registry-chat__actions,
+.archive-message header {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+.registry-chat > span,
+.archive-message {
+  overflow-wrap: anywhere;
+}
+.archive-message {
+  padding-block: 12px;
+  border-block-start: 1px solid var(--coma-border);
+  white-space: pre-wrap;
+  line-height: 1.5;
+}
+.archive-message header {
+  margin-block-end: 4px;
+}
+.archive-message time,
+.archive-message small {
+  color: var(--coma-muted);
+  font-size: 12px;
+}
 .settings-row + .settings-row {
   border-block-start: 1px solid var(--coma-border);
 }

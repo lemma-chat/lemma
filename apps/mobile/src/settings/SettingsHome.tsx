@@ -1,6 +1,6 @@
 import { Pressable, StyleSheet, View } from "react-native";
 import { router } from "expo-router";
-import { ChevronRight } from "lucide-react-native";
+import { Archive, ChevronRight } from "lucide-react-native";
 import { useTranslation } from "react-i18next";
 import { radius, spacing } from "@comamessenger/tokens";
 import { useStore } from "zustand";
@@ -10,7 +10,7 @@ import { useTheme } from "@/lib/theme";
 import { Avatar } from "@/ui/Avatar";
 import { Divider, NavRow, SettingsGroup } from "@/ui/Settings";
 import { Text } from "@/ui/Text";
-import { roleLabelKey } from "@comamessenger/core";
+import { canAccessSettingsPage, roleLabelKey } from "@comamessenger/core";
 import { SettingsScreen } from "./SettingsScreen";
 import {
   personalLinks,
@@ -90,7 +90,19 @@ export function SettingsHome({
         <ChevronRight size={20} color={theme.subtle} />
       </Pressable>
       <SettingsGroup title={t("settingsPersonal")}>
-        {links(personalLinks)}
+        {links(
+          canAccessSettingsPage(user, "archive", features)
+            ? [
+                ...personalLinks,
+                {
+                  id: "archive",
+                  href: "/settings/archive",
+                  labelKey: "personalArchiveTitle",
+                  icon: Archive,
+                },
+              ]
+            : personalLinks,
+        )}
       </SettingsGroup>
       <SettingsGroup title={t("settingsSecurity")}>
         {links(securityLinks)}

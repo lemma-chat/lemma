@@ -154,8 +154,9 @@ type ListOptions struct {
 }
 
 type Page struct {
-	Messages      []Message `json:"messages"`
-	NextBeforeSeq *int64    `json:"next_before_seq"`
+	Authors       map[string]string `json:"authors,omitempty"`
+	Messages      []Message         `json:"messages"`
+	NextBeforeSeq *int64            `json:"next_before_seq"`
 }
 
 type Window struct {
@@ -513,6 +514,17 @@ func insertAgentProvenance(ctx context.Context, tx pgx.Tx, user identity.User, m
 }
 
 func (s *Service) List(ctx context.Context, user identity.User, chatID string, options ListOptions) (Page, error) {
+	return s.list(ctx, user, chatID, options, false)
+}
+
+// ListArchived is a read-only timeline including replies. Never accept an archive
+// flag on normal message operations or use administrative access as membership.
+func (s *Service) ListArchived(ctx context.Context, user identity.User, chatID string, options ListOptions) (Page, error) {
+	options.ThreadRootID = nil
+	return s.list(ctx, user, chatID, options, true)
+}
+
+func (s *Service) list(ctx context.Context, user identity.User, chatID string, options ListOptions, archived bool) (Page, error) {
 	if _, err := uuid.Parse(chatID); err != nil {
 		return Page{}, fmt.Errorf("%w: chat_id must be a UUID", ErrInvalid)
 	}
@@ -537,7 +549,7 @@ func (s *Service) List(ctx context.Context, user identity.User, chatID string, o
 		return Page{}, fmt.Errorf("begin list messages: %w", err)
 	}
 	defer tx.Rollback(ctx)
-	if _, _, err := requireMembership(ctx, tx, user, chatID); err != nil {
+	if _, _, err := requireMembershipState(ctx, tx, user, chatID, archived); err != nil {
 		return Page{}, err
 	}
 	// An agent does not read the history of a chat it only writes to,
@@ -553,9 +565,9 @@ func (s *Service) List(ctx context.Context, user identity.User, chatID string, o
 		FROM messages
 		WHERE org_id = $1 AND chat_id = $2
 		  AND agent_may_read($6,actor_id) AND ($3::bigint IS NULL OR created_seq < $3)
-		  AND (($4::uuid IS NULL AND thread_root_id IS NULL) OR thread_root_id = $4)
+		  AND ($7::boolean OR ($4::uuid IS NULL AND thread_root_id IS NULL) OR thread_root_id = $4)
 		ORDER BY created_seq DESC
-		LIMIT $5`, user.OrgID, chatID, options.BeforeSeq, options.ThreadRootID, limit+1, user.ActorID)
+		LIMIT $5`, user.OrgID, chatID, options.BeforeSeq, options.ThreadRootID, limit+1, user.ActorID, archived)
 	if err != nil {
 		return Page{}, fmt.Errorf("list messages: %w", err)
 	}
@@ -582,6 +594,37 @@ func (s *Service) List(ctx context.Context, user identity.User, chatID string, o
 	}
 	if err := hydrateFiles(ctx, tx, user.OrgID, messages); err != nil {
 		return Page{}, err
+	}
+	if archived {
+		ids := make([]string, 0, len(messages))
+		for i, item := range messages {
+			ids = append(ids, item.ActorID)
+			if item.DeletedAt != nil {
+				messages[i] = Message{
+					ID: item.ID, ChatID: item.ChatID, ActorID: item.ActorID, ClientMsgID: item.ClientMsgID,
+					Type: item.Type, BodyFormat: item.BodyFormat, CreatedAt: item.CreatedAt, CreatedSeq: item.CreatedSeq,
+					Version: item.Version, DeletedAt: item.DeletedAt, ThreadRootID: item.ThreadRootID,
+					Files: []filemodel.File{}, MentionedActorIDs: []string{},
+				}
+			}
+		}
+		names, err := tx.Query(ctx, `SELECT id,display_name FROM actors WHERE org_id=$1 AND id=ANY($2::uuid[])`, user.OrgID, ids)
+		if err != nil {
+			return Page{}, err
+		}
+		authors := make(map[string]string)
+		for names.Next() {
+			var actorID, name string
+			if err := names.Scan(&actorID, &name); err != nil {
+				names.Close()
+				return Page{}, err
+			}
+			authors[actorID] = name
+		}
+		if err := names.Err(); err != nil {
+			return Page{}, err
+		}
+		return Page{Messages: messages, NextBeforeSeq: next, Authors: authors}, tx.Commit(ctx)
 	}
 	if err := s.hydrateRequestViewerSlice(ctx, tx, user, messages); err != nil {
 		return Page{}, err
@@ -1015,15 +1058,20 @@ func lockOrganization(ctx context.Context, tx pgx.Tx, orgID string) error {
 }
 
 func requireMembership(ctx context.Context, tx pgx.Tx, user identity.User, chatID string) (string, string, error) {
+	return requireMembershipState(ctx, tx, user, chatID, false)
+}
+
+func requireMembershipState(ctx context.Context, tx pgx.Tx, user identity.User, chatID string, archived bool) (string, string, error) {
 	var kind, role string
 	err := tx.QueryRow(ctx, `
 		SELECT c.kind, cm.role
 		FROM chats c
 		JOIN chat_members cm ON cm.org_id = c.org_id AND cm.chat_id = c.id AND cm.actor_id = $3
 		JOIN actors a ON a.org_id = c.org_id AND a.id = cm.actor_id
-		WHERE c.org_id = $1 AND c.id = $2 AND c.archived_at IS NULL
-		  AND a.status = 'active' AND a.deleted_at IS NULL
-		FOR SHARE OF c, cm, a`, user.OrgID, chatID, user.ActorID).Scan(&kind, &role)
+		WHERE c.org_id = $1 AND c.id = $2 AND (c.archived_at IS NOT NULL) = $4
+		  AND (NOT $4 OR (a.type='user' AND c.kind IN ('group','channel')))
+		  AND a.status='active' AND a.deleted_at IS NULL
+		 FOR SHARE OF c, cm, a`, user.OrgID, chatID, user.ActorID, archived).Scan(&kind, &role)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return "", "", ErrNotFound
 	}

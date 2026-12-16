@@ -341,6 +341,8 @@ func (h *identityHandlers) routes(router chi.Router) {
 			protected.Get("/actors", h.listActors)
 			protected.Get("/chats", h.listChats)
 			protected.Post("/chats", h.createChat)
+			protected.Get("/chats/archived", h.archivedChats)
+			protected.Post("/chats/{chatID}/restore", h.restoreChat)
 			protected.Get("/chats/registry", h.chatRegistry)
 			protected.Post("/chats/{chatID}/admin-join", h.adminJoinChat)
 			protected.Get("/chats/discover", h.discoverChats)
@@ -355,6 +357,7 @@ func (h *identityHandlers) routes(router chi.Router) {
 		}
 		if h.messages != nil {
 			protected.Get("/threads", h.listFollowedThreads)
+			protected.Get("/chats/{chatID}/archived-messages", h.archivedMessages)
 			protected.Get("/chats/{chatID}/messages", h.listMessages)
 			protected.Get("/chats/{chatID}/pins", h.listMessagePins)
 			protected.With(h.actorRateLimit("chat-shared", h.sharedRate)).Get("/chats/{chatID}/shared", h.chatSharedCounts)
@@ -978,6 +981,25 @@ func (h *identityHandlers) updateChat(w standardhttp.ResponseWriter, r *standard
 		return
 	}
 	writeJSON(h.logger, w, standardhttp.StatusOK, result)
+}
+
+func (h *identityHandlers) restoreChat(w standardhttp.ResponseWriter, r *standardhttp.Request) {
+	err := h.chats.Restore(r.Context(), authFromContext(r.Context()).User, chi.URLParam(r, "chatID"))
+	if err != nil {
+		h.writeChatError(w, r, err)
+		return
+	}
+	w.WriteHeader(standardhttp.StatusNoContent)
+}
+
+func (h *identityHandlers) archivedChats(w standardhttp.ResponseWriter, r *standardhttp.Request) {
+	result, err := h.chats.Archived(r.Context(), authFromContext(r.Context()).User)
+	if err != nil {
+		h.writeChatError(w, r, err)
+		return
+	}
+	w.Header().Set("Cache-Control", "no-store")
+	writeJSON(h.logger, w, standardhttp.StatusOK, map[string]any{"chats": result})
 }
 
 func (h *identityHandlers) archiveChat(w standardhttp.ResponseWriter, r *standardhttp.Request) {
