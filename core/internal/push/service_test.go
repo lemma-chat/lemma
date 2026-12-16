@@ -310,6 +310,10 @@ func TestMaterializeAppliesGlobalRulesSnoozeAndSchedule(t *testing.T) {
 		}
 		subjectID := chatID
 		data := map[string]any{"actor_id": recipientID, "role": "admin"}
+		if eventType == "admin_entry" {
+			eventType = "member.joined"
+			data = map[string]any{"actor_id": senderID, "role": "member", "admin_entry": true}
+		}
 		if eventType == "reaction.added" {
 			subjectID = uuid.NewString()
 			if _, err := pool.Exec(ctx, `INSERT INTO messages(id,org_id,chat_id,actor_id,client_msg_id,create_fingerprint,body,body_format,created_seq,created_at) VALUES($1,$2,$3,$4,$5,decode(repeat('03',32),'hex'),'mine','plain',$6,$7)`, subjectID, orgID, chatID, recipientID, uuid.NewString(), seq, occurredAt); err != nil {
@@ -333,7 +337,7 @@ func TestMaterializeAppliesGlobalRulesSnoozeAndSchedule(t *testing.T) {
 		}
 		return count
 	}
-	for _, eventType := range []string{"reaction.added", "member.joined", "member.updated", "member.removed"} {
+	for _, eventType := range []string{"reaction.added", "member.joined", "member.updated", "member.removed", "admin_entry"} {
 		t.Run(eventType, func(t *testing.T) {
 			if got := materializeCategory(t, eventType, false); got != 0 {
 				t.Fatalf("disabled deliveries = %d", got)
@@ -413,4 +417,11 @@ func TestMaterializeAppliesGlobalRulesSnoozeAndSchedule(t *testing.T) {
 			t.Fatalf("deliveries after logout = %d", got)
 		}
 	})
+}
+
+func TestAdminEntryNotification(t *testing.T) {
+	body := categoryBody("member.joined", []byte(`{"admin_entry":true}`), "Alex", "en")
+	if body != "Alex joined the private chat as a workspace administrator" {
+		t.Fatal(body)
+	}
 }

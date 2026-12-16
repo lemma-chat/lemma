@@ -4,8 +4,10 @@ import (
 	"context"
 	"errors"
 	"slices"
+	"strings"
 	"testing"
 
+	"github.com/comamessenger/comamessenger/core/internal/database/migrations"
 	"github.com/google/uuid"
 )
 
@@ -13,8 +15,8 @@ func TestDepartmentChat(t *testing.T) {
 	f := newFixture(t)
 	ctx := context.Background()
 	anna, boris, vera, gleb := f.staff[0], f.staff[1], f.staff[2], f.staff[3]
-	root := f.department("Реабилитация", nil, primary(anna.ActorID))
-	hall := f.department("Зал ЛФК", &root.ID, primary(boris.ActorID), additional(vera.ActorID))
+	root := f.department("Реабилитация", nil, primary(anna.ActorID), primary(boris.ActorID))
+	hall := f.department("Зал ЛФК", &root.ID, additional(boris.ActorID), primary(vera.ActorID))
 	f.exec(`INSERT INTO department_members(org_id,department_id,actor_id,is_primary) VALUES($1,$2,$3,true)`, f.orgID, hall.ID, f.formerID)
 	current := mustDepartment(t, f, root.ID)
 	if _, err := f.service.UpdateDepartment(ctx, f.hr, root.ID, UpdateDepartmentInput{LeadActorID: OptionalID{Set: true, Value: &anna.ActorID}, ExpectedVersion: current.Version}); err != nil {
@@ -28,7 +30,7 @@ func TestDepartmentChat(t *testing.T) {
 	wantErr(t, err, ErrDepartmentNotFound)
 
 	// The org manager creates it: the manager owns it, the lead administers
-	// it, the members are the active people of the department and below.
+	// it, the members are the active people of the department itself.
 	before := f.orgVersion()
 	created, err := f.service.CreateDepartmentChat(ctx, f.hr, root.ID)
 	if err != nil {
@@ -41,7 +43,7 @@ func TestDepartmentChat(t *testing.T) {
 		t.Fatalf("department = %+v", created.Department)
 	}
 	roles := chatRoles(t, f, created.Chat.ID)
-	want := map[string]string{f.hr.ActorID: "owner", anna.ActorID: "admin", boris.ActorID: "member", vera.ActorID: "member"}
+	want := map[string]string{f.hr.ActorID: "owner", anna.ActorID: "admin", boris.ActorID: "member"}
 	if len(roles) != len(want) {
 		t.Fatalf("roles = %v", roles)
 	}
@@ -54,7 +56,16 @@ func TestDepartmentChat(t *testing.T) {
 	wantErr(t, err, ErrChatExists)
 
 	// Missing people: gleb joins the department, boris leaves the chat.
-	if _, err := f.service.SetDepartmentMember(ctx, f.hr, hall.ID, gleb.ActorID, SetDepartmentMemberInput{Primary: true}); err != nil {
+	if _, err := f.service.SetDepartmentMember(ctx, f.hr, root.ID, gleb.ActorID, SetDepartmentMemberInput{Primary: true}); err != nil {
+		t.Fatal(err)
+	}
+	if chatRoles(t, f, created.Chat.ID)[gleb.ActorID] != "member" {
+		t.Fatal("new employee was not enrolled")
+	}
+	if err := f.chats.RemoveMember(ctx, gleb, created.Chat.ID, gleb.ActorID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.service.SetDepartmentMember(ctx, f.hr, root.ID, gleb.ActorID, SetDepartmentMemberInput{Primary: true}); err != nil {
 		t.Fatal(err)
 	}
 	if err := f.chats.RemoveMember(ctx, boris, created.Chat.ID, boris.ActorID); err != nil {
@@ -68,7 +79,7 @@ func TestDepartmentChat(t *testing.T) {
 	ids := []string{}
 	for _, actor := range missing.Actors {
 		ids = append(ids, actor.ID)
-		if actor.PrimaryDepartmentID == nil || *actor.PrimaryDepartmentID != hall.ID {
+		if actor.PrimaryDepartmentID == nil || *actor.PrimaryDepartmentID != root.ID {
 			t.Fatalf("missing actor without department: %+v", actor)
 		}
 	}
@@ -103,7 +114,7 @@ func TestDepartmentChat(t *testing.T) {
 	if err := f.pool.QueryRow(ctx, `SELECT count(*) FROM events WHERE org_id=$1 AND chat_id=$2 AND type='member.joined'`, f.orgID, created.Chat.ID).Scan(&joined); err != nil {
 		t.Fatal(err)
 	}
-	if joined != 2 {
+	if joined != 3 {
 		t.Fatalf("member.joined events = %d", joined)
 	}
 	again, err := f.service.AddDepartmentChatMissing(ctx, anna, root.ID)
@@ -178,4 +189,84 @@ func chatRoles(t *testing.T, f *fixture, chatID string) map[string]string {
 		result[actorID] = role
 	}
 	return result
+}
+
+func TestLinkedDepartmentEnrollment(t *testing.T) {
+	f := newFixture(t)
+	ctx := context.Background()
+	a, b, c, d := f.staff[0], f.staff[1], f.staff[2], f.staff[3]
+	dep := f.department("Office", nil, primary(a.ActorID))
+	other := f.department("Branch", &dep.ID, primary(b.ActorID))
+	group, err := f.chats.Create(ctx, f.hr, chatInput("Office", nil))
+	if err != nil {
+		t.Fatal(err)
+	}
+	link := LinkDepartmentChatInput{ChatID: group.ID}
+	if _, err = f.service.LinkDepartmentChat(ctx, f.hr, dep.ID, link); err != nil {
+		t.Fatal(err)
+	}
+	roles := chatRoles(t, f, group.ID)
+	if len(roles) != 2 || roles[a.ActorID] != "member" || roles[f.hr.ActorID] != "owner" {
+		t.Fatal(roles)
+	}
+	profile := SetPersonInput{PrimaryDepartmentID: &other.ID, AdditionalDepartmentIDs: []string{dep.ID}}
+	if _, err = f.service.SetPerson(ctx, f.admin, b.ActorID, profile); err != nil {
+		t.Fatal(err)
+	}
+	if err = f.chats.RemoveMember(ctx, b, group.ID, b.ActorID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err = f.service.SetPerson(ctx, f.admin, b.ActorID, profile); err != nil {
+		t.Fatal(err)
+	}
+	if _, err = f.service.LinkDepartmentChat(ctx, f.hr, dep.ID, link); err != nil {
+		t.Fatal(err)
+	}
+	if _, err = f.service.AssignPeople(ctx, f.admin, AssignPeopleInput{ActorIDs: []string{c.ActorID, d.ActorID}, PrimaryDepartmentID: &dep.ID}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err = f.service.SetPerson(ctx, f.admin, c.ActorID, SetPersonInput{PrimaryDepartmentID: &other.ID}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err = f.service.SetPerson(ctx, f.admin, d.ActorID, SetPersonInput{}); err != nil {
+		t.Fatal(err)
+	}
+	roles = chatRoles(t, f, group.ID)
+	if roles[b.ActorID] != "" || roles[c.ActorID] != "member" || roles[d.ActorID] != "member" {
+		t.Fatalf("after leave, transfer and unassignment: %v", roles)
+	}
+	if err = f.chats.Archive(ctx, f.hr, group.ID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err = f.service.SetDepartmentMember(ctx, f.admin, dep.ID, f.admin.ActorID, SetDepartmentMemberInput{Primary: true}); err != nil {
+		t.Fatal(err)
+	}
+	if chatRoles(t, f, group.ID)[f.admin.ActorID] != "" {
+		t.Fatal("enrolled in archived chat")
+	}
+}
+
+func TestExistingDepartmentChatMigration(t *testing.T) {
+	f := newFixture(t)
+	ctx := context.Background()
+	dep := f.department("Office", nil, primary(f.staff[0].ActorID))
+	f.department("Branch", &dep.ID, primary(f.staff[1].ActorID))
+	group, err := f.chats.Create(ctx, f.hr, chatInput("Existing", nil))
+	if err != nil {
+		t.Fatal(err)
+	}
+	f.exec("UPDATE departments SET chat_id=$1 WHERE id=$2", group.ID, dep.ID)
+	f.exec("INSERT INTO department_members(org_id,department_id,actor_id,is_primary) VALUES($1,$2,$3,true)", f.orgID, dep.ID, f.formerID)
+	script, err := migrations.Files.ReadFile("00066_department_chat_members.sql")
+	if err != nil {
+		t.Fatal(err)
+	}
+	up, _, _ := strings.Cut(string(script), "-- +goose Down")
+	before := f.orgVersion()
+	f.exec(up)
+	f.exec(up)
+	roles := chatRoles(t, f, group.ID)
+	if f.orgVersion() != before+1 || len(roles) != 2 || roles[f.staff[0].ActorID] != "member" || roles[f.hr.ActorID] != "owner" {
+		t.Fatal(roles)
+	}
 }

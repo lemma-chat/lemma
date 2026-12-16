@@ -341,6 +341,8 @@ func (h *identityHandlers) routes(router chi.Router) {
 			protected.Get("/actors", h.listActors)
 			protected.Get("/chats", h.listChats)
 			protected.Post("/chats", h.createChat)
+			protected.Get("/chats/registry", h.chatRegistry)
+			protected.Post("/chats/{chatID}/admin-join", h.adminJoinChat)
 			protected.Get("/chats/discover", h.discoverChats)
 			protected.Get("/chats/{chatID}", h.getChat)
 			protected.Patch("/chats/{chatID}", h.updateChat)
@@ -985,6 +987,25 @@ func (h *identityHandlers) archiveChat(w standardhttp.ResponseWriter, r *standar
 		return
 	}
 	w.WriteHeader(standardhttp.StatusNoContent)
+}
+
+func (h *identityHandlers) chatRegistry(w standardhttp.ResponseWriter, r *standardhttp.Request) {
+	result, err := h.chats.Registry(r.Context(), authFromContext(r.Context()).User)
+	if err != nil {
+		h.writeChatError(w, r, err)
+		return
+	}
+	w.Header().Set("Cache-Control", "no-store")
+	writeJSON(h.logger, w, standardhttp.StatusOK, map[string]any{"chats": result})
+}
+
+func (h *identityHandlers) adminJoinChat(w standardhttp.ResponseWriter, r *standardhttp.Request) {
+	result, err := h.chats.AdminJoin(r.Context(), authFromContext(r.Context()).User, chi.URLParam(r, "chatID"))
+	if err != nil {
+		h.writeChatError(w, r, err)
+		return
+	}
+	writeJSON(h.logger, w, standardhttp.StatusOK, result)
 }
 
 func (h *identityHandlers) joinChat(w standardhttp.ResponseWriter, r *standardhttp.Request) {

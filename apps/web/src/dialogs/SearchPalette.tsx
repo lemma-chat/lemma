@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { bestFragmentPerDocument, chatAvatarSource, chatDirectoryQuery } from "@comamessenger/core";
+import { bestFragmentPerDocument, chatAvatarSource, chatDirectoryQuery, filterPeople } from "@comamessenger/core";
 import { BookOpen, FileText, Hash, Search } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { useStore } from "zustand";
+import { useAllActors, useOrgStructure } from "../org/useOrg";
 import type {
   ActorSummary,
   Chat,
@@ -101,12 +102,8 @@ export function SearchPalette({
   }, [query]);
   useEffect(() => setActive(0), [deferredQuery, tab, searchType, searchChat]);
 
-  const people = useQuery({
-    queryKey: ["actors", user.id, api.apiURL, deferredQuery],
-    queryFn: () => api.actors(deferredQuery.replace(/^@/, "")),
-    enabled: tab === "people",
-    staleTime: 30_000,
-  });
+  const people = useAllActors(api, tab === "people");
+  const org = useOrgStructure(api, tab === "people");
   const directory = useQuery({
     ...chatDirectoryQuery(api, user.id),
     enabled: tab === "people",
@@ -178,24 +175,21 @@ export function SearchPalette({
     }
   }
 
-  const needle = deferredQuery.toLocaleLowerCase();
+  const needle = query.trim().toLocaleLowerCase();
   const chats = useMemo(() => Object.values(chatMap), [chatMap]);
   const available = directory.data?.people
     ? new Set(directory.data.people.map((person) => person.actor_id))
     : null;
-  const peopleRows: Row[] = (people.data?.actors ?? [])
+  const peopleRows: Row[] = filterPeople(people.data ?? [], { query, structure: org.data })
     .filter((actor) => actor.actor_id !== user.id &&
       (actor.type === "agent" || !available || available.has(actor.actor_id)))
-    .slice(0, 6)
     .map((actor) => ({ kind: "person", actor }));
   const chatRows: Row[] = chats
     .filter((chat) => chat.kind !== "direct" && titleOf(chat, [], user.id).toLocaleLowerCase().includes(needle))
-    .slice(0, 8)
     .map((chat) => ({ kind: "chat", chat }));
   const joinedIDs = new Set(chats.map((chat) => chat.id));
   const directoryRows: Row[] = (directory.data?.chats ?? [])
     .filter((chat) => !joinedIDs.has(chat.id) && chat.name.toLocaleLowerCase().includes(needle))
-    .slice(0, 4)
     .map((chat) => ({ kind: "directory", chat }));
   const resultRows: Row[] = (results?.results ?? []).map((result) => ({ kind: "result", result }));
   // One row per document: the best fragment represents it.
@@ -268,7 +262,7 @@ export function SearchPalette({
   useEffect(() => {
     list.current
       ?.querySelector<HTMLElement>(`[data-row-index="${active}"]`)
-      ?.scrollIntoView({ block: "nearest" });
+      ?.scrollIntoView?.({ block: "nearest" });
   }, [active]);
 
   const chatFilterName = searchChat ? titleOf(chatMap[searchChat], [], user.id) : "";
@@ -318,7 +312,7 @@ export function SearchPalette({
             <input
               ref={input}
               value={query}
-              onChange={(event) => setQuery(event.target.value)}
+              onChange={(event) => {setQuery(event.target.value); setActive(0);}}
               onKeyDown={keyboard}
               placeholder={t("searchInWorkspace")}
               aria-label={t("search")}
@@ -359,7 +353,9 @@ export function SearchPalette({
         </div>
         <div className="search-palette__results" ref={list} role="listbox" aria-label={t("search")}>
           {tab === "people" ? (
-            people.isLoading && deferredQuery ? (
+            people.isError ? (
+              <InlineError title={t("searchUnavailable")} onRetry={() => void people.refetch()} retryLabel={t("retry")} center />
+            ) : people.isLoading ? (
               <>
                 <SkeletonRow avatar={30} />
                 <SkeletonRow avatar={30} />
@@ -384,7 +380,7 @@ export function SearchPalette({
                             size="sm"
                           />
                           <strong className="truncate">
-                            <Highlight text={row.actor.display_name} query={deferredQuery} />
+                            <Highlight text={row.actor.display_name} query={query} />
                           </strong>
                           <small className="truncate">
                             @{row.actor.handle}
@@ -405,7 +401,7 @@ export function SearchPalette({
                         <>
                           <Avatar name={titleOf(row.chat, [], user.id)} seed={row.chat.avatar_seed} {...chatAvatarSource(row.chat)} size="sm" />
                           <strong className="truncate">
-                            <Highlight text={titleOf(row.chat, [], user.id)} query={deferredQuery} />
+                            <Highlight text={titleOf(row.chat, [], user.id)} query={query} />
                           </strong>
                           <small className="truncate">
                             {row.chat.kind === "group"
@@ -428,7 +424,7 @@ export function SearchPalette({
                             <Hash />
                           </span>
                           <strong className="truncate">
-                            <Highlight text={row.chat.name} query={deferredQuery} />
+                            <Highlight text={row.chat.name} query={query} />
                           </strong>
                           <small className="truncate">{t("searchChannelNotJoined")}</small>
                         </>,

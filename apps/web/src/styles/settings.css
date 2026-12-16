@@ -631,6 +631,11 @@
   border: 1px solid var(--coma-border);
   border-radius: 8px;
 }
+.member-management__permissions > small,
+.member-management__permissions > .member-management__actions {
+  grid-column: 1 / -1;
+  margin-block: 8px;
+}
 .member-management__permissions legend {
   padding: 0 6px;
   font-weight: 600;

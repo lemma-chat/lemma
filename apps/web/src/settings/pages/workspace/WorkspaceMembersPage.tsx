@@ -5,6 +5,9 @@ import {
   memberRules,
   ownershipCandidates,
   roleLabelKey,
+  availableAdminPermissions,
+  adminPresets,
+  permissionSources,
   withPermission,
   type MessengerAPI,
   type MemberPermissionToggle,
@@ -33,11 +36,7 @@ import {
   SettingsShell,
   type SettingsNavigate,
 } from "../../components/SettingsShell";
-import {
-  canAccessSettingsPage,
-  permissionLabelKeys,
-  permissions,
-} from "../../registry";
+import { canAccessSettingsPage, permissionLabelKeys } from "../../registry";
 import {
   useOrgAvailable,
   useOrgStructure,
@@ -373,27 +372,21 @@ export function WorkspaceMembersPage({
                           />
                         </fieldset>
                       )}
-                    {rules.showsAdminPermissions && (
-                      <fieldset className="member-management__permissions">
-                        <legend>{t("administratorPermissions")}</legend>
-                        {permissions.map((code) => (
-                          <SettingsToggle
-                            key={code}
-                            label={t(permissionLabelKeys[code])}
-                            checked={selectedMember.permissions.includes(code)}
-                            onChange={(checked) =>
-                              void updateMember(selectedMember, {
-                                permissions: withPermission(
-                                  selectedMember.permissions,
-                                  code,
-                                  checked,
-                                ),
-                              })
-                            }
-                          />
-                        ))}
-                      </fieldset>
-                    )}
+                    {rules.showsAdminPermissions &&
+                      selectedMember.status === "active" && (
+                        <AdminPermissionEditor
+                          key={
+                            selectedMember.actor_id +
+                            ":" +
+                            selectedMember.permissions.join()
+                          }
+                          member={selectedMember}
+                          members={members.data ?? []}
+                          save={(permissions) =>
+                            updateMember(selectedMember, { permissions })
+                          }
+                        />
+                      )}
                     <small className="member-management__avatar-hint">
                       {t("avatarValidation")}
                     </small>
@@ -497,6 +490,104 @@ function MemberPermissions({
           }
         />
       ))}
+    </fieldset>
+  );
+}
+
+function AdminPermissionEditor({
+  member,
+  members,
+  save,
+}: {
+  member: OrganizationMember;
+  members: OrganizationMember[];
+  save: (permissions: Permission[]) => Promise<void>;
+}) {
+  const { t } = useTranslation();
+  const permissions = availableAdminPermissions(useServerFeatures());
+  const [draft, setDraft] = useState(member.permissions);
+  const [saving, setSaving] = useState(false);
+  const sources = permissionSources(members, member.actor_id);
+  const dirty = permissions.some(
+    (code) => draft.includes(code) !== member.permissions.includes(code),
+  );
+  return (
+    <fieldset disabled={saving} className="member-management__permissions">
+      <legend>{t("administratorPermissions")}</legend>
+      <small>{t("adminTemplateHint")}</small>
+      <SelectField
+        label={t("adminTemplate")}
+        name="admin-preset"
+        value=""
+        onChange={(event) => {
+          const preset = adminPresets.find(
+            (item) => item.label === event.target.value,
+          );
+          if (preset)
+            setDraft(
+              preset.permissions.filter((code) => permissions.includes(code)),
+            );
+        }}
+      >
+        <option value="" disabled>
+          —
+        </option>
+        {adminPresets.map((item) => (
+          <option key={item.label} value={item.label}>
+            {t(item.label)}
+          </option>
+        ))}
+      </SelectField>
+      {sources.length > 0 && (
+        <SelectField
+          label={t("adminCopy")}
+          name="admin-copy"
+          value=""
+          onChange={(event) => {
+            const source = sources.find(
+              (item) => item.id === event.target.value,
+            );
+            if (source)
+              setDraft(
+                source.permissions.filter((code) => permissions.includes(code)),
+              );
+          }}
+        >
+          <option value="" disabled>
+            —
+          </option>
+          {sources.map((item) => (
+            <option key={item.id} value={item.id}>
+              {item.label}
+            </option>
+          ))}
+        </SelectField>
+      )}
+      {permissions.map((code) => (
+        <SettingsToggle
+          key={code}
+          label={t(permissionLabelKeys[code])}
+          checked={draft.includes(code)}
+          onChange={(checked) => setDraft(withPermission(draft, code, checked))}
+        />
+      ))}
+      {dirty && (
+        <div className="member-management__actions">
+          <Button
+            variant="primary"
+            pending={saving}
+            onClick={() => {
+              setSaving(true);
+              void save(draft).finally(() => setSaving(false));
+            }}
+          >
+            {t("save")}
+          </Button>
+          <Button onClick={() => setDraft(member.permissions)}>
+            {t("cancel")}
+          </Button>
+        </div>
+      )}
     </fieldset>
   );
 }

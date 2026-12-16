@@ -5,6 +5,7 @@ import {
   History,
   KeyRound,
   Mail,
+  MessagesSquare,
   MonitorSmartphone,
   Network,
   Palette,
@@ -97,6 +98,13 @@ const workspacePages: (SettingsLink & { id: SettingsPageID })[] = [
     icon: SlidersHorizontal,
   },
   {
+    id: "workspace-chats",
+    href: "/settings/workspace/chats",
+    labelKey: "chatRegistry",
+    hintKey: "chatRegistryHint",
+    icon: MessagesSquare,
+  },
+  {
     id: "workspace-members",
     href: "/settings/workspace/members",
     labelKey: "membersAndRoles",
@@ -149,6 +157,7 @@ const workspacePages: (SettingsLink & { id: SettingsPageID })[] = [
 
 const workspaceChildren = new Set<SettingsPageID>([
   "workspace-general",
+  "workspace-chats",
   "workspace-members",
   "workspace-invitations",
   "workspace-policies",

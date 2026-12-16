@@ -9,7 +9,7 @@ import {
 import { Avatar, Button, Dialog, EmptyState, FormError, SearchField } from "../ui";
 import { titleOf } from "../lib/chats";
 import { useMessenger } from "../shell/MessengerContext";
-import { orgErrorText } from "./useOrg";
+import { orgErrorText, useServerFeatures } from "./useOrg";
 
 /**
  * "Link a chat": a group (not a direct chat or a channel), not archived,
@@ -30,6 +30,7 @@ export function LinkDepartmentChatDialog({
 }) {
   const { t } = useTranslation();
   const { api, user, store } = useMessenger();
+  const enrollment = useServerFeatures().includes("department_chat_enrollment");
   const chatMap = useStore(store, (state) => state.chats);
   const [query, setQuery] = useState("");
   const [pending, setPending] = useState<string | null>(null);
@@ -76,7 +77,7 @@ export function LinkDepartmentChatDialog({
   return (
     <Dialog
       title={t("orgChatLinkTitle", { name: department.name })}
-      description={t("orgChatLinkHint")}
+      description={t(enrollment ? "orgChatLinkHint" : "orgChatLinkLegacy")}
       onClose={onClose}
       sheet
     >

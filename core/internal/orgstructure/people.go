@@ -3,6 +3,7 @@ package orgstructure
 import (
 	"context"
 	"fmt"
+	"strings"
 
 	"github.com/comamessenger/comamessenger/core/internal/identity"
 	"github.com/jackc/pgx/v5"
@@ -128,8 +129,16 @@ func (s *Service) SetPerson(ctx context.Context, user identity.User, actorID str
 		if err != nil {
 			return err
 		}
+		previous := map[string]bool{}
+		for _, item := range current {
+			previous[item.departmentID] = true
+		}
 		keep := map[string]bool{}
 		for _, departmentID := range wanted {
+			departmentID = strings.ToLower(departmentID)
+			if !previous[departmentID] {
+				work.assigned(departmentID, actorID)
+			}
 			keep[departmentID] = true
 		}
 		for _, item := range current {

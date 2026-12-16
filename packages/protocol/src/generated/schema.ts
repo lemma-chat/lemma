@@ -964,9 +964,9 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        /** @description «Привязать чат»: links an existing group. It must be a group (not a direct chat or a channel), not archived, and the caller must be its owner or administrator (422 department_chat_invalid otherwise). 409 department_chat_exists when the chat is linked to another department or this department already has a chat. Allowed to the lead and to holders of org.manage or members.manage. Emits org.updated. */
+        /** @description Links an existing group and enrolls current and future direct members, giving them access to chat history. No automatic removals. It must be a group (not a direct chat or a channel), not archived, and the caller must be its owner or administrator (422 department_chat_invalid otherwise). 409 department_chat_exists when the chat is linked to another department or this department already has a chat. Allowed to the lead and to holders of org.manage or members.manage. Emits org.updated. */
         put: operations["linkDepartmentChat"];
-        /** @description «Создать чат отдела»: creates a private group named after the department with all active people of the department and its subdepartments, as an ordinary group creation (the same member limit, chat.created and member.joined events). The caller owns the chat, the lead is its administrator. Allowed to the department lead and to holders of org.manage or members.manage (403 forbidden otherwise). 409 department_chat_exists when the department already has a chat, archived included. Emits org.updated. */
+        /** @description «Создать чат отдела»: creates a private group named after the department with all active direct members (primary and additional). New assignments also join. Leaving the department does not revoke access. The caller owns the chat, the lead is its administrator. Allowed to the department lead and to holders of org.manage or members.manage (403 forbidden otherwise). 409 department_chat_exists when the department already has a chat, archived included. Emits org.updated. */
         post: operations["createDepartmentChat"];
         /** @description Removes the link between the department and its chat; the chat stays as it is. Allowed to the lead and to holders of org.manage or members.manage. Emits org.updated. */
         delete: operations["unlinkDepartmentChat"];
@@ -982,7 +982,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** @description Active people of the department and its subdepartments who are not members of the department chat, those who left on their own included. Only for a member of the chat who may add members there and is the lead or holds org.manage or members.manage (403 forbidden); 404 department_not_found when the department has no chat. */
+        /** @description Active direct members of the department who are not members of the department chat, those who left on their own included. Only for a member of the chat who may add members there and is the lead or holds org.manage or members.manage (403 forbidden); 404 department_not_found when the department has no chat. */
         get: operations["listDepartmentChatMissing"];
         put?: never;
         post?: never;
@@ -1169,6 +1169,40 @@ export interface paths {
         put: operations["putChatAvatar"];
         post?: never;
         delete: operations["deleteChatAvatar"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/chats/registry": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Group and channel metadata only. Requires ownership or chats.access. */
+        get: operations["chatRegistry"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/chats/{chat_id}/admin-join": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Explicit audited entry into a private group or channel. Requires ownership or chats.access. Notifies members. */
+        post: operations["adminJoinChat"];
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -3972,7 +4006,7 @@ export interface components {
             ack_interval_ms: number;
             ack_batch_size: number;
             max_unacked_events: number;
-            /** @description Optional protocol additions this server accepts. typing_actions: the action field on typing frames. message_requests: requests («Запрос») — the request REST routes, Message.request and the request.* events. message_reminders: personal reminders («Напомнить мне») — the reminder REST routes and the reminder.* events. org_structure: departments and positions («Оргструктура») — the org REST routes, the org fields of ActorSummary, OrganizationMember and Message, mentioned_department_ids in message, request and scheduled message bodies, the department and position request audiences and the org.updated event. message_tasks: tasks («Задача») — the task REST routes, GET /api/v1/inbox/waiting, Message.task, the task fields of the unread snapshot and the task.updated and task.notified events. message_polls: polls («Опрос») — the poll REST routes, Message.poll and Message.poll_viewer, kind=polls of GET /api/v1/inbox/waiting, the poll fields of the unread snapshot and the poll.updated, poll.vote.updated and poll.notified events. actor_away: «Отсутствую» — GET/PUT/DELETE /api/v1/me/away, GET /api/v1/me/substituting, the away field of User, ActorSummary, ChatMember and OrganizationMember, presence on GET /api/v1/actors, Message.auto_reply and the actor.away.updated, away.substitute.assigned and away.substitute.removed events. A client hides a feature the server does not list. */
+            /** @description Optional protocol additions this server accepts. typing_actions: the action field on typing frames. message_requests: requests («Запрос») — the request REST routes, Message.request and the request.* events. message_reminders: personal reminders («Напомнить мне») — the reminder REST routes and the reminder.* events. org_structure: departments and positions («Оргструктура») — the org REST routes, the org fields of ActorSummary, OrganizationMember and Message, mentioned_department_ids in message, request and scheduled message bodies, the department and position request audiences and the org.updated event. message_tasks: tasks («Задача») — the task REST routes, GET /api/v1/inbox/waiting, Message.task, the task fields of the unread snapshot and the task.updated and task.notified events. message_polls: polls («Опрос») — the poll REST routes, Message.poll and Message.poll_viewer, kind=polls of GET /api/v1/inbox/waiting, the poll fields of the unread snapshot and the poll.updated, poll.vote.updated and poll.notified events. actor_away: «Отсутствую» — GET/PUT/DELETE /api/v1/me/away, GET /api/v1/me/substituting, the away field of User, ActorSummary, ChatMember and OrganizationMember, presence on GET /api/v1/actors, Message.auto_reply and the actor.away.updated, away.substitute.assigned and away.substitute.removed events. chat_registry enables the group and channel registry and audited private entry with chats.access. department_chat_enrollment enrolls direct department members in linked groups. A client hides a feature the server does not list. */
             features?: string[];
         };
         RealtimeDurableEventFrameV1: {
@@ -5633,7 +5667,7 @@ export interface components {
             expires_at: string | null;
         };
         /** @enum {string} */
-        Permission: "members.manage" | "invitations.manage" | "workspace.settings" | "workspace.policies" | "branding.manage" | "integrations.manage" | "agents.manage" | "agents.build" | "agents.publish" | "agents.approve" | "agents.observe" | "audit.read" | "chats.moderate" | "knowledge.manage" | "org.manage" | "requests.address_groups";
+        Permission: "members.manage" | "invitations.manage" | "workspace.settings" | "workspace.policies" | "branding.manage" | "integrations.manage" | "agents.manage" | "agents.build" | "agents.publish" | "agents.approve" | "agents.observe" | "audit.read" | "chats.moderate" | "chats.access" | "knowledge.manage" | "org.manage" | "requests.address_groups";
         TokenResponse: {
             access_token: string;
             /** Format: date-time */
@@ -5916,6 +5950,19 @@ export interface components {
             name?: string;
             topic?: string;
             member_ids?: string[];
+        };
+        RegistryChat: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            /** @enum {string} */
+            kind: "group" | "channel";
+            /** @enum {string} */
+            visibility: "public" | "private";
+            owner: string;
+            member_count: number;
+            joined: boolean;
+            archived: boolean;
         };
         Chat: {
             /** Format: uuid */
@@ -10185,6 +10232,53 @@ export interface operations {
             403: components["responses"]["Error"];
             404: components["responses"]["Error"];
             422: components["responses"]["Error"];
+        };
+    };
+    chatRegistry: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Includes archived groups and channels. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        chats: components["schemas"]["RegistryChat"][];
+                    };
+                };
+            };
+            403: components["responses"]["Error"];
+        };
+    };
+    adminJoinChat: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                chat_id: components["parameters"]["ChatId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Joined chat or existing membership. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Chat"];
+                };
+            };
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
         };
     };
     joinChat: {

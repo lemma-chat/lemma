@@ -1,4 +1,4 @@
-import { useQuery } from "@tanstack/react-query";
+import { useAllActors } from "../org/useOrg";
 import { useTranslation } from "react-i18next";
 import { EmptyState, InlineError, SkeletonRow } from "../ui";
 import { useMessenger } from "../shell/MessengerContext";
@@ -10,22 +10,8 @@ export function MemberProfilePage({ actorID }: { actorID: string }) {
   const { t } = useTranslation();
   const { api, navigate } = useMessenger();
   const back = () => navigate("/members");
-  // The directory endpoint has no single-actor lookup; page through until the actor shows up.
-  const query = useQuery({
-    queryKey: ["actor", actorID],
-    queryFn: async () => {
-      let after = "";
-      for (let page = 0; page < 20; page += 1) {
-        const result = await api.actors("", after);
-        const found = result.actors.find((actor) => actor.actor_id === actorID);
-        if (found) return found;
-        if (!result.next_after_id) break;
-        after = result.next_after_id;
-      }
-      return null;
-    },
-    staleTime: 5 * 60_000,
-  });
+  const query = useAllActors(api);
+  const actor = query.data?.find((item) => item.actor_id === actorID);
   if (query.isLoading) {
     return (
       <div className="member-profile member-profile--page">
@@ -44,7 +30,7 @@ export function MemberProfilePage({ actorID }: { actorID: string }) {
       </div>
     );
   }
-  if (!query.data) {
+  if (!actor) {
     return (
       <div className="member-profile member-profile--page">
         <DirectoryDetailHead onBack={back} title={t("memberProfileTitle")} />
@@ -52,5 +38,5 @@ export function MemberProfilePage({ actorID }: { actorID: string }) {
       </div>
     );
   }
-  return <MemberProfile actor={query.data} onBack={back} standalone />;
+  return <MemberProfile actor={actor} onBack={back} standalone />;
 }

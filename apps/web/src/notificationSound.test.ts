@@ -40,6 +40,43 @@ const event = {
 } as DurableEvent;
 
 describe("notification sound policy", () => {
+  it("reports private administrative entry as a system notice to other members", () => {
+    const entry = {
+      ...event,
+      type: "member.joined",
+      data: { admin_entry: true },
+    };
+    expect(
+      shouldShowInAppNotification(
+        entry,
+        user,
+        { ...preferences, notify_invites: false },
+        chat,
+      ),
+    ).toBe(true);
+    expect(
+      shouldShowInAppNotification(
+        entry,
+        user,
+        { ...preferences, notify_system: false },
+        chat,
+      ),
+    ).toBe(false);
+    expect(
+      shouldShowInAppNotification(entry, user, preferences, {
+        ...chat,
+        notify_level: "none",
+      }),
+    ).toBe(false);
+    expect(
+      shouldShowInAppNotification(
+        { ...entry, actor_id: user.id },
+        user,
+        preferences,
+        chat,
+      ),
+    ).toBe(false);
+  });
   it("shows a silent message without sound", () => {
     const quiet = {
       ...event,

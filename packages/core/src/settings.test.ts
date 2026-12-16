@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vitest";
-import type { Permission, User } from "./types";
+import type { Permission, User, OrganizationMember } from "./types";
 import {
+  availableAdminPermissions,
+  adminPresets,
+  permissionSources,
+  workspacePermissions,
   canAccessSettings,
   canAccessSettingsPage,
   hasPermission,
@@ -35,6 +39,63 @@ function user(role: User["role"], permissions: Permission[] = []): User {
 }
 
 describe("settings registry", () => {
+  it("keeps private entry distinct from moderation and out of the usual presets", () => {
+    const features = ["chat_registry"];
+    expect(canAccessSettingsPage(user("owner"), "workspace-chats")).toBe(false);
+    expect(availableAdminPermissions([])).not.toContain("chats.access");
+    expect(
+      canAccessSettingsPage(user("owner"), "workspace-chats", features),
+    ).toBe(true);
+    expect(
+      canAccessSettingsPage(
+        user("admin", ["chats.moderate"]),
+        "workspace-chats",
+        features,
+      ),
+    ).toBe(false);
+    expect(
+      visibleChildSettings(
+        user("admin", ["chats.access"]),
+        "workspace",
+        features,
+      ).map((item) => item.id),
+    ).toEqual(["workspace-chats"]);
+    expect(
+      adminPresets
+        .filter((item) =>
+          item.permissions.some((code) => code === "chats.access"),
+        )
+        .map((item) => item.label),
+    ).toEqual(["presetAll"]);
+    expect(
+      adminPresets.find((item) => item.label === "presetAll")?.permissions,
+    ).toEqual(workspacePermissions);
+  });
+
+  it("copies only active peer administrators' grants without sharing references", () => {
+    const member = {
+      actor_id: "one",
+      role: "admin",
+      status: "active",
+      permissions: ["chats.access", "audit.read"],
+      handle: "a",
+      display_name: "A",
+    } as OrganizationMember;
+    const sources = permissionSources(
+      [
+        member,
+        { ...member, actor_id: "self" },
+        { ...member, role: "owner" },
+        { ...member, status: "deactivated" },
+        { ...member, role: "member" },
+      ],
+      "self",
+    );
+    expect(sources).toHaveLength(1);
+    expect(sources[0]?.permissions).toEqual(["audit.read", "chats.access"]);
+    expect(sources[0]?.permissions).not.toBe(member.permissions);
+  });
+
   it("registers notifications as a first-class route", () => {
     expect(settingForPath("/settings/notifications")?.id).toBe("notifications");
   });

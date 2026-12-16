@@ -1,3 +1,4 @@
+export { WorkspaceChatsPage } from "./pages/workspace/WorkspaceChatsPage";
 export {
   canAccessSettings,
   canAccessSettingsPage,

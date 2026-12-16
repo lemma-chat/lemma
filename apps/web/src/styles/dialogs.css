@@ -445,7 +445,7 @@
   background: var(--coma-surface);
   box-shadow: var(--coma-shadow);
   border-color: var(--coma-border-strong);
-  max-height: min(320px, 45dvh);
+  max-height: min(320px, 45dvh, var(--popover-max-height, 45dvh));
   overflow-y: auto;
   scrollbar-width: thin;
 }

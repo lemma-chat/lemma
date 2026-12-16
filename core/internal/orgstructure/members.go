@@ -151,6 +151,9 @@ func setMembership(ctx context.Context, tx pgx.Tx, work *change, orgID, actorID,
 			additional++
 		}
 	}
+	if existing == nil {
+		work.assigned(departmentID, actorID)
+	}
 	if primary {
 		if existing != nil && existing.primary {
 			return nil

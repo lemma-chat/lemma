@@ -27,6 +27,7 @@ export * from "./people";
 export * from "./audit";
 export * from "./autosave";
 export * from "./sessionLabel";
+export * from "./notifications";
 export * from "./settings";
 export * from "./workspace";
 export * from "./connections";

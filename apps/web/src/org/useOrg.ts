@@ -2,6 +2,7 @@ import { useContext, useMemo } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useStore } from "zustand";
 import {
+  awayKeys,
   APIError,
   createMessengerStore,
   fetchOrgStructure,
@@ -69,16 +70,28 @@ export const allActorsKey = ["actors", "all"] as const;
  * need everyone at once (groups, counts, cards); a pilot space has dozens of
  * people.
  */
-export function useAllActors(api: MessengerAPI, enabled = true) {
+export function useAllActors(
+  api: MessengerAPI,
+  enabled = true,
+  presence?: "here" | "away",
+) {
+  const userID = useContext(MessengerContext)?.user?.id ?? "";
+  const key = presence
+    ? ["actors", ...awayKeys.people(userID, presence)]
+    : [...allActorsKey, userID];
   return useQuery({
-    queryKey: allActorsKey,
+    queryKey: [...key, api.apiURL],
     enabled,
     staleTime: 60_000,
-    queryFn: async () => {
+    queryFn: async ({ signal }) => {
       const actors: ActorSummary[] = [];
       let after = "";
-      for (let page = 0; page < 50; page += 1) {
-        const result = await api.actors("", after);
+      const seen = new Set<string>();
+      for (;;) {
+        signal.throwIfAborted();
+        if (seen.has(after)) throw new Error("Repeated directory cursor");
+        seen.add(after);
+        const result = await api.actors("", after, presence);
         actors.push(...result.actors);
         if (!result.next_after_id) break;
         after = result.next_after_id;

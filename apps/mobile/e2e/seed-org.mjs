@@ -234,15 +234,20 @@ await call(
   token,
 );
 
-// «Бассейн» has a chat without Анна Иванова, who joins the department
-// after it: its card shows «В чате нет 1 сотрудника отдела · Добавить».
+// After automatic enrollment, remove one member to test manual restoration.
 const pool = (await call("/api/v1/org", {}, token)).departments.find(
   (item) => item.name === "Бассейн",
 ).id;
-await call(`/api/v1/org/departments/${pool}/chat`, { method: "POST" }, token);
+const poolGroup = await call(`/api/v1/org/departments/${pool}/chat`, { method: "POST" }, token);
 await call(
   `/api/v1/org/departments/${pool}/members/${ids["anna.iv"]}`,
   { method: "PUT", body: JSON.stringify({ primary: false }) },
+  token,
+);
+
+await call(
+  `/api/v1/chats/${poolGroup.chat.id}/members/${ids["anna.iv"]}`,
+  { method: "DELETE" },
   token,
 );
 

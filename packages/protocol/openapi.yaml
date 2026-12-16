@@ -1297,9 +1297,8 @@ paths:
       operationId: createDepartmentChat
       description: >-
         «Создать чат отдела»: creates a private group named after the
-        department with all active people of the department and its
-        subdepartments, as an ordinary group creation (the same member limit,
-        chat.created and member.joined events). The caller owns the chat, the
+        department with all active direct members (primary and additional).
+        New assignments also join. Leaving the department does not revoke access. The caller owns the chat, the
         lead is its administrator. Allowed to the department lead and to
         holders of org.manage or members.manage (403 forbidden otherwise).
         409 department_chat_exists when the department already has a chat,
@@ -1322,7 +1321,8 @@ paths:
     put:
       operationId: linkDepartmentChat
       description: >-
-        «Привязать чат»: links an existing group. It must be a group (not a
+        Links an existing group and enrolls current and future direct members,
+        giving them access to chat history. No automatic removals. It must be a group (not a
         direct chat or a channel), not archived, and the caller must be its
         owner or administrator (422 department_chat_invalid otherwise). 409
         department_chat_exists when the chat is linked to another department
@@ -1367,7 +1367,7 @@ paths:
     get:
       operationId: listDepartmentChatMissing
       description: >-
-        Active people of the department and its subdepartments who are not
+        Active direct members of the department who are not
         members of the department chat, those who left on their own
         included. Only for a member of the chat who may add members there
         and is the lead or holds org.manage or members.manage (403
@@ -1728,6 +1728,39 @@ paths:
         "403": { $ref: "#/components/responses/Error" }
         "404": { $ref: "#/components/responses/Error" }
         "422": { $ref: "#/components/responses/Error" }
+  /api/v1/chats/registry:
+    get:
+      operationId: chatRegistry
+      description: Group and channel metadata only. Requires ownership or chats.access.
+      security: [{ bearerAuth: [] }]
+      responses:
+        "200":
+          description: Includes archived groups and channels.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [chats]
+                properties:
+                  chats:
+                    type: array
+                    items: { $ref: "#/components/schemas/RegistryChat" }
+        "403": { $ref: "#/components/responses/Error" }
+  /api/v1/chats/{chat_id}/admin-join:
+    post:
+      operationId: adminJoinChat
+      description: Explicit audited entry into a private group or channel. Requires ownership or chats.access. Notifies members.
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { $ref: "#/components/parameters/ChatId" }
+      responses:
+        "200":
+          description: Joined chat or existing membership.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Chat" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
   /api/v1/chats/{chat_id}/join:
     post:
       operationId: joinChat
@@ -8422,6 +8455,7 @@ components:
         - agents.observe
         - audit.read
         - chats.moderate
+        - chats.access
         - knowledge.manage
         - org.manage
         - requests.address_groups
@@ -8880,6 +8914,18 @@ components:
             items: { type: string, format: uuid },
             uniqueItems: true,
           }
+    RegistryChat:
+      type: object
+      required: [id, name, kind, visibility, owner, member_count, joined, archived]
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+        kind: { type: string, enum: [group, channel] }
+        visibility: { type: string, enum: [public, private] }
+        owner: { type: string }
+        member_count: { type: integer }
+        joined: { type: boolean }
+        archived: { type: boolean }
     Chat:
       type: object
       required:

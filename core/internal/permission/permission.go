@@ -15,6 +15,7 @@ const (
 	AgentsApprove      Code = "agents.approve"
 	AgentsObserve      Code = "agents.observe"
 	AuditRead          Code = "audit.read"
+	ChatsAccess        Code = "chats.access"
 	ChatsModerate      Code = "chats.moderate"
 	KnowledgeManage    Code = "knowledge.manage"
 	// OrgManage («Вести оргструктуру») writes departments, positions and
@@ -39,6 +40,7 @@ var all = [...]Code{
 	AgentsApprove,
 	AgentsObserve,
 	AuditRead,
+	ChatsAccess,
 	ChatsModerate,
 	KnowledgeManage,
 	OrgManage,

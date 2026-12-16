@@ -747,6 +747,12 @@ func (w *Worker) materialize(ctx context.Context) error {
 			  WHERE e.type IN ('member.joined','member.updated','member.removed')
 			    AND e.data ? 'actor_id' AND (e.data->>'actor_id')::uuid<>e.actor_id
 			  UNION ALL
+			  SELECT cm.actor_id,cm.notify_level,cm.muted_until,c.kind,'{}'::uuid[],NULL::uuid,'system'
+			  FROM event e JOIN chats c ON c.org_id=e.org_id AND c.id=e.chat_id
+			  JOIN chat_members cm ON cm.org_id=e.org_id AND cm.chat_id=e.chat_id
+			  WHERE e.type='member.joined' AND e.data->>'admin_entry'='true'
+			    AND cm.actor_id<>e.actor_id AND cm.notify_level<>'none'
+			  UNION ALL
 			  -- A scheduled message that was not sent: only its author, and
 			  -- only while the record is still this failure. The chat's own
 			  -- notification settings do not apply: the message is the
@@ -1164,6 +1170,12 @@ func categoryBody(eventType string, raw []byte, author, locale string) string {
 	}
 	data := map[string]any{}
 	_ = json.Unmarshal(raw, &data)
+	if eventType == "member.joined" && data["admin_entry"] == true {
+		if locale == "en" {
+			return author + " joined the private chat as a workspace administrator"
+		}
+		return author + " вошёл(-ла) в закрытый чат с правами администратора пространства"
+	}
 	if locale == "en" {
 		switch eventType {
 		case "reaction.added":

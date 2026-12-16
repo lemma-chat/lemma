@@ -1175,6 +1175,13 @@ export class MessengerAPI {
       await this.request<{ chats: DirectoryChat[] }>("/api/v1/chats/discover")
     ).chats;
   }
+  async chatRegistry(): Promise<components["schemas"]["RegistryChat"][]> {
+    const result = await this.request<{ chats: components["schemas"]["RegistryChat"][] }>("/api/v1/chats/registry");
+    return result.chats;
+  }
+  adminJoinChat(id: string): Promise<Chat> {
+    return this.request(`/api/v1/chats/${id}/admin-join`, { method: "POST" });
+  }
   joinChat(id: string): Promise<Chat> {
     return this.request(`/api/v1/chats/${id}/join`, { method: "POST" });
   }

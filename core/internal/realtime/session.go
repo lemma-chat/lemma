@@ -210,6 +210,8 @@ func (s *session) writeLoop(ctx context.Context) error {
 			"message_requests",
 			"message_tasks",
 			"message_polls",
+			"chat_registry",
+			"department_chat_enrollment",
 			"org_structure",
 			"actor_away",
 		},

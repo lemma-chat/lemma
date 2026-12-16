@@ -8,7 +8,9 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import { AppState } from "react-native";
+import { AppState, View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { Notice } from "@/ui/Notice";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
   Outbox,
@@ -31,10 +33,12 @@ import {
   sharedKeys,
   pinnedChatLimit,
   type AgentStatusState,
+  shouldShowInAppNotification,
+  type UserPreferences,
   type ChatFolder,
   type OrgStructure,
 } from "@comamessenger/core";
-import { setLocale } from "@/i18n";
+import i18n, { setLocale } from "@/i18n";
 import { applyThemePreference } from "@/lib/theme";
 import { createAppStore } from "./appStore";
 import { cacheStorage, checkpointStorage, outboxStorage } from "@/lib/database";
@@ -104,6 +108,15 @@ export function MessengerProvider({ children }: { children: ReactNode }) {
       }),
     [],
   );
+  const { top } = useSafeAreaInsets();
+  const [entry, setEntry] = useState<{ chat: string; body: string } | null>(
+    null,
+  );
+  useEffect(() => {
+    if (!entry) return;
+    const timer = setTimeout(() => setEntry(null), 6000);
+    return () => clearTimeout(timer);
+  }, [entry]);
   const [chatLoading, setChatLoading] = useState(true);
   const [chatError, setChatError] = useState("");
   const [pinnedChatIDs, setPinnedChatIDs] = useState<string[]>([]);
@@ -206,6 +219,29 @@ export function MessengerProvider({ children }: { children: ReactNode }) {
                     )
                 : undefined;
             const applied = store.getState().apply(event);
+            if (
+              applied &&
+              event.type === "member.joined" &&
+              event.data.admin_entry === true &&
+              event.chat_id &&
+              AppState.currentState === "active"
+            ) {
+              const chat = store.getState().chats[event.chat_id];
+              const prefs = queryClient.getQueryData<UserPreferences>([
+                "preferences",
+              ]);
+              if (
+                chat &&
+                shouldShowInAppNotification(event, user, prefs ?? null, chat)
+              ) {
+                setEntry({
+                  chat: chat.display_name,
+                  body: i18n.t("registryEntryNotice", {
+                    name: event.data.admin_name,
+                  }),
+                });
+              }
+            }
             if (applied && refreshesDirectory(event)) {
               void queryClient.invalidateQueries({
                 queryKey: ["chat-directory"],
@@ -621,6 +657,15 @@ export function MessengerProvider({ children }: { children: ReactNode }) {
     <QueryClientProvider client={queryClient}>
       <MessengerContext.Provider value={value}>
         {children}
+        {entry && (
+          <View
+            pointerEvents="none"
+            accessibilityRole="alert"
+            style={{ position: "absolute", top: top + 8, left: 12, right: 12 }}
+          >
+            <Notice tone="neutral" title={entry.chat} hint={entry.body} />
+          </View>
+        )}
       </MessengerContext.Provider>
     </QueryClientProvider>
   );

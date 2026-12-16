@@ -203,6 +203,16 @@ test("department chat: the lead creates it, a newcomer is added later", async ({
     method: "PUT",
     body: { primary: true },
   });
+  const enrolled = await api<{ members: { actor_id: string }[] }>(
+    lead,
+    `/chats/${chatID}/members`,
+  );
+  expect(enrolled.members.map((item) => item.actor_id)).toContain(newcomer.id);
+  // A manual exit is respected. The lead can still add the person back.
+  await api(newcomer, `/chats/${chatID}/members/${newcomer.id}`, {
+    method: "DELETE",
+    expect: 204,
+  });
   await page.goto(`/members/departments/${departmentID}`);
   const missing = page.locator(".org-card__missing");
   await expect(missing).toContainText("В чате нет 1 сотрудника отдела");

@@ -351,7 +351,7 @@ test("the department chat: create, then add the people missing from it", async (
   await page.goto(`/members/departments/${departments.gym}`);
   await page.getByRole("button", { name: "Создать чат отдела" }).click();
   await expect(page).toHaveURL(/\/chat\//);
-  // A new person joins the department later.
+  // This person belongs to the department but has left the group.
   api.state.memberships.push({
     actor: people.xenia,
     department: departments.gym,
