@@ -37,7 +37,7 @@ async function openLanding(page: Page) {
   return errors;
 }
 
-test("download card opens the iPhone listing and Android enrollment", async ({
+test("download card opens the iPhone listing and Android downloads", async ({
   page,
 }) => {
   const errors = await openLanding(page);
@@ -47,7 +47,7 @@ test("download card opens the iPhone listing and Android enrollment", async ({
   await download.click();
   await expect(card.getByRole("heading")).toBeInViewport();
   const apple = card.getByRole("link", { name: "Скачать на iPhone" });
-  const android = card.getByRole("link", { name: "Бета-тест Android" });
+  const android = card.getByRole("link", { name: "Скачать для Android" });
   await expect(apple).toHaveAttribute(
     "href",
     "https://apps.apple.com/app/id6818282256",
@@ -179,6 +179,7 @@ test("Android beta separates group access, enrollment, installation and login", 
   page,
 }) => {
   const errors = await openBeta(page);
+  await page.getByText("Установить через Google Play", { exact: true }).click();
   const steps = page
     .getByRole("list", { name: "Как начать тестирование" })
     .getByRole("listitem");
@@ -251,10 +252,55 @@ test.describe("Beta on Android", () => {
     viewport: { width: 360, height: 800 },
   });
 
+  test("direct APK download works without Play enrollment", async ({
+    browserName,
+    page,
+  }) => {
+    const errors = await openBeta(page);
+    const apk = page.getByRole("link", { name: "Скачать APK", exact: true });
+    await expect(apk).toBeInViewport();
+    await expect(page.getByText("Вступите в группу Google")).toBeHidden();
+    await expect(page.locator("main")).not.toContainText("14 дней");
+    const name = await apk.getAttribute("download");
+    expect(name).toMatch(/^lemma-\d+\.\d+\.\d+-\d+\.apk$/);
+    await expect(apk).toHaveAttribute("href", `/beta/${name}`);
+    if (browserName === "chromium") {
+      await page.route(`https://lemma.test/beta/${name}`, (route) =>
+        route.fulfill({
+          contentType: "application/octet-stream",
+          body: "apk download test",
+        }),
+      );
+      const download = page.waitForEvent("download");
+      await apk.click();
+      expect((await download).suggestedFilename()).toBe(name);
+    }
+    await page.getByText("Как установить APK?", { exact: true }).click();
+    const manifest = await readFile(
+      "../../design/prototypes/lemma/beta/android.sha256",
+      "utf8",
+    );
+    const [hash, filename] = manifest.trim().split(/\s+/);
+    expect(filename).toBe(name);
+    expect(hash).toMatch(/^[0-9a-f]{64}$/);
+    await expect(page.locator("#apk code")).toHaveText(hash);
+    await page.setViewportSize({ width: 320, height: 650 });
+    await page.evaluate(() => (document.body.style.fontSize = "24px"));
+    expect(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth <= innerWidth,
+      ),
+    ).toBe(true);
+    expect(errors).toEqual([]);
+  });
+
   test("opens Play Store with a fallback to tester enrollment", async ({
     page,
   }) => {
     const errors = await openBeta(page);
+    await page
+      .getByText("Установить через Google Play", { exact: true })
+      .click();
     const install = page.getByRole("link", { name: "Скачать в Google Play" });
     const enrollment =
       "https://play.google.com/apps/testing/com.comamessenger.app";

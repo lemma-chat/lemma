@@ -20,6 +20,10 @@ require_current_main
 # starting; refuse before touching the running services.
 ./scripts/check-migration-versions.sh
 
+# Verify the website download before changing any running service.
+landing_paths=(/var/www/lemma-landing /var/lib/lemma-artifacts/android)
+./deploy/landing.sh check "${landing_paths[@]}"
+
 services=(core web)
 # Core skips worker provisioning when the optional runtime key is empty.
 # Starting agent-runtime in that configuration would create a restart loop.
@@ -61,20 +65,6 @@ web_commit=$(docker inspect --format '{{index .Config.Labels "org.opencontainers
   exit 1
 }
 "${compose[@]}" ps --format 'table {{.Name}}\t{{.Status}}'
-# lemma.chat serves a static homepage separately from the workspace container.
-# Publish just the entry point, keeping the beta, legal and support pages intact.
-landing=/var/www/lemma-landing
-source_dir=design/prototypes/lemma
-if [[ -d "$landing" ]] && ! cmp -s "$source_dir/index.html" "$landing/index.html"; then
-  require_current_main
-  for asset in chat.js beta/chats.png beta/index.html; do
-    test -s "$landing/$asset" || { echo "Landing asset missing: $asset"; exit 1; }
-  done
-  echo "▶ updating lemma.chat homepage"
-  temp=$(mktemp "$landing/.index.XXXXXXXX")
-  trap 'rm -f "$temp"' EXIT
-  install -m 0644 "$source_dir/index.html" "$temp"
-  mv -f "$temp" "$landing/index.html"
-  trap - EXIT
-fi
+require_current_main
+./deploy/landing.sh publish "${landing_paths[@]}"
 echo "✔ deployed $(git rev-parse --short HEAD)"
