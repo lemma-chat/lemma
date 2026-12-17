@@ -4,6 +4,8 @@ set -euo pipefail
 
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
 ref="${1:?expected the commit tested by GitHub Actions}"
+mode=${2:-full}
+[[ "$mode" =~ ^(app|landing|full)$ ]] || exit 2
 compose=(docker compose --env-file .env -f deploy/compose.yaml)
 
 require_current_main() {
@@ -16,13 +18,39 @@ require_current_main() {
 }
 require_current_main
 
-# Two merged branches with the same migration number would stop Core from
-# starting; refuse before touching the running services.
-./scripts/check-migration-versions.sh
+verify_running_app() {
+  local core_version web_id web_commit
+  core_version=$("${compose[@]}" exec -T core /comamessenger version)
+  web_id=$("${compose[@]}" ps -q web)
+  web_commit=$(docker inspect --format '{{index .Config.Labels "org.opencontainers.image.revision"}}' "$web_id")
+  [[ "$web_commit" =~ ^[0-9a-f]{40}$ && "$core_version" == *"($web_commit)" ]] || {
+    echo "Running Core and web revisions disagree" >&2
+    exit 1
+  }
+  if [[ "$web_commit" != "$ref" ]]; then
+    [[ "$mode" == landing && "$(./scripts/deploy-scope.sh "$web_commit")" == landing ]] || {
+      echo "Running application is behind. Dispatch full CI on current main." >&2
+      exit 1
+    }
+  fi
+  echo "Core and web revision: $web_commit"
+}
 
-# Verify the website download before changing any running service.
 landing_paths=(/var/www/lemma-landing /var/lib/lemma-artifacts/android)
-./deploy/landing.sh check "${landing_paths[@]}"
+if [[ "$mode" == landing ]]; then
+  # Check the actual running images, not just the previous checkout on disk.
+  verify_running_app
+  require_current_main
+  ./deploy/landing.sh publish "${landing_paths[@]}"
+  echo "✔ published landing $ref without rebuilding services"
+  exit 0
+fi
+
+# Validate mixed releases before changing any running service.
+./scripts/check-migration-versions.sh
+if [[ "$mode" == full ]]; then
+  ./deploy/landing.sh check "${landing_paths[@]}"
+fi
 
 services=(core web)
 # Core skips worker provisioning when the optional runtime key is empty.
@@ -57,14 +85,10 @@ for _ in $(seq 1 30); do
 done
 curl -fsS -o /dev/null http://127.0.0.1:8080/healthz || { echo "core is not healthy"; "${compose[@]}" logs --tail 50 core; exit 1; }
 
-core_version=$("${compose[@]}" exec -T core /comamessenger version)
-web_id=$("${compose[@]}" ps -q web)
-web_commit=$(docker inspect --format '{{index .Config.Labels "org.opencontainers.image.revision"}}' "$web_id")
-[[ "$core_version" == *"($ref)" && "$web_commit" == "$ref" ]] || {
-  echo "Running Core or web does not match the tested commit" >&2
-  exit 1
-}
+verify_running_app
 "${compose[@]}" ps --format 'table {{.Name}}\t{{.Status}}'
-require_current_main
-./deploy/landing.sh publish "${landing_paths[@]}"
+if [[ "$mode" == full ]]; then
+  require_current_main
+  ./deploy/landing.sh publish "${landing_paths[@]}"
+fi
 echo "✔ deployed $(git rev-parse --short HEAD)"
