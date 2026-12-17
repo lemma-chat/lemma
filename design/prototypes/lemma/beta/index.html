@@ -3,10 +3,10 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
-    <title>Закрытый тест Lemma для Android</title>
+    <title>Lemma для Android — скачать APK</title>
     <meta
       name="description"
-      content="Помогите проверить чаты, задачи и уведомления Lemma на Android. Как присоединиться к тестированию в Google Play и сообщить об ошибке."
+      content="Установите Lemma с сайта или через Google Play. Для входа нужно приглашение от вашей команды."
     />
     <meta name="robots" content="noindex" />
     <meta name="theme-color" content="#ffffff" />
@@ -22,7 +22,7 @@
     <meta property="og:title" content="Попробуйте Lemma для Android" />
     <meta
       property="og:description"
-      content="Ищем участников для закрытого теста командного мессенджера. Нужны телефон с Android и 14 дней участия."
+      content="Установите Lemma прямо с сайта или через Google Play. Для входа нужно приглашение от вашей команды."
     />
     <meta property="og:url" content="https://lemma.chat/beta/" />
     <meta property="og:type" content="website" />
@@ -183,11 +183,70 @@
         display: block;
         color: var(--blue);
       }
-      .lead {
-        font-size: clamp(17px, 1.43vw, 19px);
-        margin: 18px 0 26px;
+      .apk {
+        margin: 26px 0 16px;
+        padding: clamp(16px, 2vw, 24px);
+        background: #f4f7ff;
+        border-radius: 24px;
+        scroll-margin-top: 16px;
+      }
+      .apk-row {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 14px;
+      }
+      .apk p,
+      .apk details {
+        font-size: 15px;
         color: var(--quiet);
-        max-width: 455px;
+      }
+      .apk p {
+        margin-top: 6px;
+      }
+      .apk .action {
+        margin: 0;
+        max-width: 100%;
+      }
+      .apk summary {
+        color: #1542cf;
+        font-weight: 550;
+        cursor: pointer;
+        padding-block: 12px;
+      }
+      .apk details {
+        margin-bottom: -10px;
+      }
+      .apk details[open] {
+        margin-bottom: 0;
+      }
+      .apk code {
+        display: block;
+        overflow-wrap: anywhere;
+        margin-top: 4px;
+        font-size: 13px;
+      }
+      .play > summary {
+        width: fit-content;
+        cursor: pointer;
+        min-height: 48px;
+        padding: 12px 0;
+        font-size: 18px;
+        font-weight: 570;
+        letter-spacing: -0.035em;
+      }
+      .play > summary::marker {
+        color: var(--blue);
+      }
+      .play ol {
+        margin-top: 16px;
+      }
+      @media (max-width: 480px) {
+        .apk .action {
+          width: 100%;
+          justify-content: center;
+        }
       }
       ol {
         padding: 0;
@@ -485,9 +544,6 @@
           width: 73%;
           border-radius: 30px;
         }
-        .lead {
-          margin-bottom: 25px;
-        }
         li {
           padding-left: 43px;
         }
@@ -524,10 +580,6 @@
         }
         h1 {
           font-size: clamp(43px, 12vw, 62px);
-        }
-        .lead {
-          margin-top: 16px;
-          font-size: 17px;
         }
         .scene {
           min-height: 0;
@@ -629,96 +681,133 @@
     <main class="wrap">
       <section class="hero" data-enter aria-labelledby="title">
         <div class="copy">
-          <p class="kicker">Закрытый тест · Android 8.0 и новее</p>
+          <p class="kicker">Бета-версия · Android 8.0 и новее</p>
           <h1 id="title">Lemma для <span>Android</span></h1>
-          <p class="lead">
-            Оставайтесь в тесте 14 дней подряд. Проверяйте чаты, задачи и
-            уведомления на вымышленных данных.
-          </p>
-          <ol aria-label="Как начать тестирование">
-            <li>
-              <h2>Вступите в группу Google</h2>
-              <p>
-                Войдите с аккаунтом Google Play на телефоне и нажмите
-                «Присоединиться к группе». Если вы уже в группе, переходите к
-                шагу 2.
-              </p>
+          <section class="apk" id="apk" aria-labelledby="apk-title">
+            <div class="apk-row">
+              <div>
+                <h2 id="apk-title">Прямая установка</h2>
+                <p id="apk-version">Версия 1.0.1 (13) · 129 МБ</p>
+              </div>
               <a
-                class="action secondary"
-                href="https://groups.google.com/g/lemma-chat-android/about"
-                target="_blank"
-                rel="noopener noreferrer"
-                >Вступить в группу
-                <svg viewBox="0 0 24 24" aria-hidden="true">
-                  <use href="#arrow" /></svg
-              ></a>
-            </li>
-            <li>
-              <h2>Подтвердите участие в тесте</h2>
-              <p>
-                Нажмите «Стать тестировщиком» (Become a tester). Когда Google
-                подтвердит участие, вернитесь сюда.
-              </p>
-              <a
-                id="join-test"
-                class="action secondary"
-                href="https://play.google.com/apps/testing/com.comamessenger.app"
-                target="_blank"
-                rel="noopener noreferrer"
-                >Перейти к тесту
-                <svg viewBox="0 0 24 24" aria-hidden="true">
-                  <use href="#arrow" /></svg
-              ></a>
-            </li>
-            <li>
-              <h2>Установите Lemma</h2>
-              <p>
-                Выберите в Play Маркете тот же аккаунт, с которым вступили в
-                тест. Нажмите «Установить».
-              </p>
-              <a
-                id="install"
                 class="action"
-                href="https://play.google.com/store/apps/details?id=com.comamessenger.app"
-                target="_blank"
-                rel="noopener noreferrer"
-                >Скачать в Google Play
+                href="/beta/lemma-1.0.1-13.apk"
+                download="lemma-1.0.1-13.apk"
+                aria-describedby="apk-version"
+                >Скачать APK
                 <svg viewBox="0 0 24 24" aria-hidden="true">
                   <path
                     d="M12 3v12m-5-5 5 5 5-5M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"
-                  /></svg
-              ></a>
-              <details class="install-help">
-                <summary>Не открывается Google Play?</summary>
-                <p>
-                  Если кнопка не работает или вы видите «Страница не найдена»,
-                  откройте эту страницу в Chrome через меню «⋮» в Telegram.
-                  Выберите тот же аккаунт, что и в Play Маркете.
-                </p>
-                <p>
-                  <a
-                    href="https://play.google.com/apps/testing/com.comamessenger.app"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    >Проверьте участие в тесте</a
-                  >. Если видите «You are a tester», нажмите «Download it on
-                  Google Play». Если Google предлагает вступить, сначала
-                  подтвердите участие.
-                </p>
-              </details>
-            </li>
-            <li>
-              <h2>Войдите по приглашению из письма</h2>
+                  />
+                </svg>
+              </a>
+            </div>
+            <details>
+              <summary>Как установить APK?</summary>
               <p>
-                Скопируйте ссылку «Принять приглашение» из письма Lemma и
-                вставьте её в поле «Адрес сервера» в приложении.
+                Откройте файл и нажмите «Установить». Если Android попросит,
+                разрешите установку из этого источника. После установки
+                разрешение можно отключить.
               </p>
               <p>
-                Если письма нет, попросите администратора пригласить вас по
-                email. Группа Google не даёт доступа к чатам.
+                Откройте Lemma и вставьте ссылку из письма с приглашением в поле
+                «Адрес сервера». За обновлениями возвращайтесь на эту страницу.
               </p>
-            </li>
-          </ol>
+              <p>
+                SHA-256 файла
+                <code
+                  >18c6e20bd252d7320bffdb87140adeb573eea60c21f52ee46845882e404ba26a</code
+                >
+              </p>
+            </details>
+          </section>
+          <details class="play" id="google-play">
+            <summary>Установить через Google Play</summary>
+            <ol aria-label="Как начать тестирование">
+              <li>
+                <h2>Вступите в группу Google</h2>
+                <p>
+                  Войдите с аккаунтом Google Play на телефоне и нажмите
+                  «Присоединиться к группе». Если вы уже в группе, переходите к
+                  шагу 2.
+                </p>
+                <a
+                  class="action secondary"
+                  href="https://groups.google.com/g/lemma-chat-android/about"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  >Вступить в группу
+                  <svg viewBox="0 0 24 24" aria-hidden="true">
+                    <use href="#arrow" /></svg
+                ></a>
+              </li>
+              <li>
+                <h2>Подтвердите участие в тесте</h2>
+                <p>
+                  Нажмите «Стать тестировщиком» (Become a tester). Когда Google
+                  подтвердит участие, вернитесь сюда.
+                </p>
+                <a
+                  id="join-test"
+                  class="action secondary"
+                  href="https://play.google.com/apps/testing/com.comamessenger.app"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  >Перейти к тесту
+                  <svg viewBox="0 0 24 24" aria-hidden="true">
+                    <use href="#arrow" /></svg
+                ></a>
+              </li>
+              <li>
+                <h2>Установите Lemma</h2>
+                <p>
+                  Выберите в Play Маркете тот же аккаунт, с которым вступили в
+                  тест. Нажмите «Установить».
+                </p>
+                <a
+                  id="install"
+                  class="action"
+                  href="https://play.google.com/store/apps/details?id=com.comamessenger.app"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  >Скачать в Google Play
+                  <svg viewBox="0 0 24 24" aria-hidden="true">
+                    <path
+                      d="M12 3v12m-5-5 5 5 5-5M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"
+                    /></svg
+                ></a>
+                <details class="install-help">
+                  <summary>Не открывается Google Play?</summary>
+                  <p>
+                    Если кнопка не работает или вы видите «Страница не найдена»,
+                    откройте эту страницу в Chrome через меню «⋮» в Telegram.
+                    Выберите тот же аккаунт, что и в Play Маркете.
+                  </p>
+                  <p>
+                    <a
+                      href="https://play.google.com/apps/testing/com.comamessenger.app"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      >Проверьте участие в тесте</a
+                    >. Если видите «You are a tester», нажмите «Download it on
+                    Google Play». Если Google предлагает вступить, сначала
+                    подтвердите участие.
+                  </p>
+                </details>
+              </li>
+              <li>
+                <h2>Войдите по приглашению из письма</h2>
+                <p>
+                  Скопируйте ссылку «Принять приглашение» из письма Lemma и
+                  вставьте её в поле «Адрес сервера» в приложении.
+                </p>
+                <p>
+                  Если письма нет, попросите администратора пригласить вас по
+                  email. Группа Google не даёт доступа к чатам.
+                </p>
+              </li>
+            </ol>
+          </details>
         </div>
         <div class="scene">
           <svg class="star" viewBox="0 0 24 24" aria-hidden="true">
