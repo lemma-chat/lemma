@@ -17,7 +17,7 @@ on:
       platform:
         description: Which app to build
         type: choice
-        options: [ios, android]
+        options: [ios, android, android-apk]
         default: ios
       build_number:
         description: iOS build number or Android versionCode (next after the store)
@@ -98,7 +98,7 @@ jobs:
           retention-days: 7
 
   android:
-    if: inputs.platform == 'android'
+    if: inputs.platform == 'android' || inputs.platform == 'android-apk'
     runs-on: ubuntu-latest
     environment: store
     timeout-minutes: 120
@@ -129,6 +129,22 @@ jobs:
         env:
           CI: "1"
         run: npx expo prebuild --clean --platform android
+      # Play supplies unprotected, Play-signed base APKs through generatedApks.
+      # Only the website build must have no required configuration splits.
+      - name: Keep all Android resources in the base APK
+        if: inputs.platform == 'android-apk'
+        working-directory: apps/mobile/android
+        run: |
+          cat >> app/build.gradle <<'GRADLE'
+
+          android {
+              bundle {
+                  abi { enableSplit = false }
+                  density { enableSplit = false }
+                  language { enableSplit = false }
+              }
+          }
+          GRADLE
       - name: Bundle (debug signature, re-signed on the owner's Mac)
         working-directory: apps/mobile/android
         run: |
