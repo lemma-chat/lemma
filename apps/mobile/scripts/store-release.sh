@@ -12,8 +12,16 @@
 # docs/runbooks/mobile-store-builds.md.
 set -euo pipefail
 
-platform="${1:?usage: store-release.sh ios|android [main]}"
-case "$platform" in ios|android) ;; *) echo "platform must be ios or android" >&2; exit 2 ;; esac
+mode="${1:?usage: store-release.sh ios|android|android-apk [main]}"
+case "$mode" in
+  ios|android) platform="$mode" ;;
+  android-apk)
+    # A dedicated website bundle. Never promote it to the closed test.
+    platform=android
+    export GOOGLE_PLAY_TRACK=internal GOOGLE_PLAY_RELEASE_STATUS=draft
+    ;;
+  *) echo "Expected ios, android or android-apk" >&2; exit 2 ;;
+esac
 cd "$(dirname "$0")/.."
 ref="${2:-main}"
 [[ "$ref" == main ]] || { echo "Store releases require main" >&2; exit 1; }
@@ -31,12 +39,12 @@ echo "  $number"
 
 echo "→ cloud build of $ref"
 started=$(date -u +%Y-%m-%dT%H:%M:%SZ)
-gh workflow run mobile-release.yml --ref "$ref" -f platform="$platform" -f build_number="$number"
+gh workflow run mobile-release.yml --ref "$ref" -f platform="$mode" -f build_number="$number"
 run=""
 for _ in $(seq 1 30); do
   run=$(gh run list --workflow mobile-release.yml --event workflow_dispatch --branch main --commit "$commit" --limit 5 \
     --json databaseId,createdAt,displayTitle \
-    -q "[.[] | select(.createdAt >= \"$started\" and .displayTitle == \"Store $platform build $number\")][0].databaseId // empty")
+    -q "[.[] | select(.createdAt >= \"$started\" and .displayTitle == \"Store $mode build $number\")][0].databaseId // empty")
   [ -n "$run" ] && break
   sleep 4
 done
