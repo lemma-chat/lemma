@@ -45,7 +45,8 @@ jobs:
   landing:
     needs: scope
     if: needs.scope.outputs.mode != 'app'
-    runs-on: ubuntu-latest
+    # Playwright 1.55 has no Chromium headless shell for Ubuntu 26.04.
+    runs-on: ubuntu-24.04
     timeout-minutes: 8
     steps:
       - uses: actions/checkout@v6
