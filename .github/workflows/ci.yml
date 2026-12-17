@@ -10,7 +10,70 @@ permissions:
   contents: read
 
 jobs:
+  scope:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      mode: ${{ steps.select.outputs.mode }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - id: select
+        name: Select deployment from the tested tree
+        env:
+          BASE: ${{ github.event.before || github.event.pull_request.base.sha }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mode=$(./scripts/deploy-scope.sh "$BASE")
+          # A superseded, unfinished or failed deployment must be caught up.
+          # A manual dispatch or unavailable base always selects the full path.
+          if [[ "$GITHUB_EVENT_NAME" == push && "$mode" != full ]]; then
+            previous=$(gh run list --workflow ci.yml --event push --branch main --commit "$BASE" \
+              --limit 1 --json conclusion --jq '.[0].conclusion' || true)
+            if [[ "$previous" != success ]]; then
+              echo "Previous main CI did not finish successfully, deploying both"
+              mode=full
+            fi
+          fi
+          echo "Deployment scope: $mode"
+          echo "mode=$mode" >> "$GITHUB_OUTPUT"
+
+  landing:
+    needs: scope
+    if: needs.scope.outputs.mode != 'app'
+    # Playwright 1.55 has no Chromium headless shell for Ubuntu 26.04.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - run: ./scripts/check-landing-deploy.sh
+      - uses: pnpm/action-setup@v6
+        with:
+          version: 10.32.1
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm --filter @comamessenger/web... install --frozen-lockfile --ignore-scripts
+      - name: Test static pages and Android download
+        working-directory: apps/web
+        env:
+          LANDING_ONLY: "1"
+        run: |
+          pnpm exec playwright install --only-shell chromium
+          pnpm exec playwright test e2e/landing.spec.ts --project desktop
+
+  # Keep all four required PR checks. Only a site-only push to main
+  # can reuse the checks on the already deployed application.
   go:
+    needs: scope
+    if: ${{ !cancelled() && (github.event_name == 'pull_request' || needs.scope.outputs.mode != 'landing') }}
     runs-on: ubuntu-latest
     services:
       postgres:
@@ -75,6 +138,8 @@ jobs:
       - run: go build ./core/...
 
   typescript:
+    needs: scope
+    if: ${{ !cancelled() && (github.event_name == 'pull_request' || needs.scope.outputs.mode != 'landing') }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v6
@@ -92,6 +157,8 @@ jobs:
       - run: pnpm build
 
   compose:
+    needs: scope
+    if: ${{ !cancelled() && (github.event_name == 'pull_request' || needs.scope.outputs.mode != 'landing') }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -113,6 +180,8 @@ jobs:
   # images built from this commit, installation files from deploy/release,
   # no source tree next to them (scripts/check-release-install.sh).
   release-install:
+    needs: scope
+    if: ${{ !cancelled() && (github.event_name == 'pull_request' || needs.scope.outputs.mode != 'landing') }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -121,6 +190,8 @@ jobs:
         run: |
           shellcheck -S warning deploy/deploy.sh deploy/landing.sh scripts/check-landing-deploy.sh
           shellcheck -S warning apps/mobile/scripts/{store-release,stage-site-apk}.sh
+          shellcheck -S warning scripts/{check-deploy-scope,deploy-scope}.sh
+          ./scripts/check-deploy-scope.sh
           ./scripts/check-landing-deploy.sh
           shellcheck -S warning deploy/release/*.sh scripts/release-bundle.sh scripts/check-release-install.sh
       - name: Release compose files are valid
@@ -148,8 +219,18 @@ jobs:
           ./scripts/check-release-install.sh dist/coma-deploy-0.0.0-ci.tar.gz
 
   staging:
-    needs: [go, typescript, compose, release-install]
-    if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+    needs: [scope, landing, go, typescript, compose, release-install]
+    if: >-
+      ${{ !cancelled() && !failure() &&
+      github.ref == 'refs/heads/main' &&
+      (github.event_name == 'push' || github.event_name == 'workflow_dispatch') &&
+      needs.scope.result == 'success' &&
+      (needs.scope.outputs.mode == 'app' || needs.landing.result == 'success') &&
+      (needs.scope.outputs.mode == 'landing' ||
+        (needs.go.result == 'success' && needs.typescript.result == 'success' &&
+         needs.compose.result == 'success' && needs.release-install.result == 'success')) }}
     uses: ./.github/workflows/deploy.yml
+    with:
+      mode: ${{ needs.scope.outputs.mode }}
     secrets:
       STAGING_SSH_KEY: ${{ secrets.STAGING_SSH_KEY }}

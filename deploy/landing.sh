@@ -6,10 +6,17 @@ landing=${2:?expected landing directory}
 cache=${3:?expected private Android artifact directory}
 source_dir=design/prototypes/lemma
 [[ "$mode" == check || "$mode" == publish ]] || exit 2
-[[ -d "$landing" ]] || exit 0
+[[ -d "$landing/beta" ]] || { echo "Missing landing directory: $landing/beta" >&2; exit 1; }
 
-for asset in chat.js beta/chats.png beta/qr.svg beta/onest-cyr.woff2 beta/onest.woff2; do
-  test -s "$landing/$asset" || { echo "Landing asset missing: $asset" >&2; exit 1; }
+# Publish only the reviewed static files. Do not copy the entire prototype
+# directory or replace independently managed legal pages and favicons.
+assets=(chat.js beta/chats.png beta/qr.svg beta/onest-cyr.woff2 beta/onest.woff2)
+pages=(beta/index.html index.html)
+for file in "${assets[@]}" "${pages[@]}" beta/android.sha256; do
+  [[ -f "$source_dir/$file" && -s "$source_dir/$file" && ! -L "$source_dir/$file" ]] || {
+    echo "Missing or unsafe landing source: $file" >&2
+    exit 1
+  }
 done
 
 read -r digest name < "$source_dir/beta/android.sha256"
@@ -50,7 +57,7 @@ publish_file() (
 if [[ ! -e "$target" ]]; then
   publish_file "$input" "$target"
 fi
-for page in beta/index.html index.html; do
+for page in "${assets[@]}" "${pages[@]}"; do
   if ! cmp -s "$source_dir/$page" "$landing/$page"; then
     echo "▶ updating lemma.chat/$page"
     publish_file "$source_dir/$page" "$landing/$page"

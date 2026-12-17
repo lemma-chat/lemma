@@ -1,8 +1,12 @@
 name: Deploy staging
 
-# Only CI calls this workflow, after all four checks on the same SHA.
+# Only CI calls this workflow. All modes share the same checkout and deployment lock.
 on:
   workflow_call:
+    inputs:
+      mode:
+        type: string
+        required: true
     secrets:
       STAGING_SSH_KEY:
         required: true
@@ -26,6 +30,11 @@ jobs:
     timeout-minutes: 30
     environment: staging
     steps:
+      - uses: actions/checkout@v6
+        if: inputs.mode != 'app'
+        with:
+          persist-credentials: false
+          sparse-checkout: design/prototypes/lemma
       - name: Validate staging origin
         env:
           STAGING_URL: ${{ vars.STAGING_URL }}
@@ -42,16 +51,31 @@ jobs:
           chmod 600 ~/.ssh/deploy_key
           # Pinned host key of coma-messenger-dev (ssh-keyscan output).
           echo "$STAGING_HOST ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIMNoiFptnrVi6uAucpDcgo0/oJ3Rl7Dd8GABr2AlOkDL" >> ~/.ssh/known_hosts
-      - name: Deploy ${{ github.sha }}
+      - name: Deploy ${{ inputs.mode }} at ${{ github.sha }}
+        env:
+          MODE: ${{ inputs.mode }}
         run: |
+          [[ "$MODE" =~ ^(app|landing|full)$ ]]
           ssh -i ~/.ssh/deploy_key -o BatchMode=yes -o StrictHostKeyChecking=yes -o ServerAliveInterval=30 \
             "$STAGING_USER@$STAGING_HOST" \
             "cd '$STAGING_PATH' && git fetch --quiet origin && \
              test \"\$(git rev-parse origin/main)\" = '$GITHUB_SHA' && \
              git diff --quiet HEAD && git merge --quiet --ff-only '$GITHUB_SHA' && \
-             ./deploy/deploy.sh '$GITHUB_SHA'"
+             ./deploy/deploy.sh '$GITHUB_SHA' '$MODE'"
       - name: Check public web and Core readiness
         run: |
           curl -fsS --retry 3 --max-time 15 "$STAGING_URL/" -o "$RUNNER_TEMP/index.html"
           grep -q '/assets/index-.*\.js' "$RUNNER_TEMP/index.html"
           curl -fsS --retry 3 --max-time 15 "$STAGING_URL/readyz" | jq -e '.status == "ready"'
+      - name: Check public pages and APK download
+        if: inputs.mode != 'app'
+        working-directory: design/prototypes/lemma
+        run: |
+          for page in index.html beta/index.html; do
+            curl -fsS --retry 3 --max-time 20 "https://lemma.chat/${page%index.html}" -o "$RUNNER_TEMP/site.html"
+            cmp "$page" "$RUNNER_TEMP/site.html"
+          done
+          read -r _ file < beta/android.sha256
+          status=$(curl -fsS --retry 3 --max-time 20 --range 0-49 --max-filesize 50 \
+            -o "$RUNNER_TEMP/sample" -w '%{http_code}' "https://lemma.chat/beta/$file")
+          [[ "$status" == 206 && "$(wc -c < "$RUNNER_TEMP/sample")" -eq 50 ]]
