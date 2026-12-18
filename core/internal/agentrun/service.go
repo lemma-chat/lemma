@@ -89,6 +89,7 @@ type ClaimInput struct {
 	AgentKind    string `json:"agent_kind,omitempty"`
 }
 type LeaseInput struct {
+	WorkPhase    string `json:"work_phase"`
 	LeaseToken   string `json:"lease_token"`
 	LeaseSeconds int    `json:"lease_seconds"`
 }
@@ -659,6 +660,9 @@ func (service *Service) claim(ctx context.Context, orgID, agentID, workerID stri
 }
 
 func (service *Service) HeartbeatForAgent(ctx context.Context, current identity.User, authentication access.Identity, runID string, input LeaseInput) (Run, error) {
+	if input.WorkPhase != "" && input.WorkPhase != "thinking" && input.WorkPhase != "tool" {
+		return Run{}, ErrInvalid
+	}
 	if input.LeaseSeconds == 0 {
 		input.LeaseSeconds = 60
 	}
@@ -670,9 +674,13 @@ func (service *Service) HeartbeatForAgent(ctx context.Context, current identity.
 	if err != nil {
 		return Run{}, err
 	}
-	result, err := service.pool.Exec(ctx, `UPDATE agent_runs SET lease_expires_at=$5
-		WHERE org_id=$1 AND agent_id=$2 AND id=$3 AND lease_token=$4 AND status='running'`, current.OrgID, agentID,
-		runID, input.LeaseToken, service.now().UTC().Add(lease))
+	result, err := service.pool.Exec(ctx, `UPDATE agent_runs SET lease_expires_at=$5,
+		source_read_at=CASE WHEN source_message_id IS NOT NULL AND $6::text<>'' THEN COALESCE(source_read_at,now()) ELSE source_read_at END,
+		work_phase=COALESCE(NULLIF($6,''),work_phase),
+		work_attempt=CASE WHEN $6<>'' THEN attempt ELSE work_attempt END
+		WHERE org_id=$1 AND agent_id=$2 AND id=$3 AND lease_token=$4 AND status='running'
+		AND cancel_requested_at IS NULL AND timeout_at>now() AND lease_expires_at>now()`, current.OrgID, agentID,
+		runID, input.LeaseToken, service.now().UTC().Add(lease), input.WorkPhase)
 	if err != nil {
 		return Run{}, err
 	}

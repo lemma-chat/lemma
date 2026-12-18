@@ -4564,6 +4564,55 @@
         }
       }
     },
+    "/api/v1/chats/{chat_id}/agent-progress": {
+      "get": {
+        "operationId": "listAgentMessageProgress",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/ChatId"
+          },
+          {
+            "name": "message_id",
+            "in": "query",
+            "required": true,
+            "style": "form",
+            "explode": true,
+            "schema": {
+              "type": "array",
+              "minItems": 1,
+              "maxItems": 50,
+              "items": {
+                "type": "string",
+                "format": "uuid"
+              }
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "External agent activity for the caller's own messages, including up to two linked replies.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/AgentMessageProgress"
+                  }
+                }
+              }
+            }
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
     "/api/v1/messages/{message_id}/receipts": {
       "get": {
         "operationId": "listMessageReceipts",
@@ -16915,6 +16964,61 @@
             "minimum": 5,
             "maximum": 300,
             "default": 60
+          },
+          "work_phase": {
+            "type": "string",
+            "enum": [
+              "thinking",
+              "tool"
+            ],
+            "description": "Report only after fetching the source. The first report records a message-specific receipt."
+          }
+        }
+      },
+      "AgentMessageProgress": {
+        "type": "object",
+        "required": [
+          "message_id",
+          "actor_id",
+          "state",
+          "depth",
+          "expires_at"
+        ],
+        "properties": {
+          "message_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "actor_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "queued",
+              "thinking",
+              "tool",
+              "replied",
+              "reacted",
+              "completed",
+              "failed"
+            ]
+          },
+          "depth": {
+            "type": "integer"
+          },
+          "read_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "expires_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "from_actor_id": {
+            "type": "string",
+            "format": "uuid"
           }
         }
       },

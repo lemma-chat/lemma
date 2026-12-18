@@ -1,3 +1,4 @@
+import { agentProgressQuery, agentProgressView } from "@comamessenger/core";
 import { Fragment, useEffect, useMemo, useState } from "react";
 import { chatAvatarSource } from "@comamessenger/core";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -65,7 +66,7 @@ export function ThreadPanel({
   /** "page" — the /threads detail pane: chat-centric header, root card, unread separator. */
   variant?: "panel" | "page";
 }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const isMobile = useIsMobile();
   const { api, user, store, coordinator, outbox, navigate } = useMessenger();
   const isPage = variant === "page";
@@ -118,6 +119,14 @@ export function ThreadPanel({
       ...new Map(values.map((message) => [message.id, message])).values(),
     ].sort((left, right) => left.created_seq - right.created_seq);
   }, [query.data?.messages, rootID, storedMessages]);
+  const progress = useQuery(
+    agentProgressQuery(api, user.id, chat.id, messages, members, rootID),
+  );
+  const activity = agentProgressView(
+    progress.isError ? undefined : progress.data,
+    members,
+    i18n.language,
+  );
   const root = messages.find((message) => message.id === rootID);
   const replies = messages.filter(
     (message) => message.thread_root_id === rootID,
@@ -346,6 +355,7 @@ export function ThreadPanel({
                 )}
               >
                 <MessageRow
+                  progress={activity.rows.get(root.id)}
                   message={root}
                   members={members}
                   author={members.find(
@@ -402,6 +412,7 @@ export function ThreadPanel({
               const row = (
                 <Fragment key={message.id}>
                   <MessageRow
+                    progress={activity.rows.get(message.id)}
                     message={message}
                     members={members}
                     replyMessage={messages.find(

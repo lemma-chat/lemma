@@ -295,6 +295,7 @@ func (h *identityHandlers) routes(router chi.Router) {
 			protected.Get("/agent-runs/{runID}", h.getAgentRun)
 			protected.Post("/agent-runs/{runID}/cancel", h.cancelAgentRun)
 			protected.Get("/agent-runs/{runID}/tool-calls", h.listAgentRunToolCalls)
+			protected.Get("/chats/{chatID}/agent-progress", h.agentProgress)
 			protected.Get("/agent-runtime/capabilities", h.agentRuntimeCapabilities)
 			protected.Post("/agent-runtime/runs/claim", h.claimAgentRun)
 			protected.Post("/agent-runtime/runs/{runID}/heartbeat", h.heartbeatAgentRun)

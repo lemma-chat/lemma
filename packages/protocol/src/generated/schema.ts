@@ -1471,6 +1471,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/chats/{chat_id}/agent-progress": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listAgentMessageProgress"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/messages/{message_id}/receipts": {
         parameters: {
             query?: never;
@@ -5027,6 +5043,26 @@ export interface components {
             lease_token: string;
             /** @default 60 */
             lease_seconds: number;
+            /**
+             * @description Report only after fetching the source. The first report records a message-specific receipt.
+             * @enum {string}
+             */
+            work_phase?: "thinking" | "tool";
+        };
+        AgentMessageProgress: {
+            /** Format: uuid */
+            message_id: string;
+            /** Format: uuid */
+            actor_id: string;
+            /** @enum {string} */
+            state: "queued" | "thinking" | "tool" | "replied" | "reacted" | "completed" | "failed";
+            depth: number;
+            /** Format: date-time */
+            read_at?: string;
+            /** Format: date-time */
+            expires_at: string;
+            /** Format: uuid */
+            from_actor_id?: string;
         };
         PublishAgentRunRequest: {
             /** @description Derive the group thread root from the verified source message; direct timelines are unchanged. */
@@ -10932,6 +10968,31 @@ export interface operations {
                 };
             };
             404: components["responses"]["Error"];
+        };
+    };
+    listAgentMessageProgress: {
+        parameters: {
+            query: {
+                message_id: string[];
+            };
+            header?: never;
+            path: {
+                chat_id: components["parameters"]["ChatId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description External agent activity for the caller's own messages, including up to two linked replies. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AgentMessageProgress"][];
+                };
+            };
+            422: components["responses"]["Error"];
         };
     };
     listMessageReceipts: {

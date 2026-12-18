@@ -1536,6 +1536,13 @@ export class MessengerAPI {
       )
     ).reactions;
   }
+  agentProgress(chatID: string, ids: string[]) {
+    const query = new URLSearchParams();
+    for (const id of ids) query.append("message_id", id);
+    return this.request<components["schemas"]["AgentMessageProgress"][]>(
+      `/api/v1/chats/${chatID}/agent-progress?${query.toString()}`,
+    );
+  }
   async receipts(id: string): Promise<MessageReceipt[]> {
     return (
       await this.request<{ receipts: MessageReceipt[] }>(

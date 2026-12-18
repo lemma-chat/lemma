@@ -302,3 +302,18 @@ reconcile a lost completion response. This never reopens a run or writes another
 message. The caller still needs current access to the chat.
 
 Authenticated clients may read `GET /api/v1/agent-runtime/capabilities` before provisioning an external integration. It returns only a protocol number and supported feature names, never workspace data. Older servers without this endpoint must be checked before configuring scoped triggers.
+
+### Optional message progress
+
+For external mention and every-message runs, a worker can include
+`work_phase` (`thinking` or `tool`) in an authenticated heartbeat after
+the recipient fetches the source. Only report actual tool activity.
+The first report records a receipt on that message. Claiming a run, waking
+a provider and ordinary heartbeats do not advance read state.
+
+The author can request `GET /api/v1/chats/{chat_id}/agent-progress` with
+one to fifty repeated `message_id` parameters. Results include the agent,
+phase, expiry, and optional read time. Linked publications up to two hops
+are attributed separately. Only depth zero counts as reading the source.
+Stop showing activity at expiry or on a terminal state. No run input,
+tool arguments or failure text are returned.

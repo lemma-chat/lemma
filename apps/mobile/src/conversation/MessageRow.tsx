@@ -1,7 +1,8 @@
+import type { AgentProgressRow } from "@comamessenger/core";
 import { useQuery } from "@tanstack/react-query";
 import { useStore } from "zustand";
 import { useMessenger } from "@/messenger/MessengerProvider";
-import { memo, useMemo, useRef, type ReactNode } from "react";
+import { memo, useMemo, useRef, useState, type ReactNode } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 import ReanimatedSwipeable, {
   type SwipeableMethods,
@@ -61,6 +62,7 @@ import { PollMessage } from "@/polls/PollMessage";
 const avatarSize = 30;
 
 export type MessageBubbleProps = {
+  progress?: AgentProgressRow;
   api: MessengerAPI;
   ownID: string;
   message: ClientMessage;
@@ -141,6 +143,7 @@ export const MessageRow = memo(function MessageRow({
  * and delivery, reactions and the thread caption all live inside it.
  */
 export function MessageBubble({
+  progress,
   api,
   ownID,
   message,
@@ -181,7 +184,7 @@ export function MessageBubble({
   const reactions = useReactions(api, message, ownID);
   const own = placement.own;
   const { store } = useMessenger();
-  const read = useStore(
+  const readByPeer = useStore(
     store,
     (state) =>
       own &&
@@ -191,6 +194,7 @@ export function MessageBubble({
           typingScope(message.chat_id, message.thread_root_id)
         ] ?? 0),
   );
+  const read = readByPeer || !!progress?.read;
   const Receipt = read ? CheckCheck : Check;
   // A request («Запрос») is a card: on the surface even when it is the
   // reader's own, as wide as cards are (prototype `.bub.obj`).
@@ -536,6 +540,9 @@ export function MessageBubble({
           onLongPress={preview ? undefined : openActions}
         />
       )}
+      {!deleted && progress && (
+        <AgentStatus progress={progress} color={muted} />
+      )}
       {!deleted && <AgentWhy provenance={message.agent_provenance} />}
       {hasReactions ? (
         <ReactionBar
@@ -797,3 +804,30 @@ const styles = StyleSheet.create({
   },
   swipeAction: { width: 64, alignItems: "center", justifyContent: "center" },
 });
+
+export function AgentStatus({
+  progress,
+  color,
+}: {
+  progress: AgentProgressRow;
+  color: string;
+}) {
+  const [expanded, setExpanded] = useState(false);
+  if (!progress) return null;
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityState={{ expanded }}
+      onPress={(e) => {
+        e.stopPropagation();
+        setExpanded(!expanded);
+      }}
+      hitSlop={4}
+      style={{ paddingVertical: 4, paddingHorizontal: 4 }}
+    >
+      <Text size={12} style={{ color }}>
+        {expanded ? progress.details : progress.summary}
+      </Text>
+    </Pressable>
+  );
+}

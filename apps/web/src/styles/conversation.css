@@ -1321,3 +1321,18 @@
   text-decoration: none;
   font-size: inherit;
 }
+
+.message__agent-progress {
+  display: block;
+  border: none;
+  background: transparent;
+  padding: 4px 0;
+  color: inherit;
+  font-size: 12px;
+  line-height: 1.5;
+  opacity: 0.82;
+  white-space: pre-line;
+  text-align: start;
+  cursor: pointer;
+}
+.message__agent-progress:hover { text-decoration: underline; }
