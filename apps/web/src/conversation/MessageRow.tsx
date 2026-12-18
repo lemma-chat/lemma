@@ -1,3 +1,4 @@
+import type { AgentProgressRow } from "@comamessenger/core";
 import { useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
@@ -84,6 +85,7 @@ import {
 } from "../reminders/useReminders";
 
 export type MessageRowProps = {
+  progress?: AgentProgressRow;
   message: ClientMessage;
   members: ChatMember[];
   replyMessage?: ClientMessage;
@@ -110,6 +112,7 @@ export type MessageRowProps = {
 };
 
 export function MessageRow({
+  progress,
   message,
   members,
   replyMessage,
@@ -139,6 +142,7 @@ export function MessageRow({
     const chat = state.chats[message.chat_id];
     return chat ? isReadOnly(chat) : false;
   });
+  const [expanded, setExpanded] = useState(false);
   const [makingTask, setMakingTask] = useState(false);
   const { toast } = useToast();
   const [menuOpen, setMenuOpen] = useState(false);
@@ -337,7 +341,7 @@ export function MessageRow({
   // The reader's own reminder: a bell only they see.
   const shownBell = Boolean(reminder) && !message.deleted_at;
   const shownReceipt = own && persisted && !message.deleted_at;
-  const read = useStore(
+  const readByPeer = useStore(
     store,
     (state) =>
       shownReceipt &&
@@ -345,6 +349,7 @@ export function MessageRow({
       message.created_seq <=
         (state.peerReads[typingScope(message.chat_id, message.thread_root_id)] ?? 0),
   );
+  const read = readByPeer || !!progress?.read;
   const Receipt = read ? CheckCheck : Check;
   const marks =
     shownPin || shownStar || shownBell || shownReceipt ? (
@@ -488,7 +493,22 @@ export function MessageRow({
             ))}
           </div>
         )}
-        {!message.deleted_at && <AgentWhy provenance={message.agent_provenance} />}
+        {!message.deleted_at && progress && (
+          <button
+            type="button"
+            className="message__agent-progress"
+            aria-expanded={expanded}
+            onClick={(e) => {
+              e.stopPropagation();
+              setExpanded(!expanded);
+            }}
+          >
+            {expanded ? progress.details : progress.summary}
+          </button>
+        )}
+        {!message.deleted_at && (
+          <AgentWhy provenance={message.agent_provenance} />
+        )}
         {reactionGroups.length > 0 && !message.deleted_at && (
           <div className="message__reactions">
             {reactionGroups.map(({emoji, ...group}) => (

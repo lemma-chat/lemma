@@ -1,3 +1,4 @@
+import { agentProgressQuery, agentProgressView } from "@comamessenger/core";
 import { useMemo, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowDown, ChevronLeft, Info, Search } from "lucide-react";
@@ -233,37 +234,49 @@ export function Conversation({
       },
     );
   }
-  const subtitle =
-    chat?.kind !== "direct" && activeAgents.length ? (
-      <span className="conversation-head__agent">
-        <PresenceDot pulse />
-        {activeAgents.length === 1
-          ? t("agentWorking", {
-              name:
-                members.find(
-                  (member) => member.actor_id === activeAgents[0]!.actorID,
-                )?.display_name ?? t("agent"),
-            })
-          : t("agentsWorking", { count: activeAgents.length })}
-      </span>
-    ) : chat ? (
-      <ChatStatusLine
-        input={{
-          locale: i18n.language === "en" ? "en" : "ru",
-          viewerID: user.id,
-          chat,
-          members,
-          actions: typingActions,
-          presence,
-          lastSeen,
-          agentStatuses: Object.values(agentStatuses),
-          away: awayOverrides,
-        }}
-        fallback={directPeer ? directPeer.title || `@${directPeer.handle}` : ""}
-      />
-    ) : (
-      ""
-    );
+  const progress = useQuery(
+    agentProgressQuery(api, user.id, chatID, feed.messages, members),
+  );
+  const activity = agentProgressView(
+    progress.isError ? undefined : progress.data,
+    members,
+    i18n.language,
+  );
+  const subtitle = activity.subtitle ? (
+    <span className="conversation-head__agent">
+      <PresenceDot pulse />
+      {activity.subtitle}
+    </span>
+  ) : chat?.kind !== "direct" && activeAgents.length ? (
+    <span className="conversation-head__agent">
+      <PresenceDot pulse />
+      {activeAgents.length === 1
+        ? t("agentWorking", {
+            name:
+              members.find(
+                (member) => member.actor_id === activeAgents[0]!.actorID,
+              )?.display_name ?? t("agent"),
+          })
+        : t("agentsWorking", { count: activeAgents.length })}
+    </span>
+  ) : chat ? (
+    <ChatStatusLine
+      input={{
+        locale: i18n.language === "en" ? "en" : "ru",
+        viewerID: user.id,
+        chat,
+        members,
+        actions: typingActions,
+        presence,
+        lastSeen,
+        agentStatuses: Object.values(agentStatuses),
+        away: awayOverrides,
+      }}
+      fallback={directPeer ? directPeer.title || `@${directPeer.handle}` : ""}
+    />
+  ) : (
+    ""
+  );
 
   return (
     <div
@@ -417,6 +430,7 @@ export function Conversation({
                         </div>
                       )}
                       <MessageRow
+                        progress={activity.rows.get(message.id)}
                         message={message}
                         members={members}
                         replyMessage={

@@ -318,3 +318,13 @@ func (h *identityHandlers) agentRuntimeCapabilities(w standardhttp.ResponseWrite
 	}
 	writeJSON(h.logger, w, standardhttp.StatusOK, map[string]any{"protocol": 1, "features": []string{"source_chat_filter", "unmentioned_only", "claim_agent_kind", "reply_in_source_thread", "source_event_metadata_v1", "operation_receipt"}})
 }
+
+func (h *identityHandlers) agentProgress(w standardhttp.ResponseWriter, r *standardhttp.Request) {
+	w.Header().Set("Cache-Control", "private, no-store")
+	result, err := h.agentRuns.MessageProgress(r.Context(), authFromContext(r.Context()).User, chi.URLParam(r, "chatID"), r.URL.Query()["message_id"])
+	if err != nil {
+		h.writeAgentRunError(w, r, err)
+		return
+	}
+	writeJSON(h.logger, w, standardhttp.StatusOK, result)
+}

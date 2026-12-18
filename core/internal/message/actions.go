@@ -342,24 +342,26 @@ func (s *Service) ListReceipts(ctx context.Context, user identity.User, messageI
 	if err != nil {
 		return nil, err
 	}
-	var rows pgx.Rows
-	if item.ThreadRootID == nil {
-		rows, err = tx.Query(ctx, `
-			SELECT cr.actor_id, cr.last_read_at
-			FROM chat_reads cr
-			JOIN chat_members cm
-			  ON cm.org_id = cr.org_id AND cm.chat_id = cr.chat_id AND cm.actor_id = cr.actor_id
-			WHERE cr.org_id = $1 AND cr.chat_id = $2 AND cr.last_read_seq >= $3 AND cr.actor_id <> $4
-			ORDER BY cr.last_read_at DESC, cr.actor_id`, user.OrgID, item.ChatID, item.CreatedSeq, item.ActorID)
-	} else {
-		rows, err = tx.Query(ctx, `
-			SELECT tr.actor_id, tr.last_read_at
-			FROM thread_reads tr
-			JOIN chat_members cm
-			  ON cm.org_id = tr.org_id AND cm.chat_id = $2 AND cm.actor_id = tr.actor_id
-			WHERE tr.org_id = $1 AND tr.thread_root_id = $3 AND tr.last_read_seq >= $4 AND tr.actor_id <> $5
-			ORDER BY tr.last_read_at DESC, tr.actor_id`, user.OrgID, item.ChatID, *item.ThreadRootID, item.CreatedSeq, item.ActorID)
-	}
+	rows, err := tx.Query(ctx, `
+    SELECT actor_id, min(read_at) AS first_read FROM (
+      SELECT cr.actor_id,cr.last_read_at AS read_at
+      FROM chat_reads cr
+      WHERE $5::uuid IS NULL AND cr.org_id=$1 AND cr.chat_id=$2 AND cr.last_read_seq >= $3
+      UNION ALL
+      SELECT tr.actor_id,tr.last_read_at FROM thread_reads tr
+      WHERE tr.org_id=$1 AND tr.thread_root_id=$5 AND tr.last_read_seq >= $3
+      UNION ALL
+      SELECT r.agent_id,r.source_read_at FROM agent_runs r
+      JOIN agents a ON a.org_id=r.org_id AND a.actor_id=r.agent_id AND a.deleted_at IS NULL
+      WHERE $4::uuid=$6 AND $8 AND r.org_id=$1 AND r.chat_id=$2 AND r.source_message_id=$7
+      AND r.requested_by=$4 AND NOT r.dry_run AND r.source_read_at IS NOT NULL
+      AND agent_may_read(r.agent_id,$4) AND NOT EXISTS (
+        SELECT 1 FROM actor_blocks b WHERE b.org_id=$1 AND
+          ((b.actor_id=$4 AND b.blocked_id=r.agent_id) OR (b.blocked_id=$4 AND b.actor_id=r.agent_id)))
+    ) receipts
+    JOIN chat_members cm USING(actor_id)
+    WHERE cm.org_id=$1 AND cm.chat_id=$2 AND actor_id<>$4
+    GROUP BY actor_id ORDER BY first_read DESC,actor_id`, user.OrgID, item.ChatID, item.CreatedSeq, item.ActorID, item.ThreadRootID, user.ActorID, item.ID, item.DeletedAt == nil)
 	if err != nil {
 		return nil, fmt.Errorf("list message receipts: %w", err)
 	}

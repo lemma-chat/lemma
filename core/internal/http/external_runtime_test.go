@@ -100,6 +100,37 @@ func TestScopedExternalRuntimeHTTP(t *testing.T) {
 		check(triggers.DispatchEvents(t.Context()))
 		var run agentrun.ClaimedRun
 		req("POST", "/agent-runtime/runs/claim", key.Secret, map[string]any{"worker_id": uuid.NewString(), "agent_kind": "external", "lease_seconds": 90}, 200, &run)
+		path := "/chats/" + c.chat + "/agent-progress?message_id=" + source.ID
+		var first time.Time
+		check := func(state string, read bool) {
+			t.Helper()
+			var items []agentrun.MessageProgress
+			req("GET", path, owner.AccessToken, nil, 200, &items)
+			if len(items) != 1 || items[0].ActorID != external.ID || items[0].MessageID != source.ID || items[0].State != state || (items[0].ReadAt != nil) != read {
+				t.Fatalf("expected %s, got %+v", state, items)
+			}
+			if read {
+				if !first.IsZero() && !items[0].ReadAt.Equal(first) {
+					t.Fatal("read time changed")
+				}
+				first = *items[0].ReadAt
+			}
+		}
+		check("queued", false)
+		req("GET", path, key.Secret, nil, 403, nil)
+		heartbeat := "/agent-runtime/runs/" + run.ID + "/heartbeat"
+		req("POST", heartbeat, key.Secret, map[string]any{"lease_token": uuid.NewString(), "work_phase": "thinking"}, 409, nil)
+		req("POST", heartbeat, key.Secret, map[string]any{"lease_token": run.LeaseToken, "work_phase": "invalid"}, 422, nil)
+		check("queued", false)
+		for _, phase := range []string{"thinking", "tool"} {
+			req("POST", heartbeat, key.Secret, map[string]any{"lease_token": run.LeaseToken, "work_phase": phase}, 200, nil)
+			check(phase, true)
+		}
+		var other []agentrun.MessageProgress
+		req("GET", "/chats/"+uuid.NewString()+"/agent-progress?message_id="+source.ID, owner.AccessToken, nil, 200, &other)
+		if len(other) != 0 {
+			t.Fatal("cross chat receipt")
+		}
 		var reply message.Message
 		req("POST", "/agent-runtime/runs/"+run.ID+"/publish", key.Secret, map[string]any{"lease_token": run.LeaseToken, "client_msg_id": uuid.NewString(), "body": "Synthetic answer", "body_format": "plain", "mentioned_actor_ids": []string{}, "file_ids": []string{}, "reply_in_source_thread": !c.legacy}, 200, &reply)
 		if c.thread && (reply.ThreadRootID == nil || *reply.ThreadRootID != source.ID) {
@@ -109,5 +140,13 @@ func TestScopedExternalRuntimeHTTP(t *testing.T) {
 			t.Fatalf("legacy/direct timeline changed")
 		}
 		req("POST", "/agent-runtime/runs/"+run.ID+"/complete", key.Secret, map[string]any{"lease_token": run.LeaseToken, "result_summary": map[string]string{"action": "reply"}}, 200, nil)
+		check("replied", true)
+		var details struct {
+			Receipts []message.Receipt `json:"receipts"`
+		}
+		req("GET", "/messages/"+source.ID+"/receipts", owner.AccessToken, nil, 200, &details)
+		if len(details.Receipts) != 1 || details.Receipts[0].ActorID != external.ID {
+			t.Fatal("missing receipt")
+		}
 	}
 }

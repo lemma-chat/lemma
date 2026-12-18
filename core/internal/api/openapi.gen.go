@@ -218,6 +218,39 @@ func (e AgentMcpToolCallMode) Valid() bool {
 	}
 }
 
+// Defines values for AgentMessageProgressState.
+const (
+	AgentMessageProgressStateCompleted AgentMessageProgressState = "completed"
+	AgentMessageProgressStateFailed    AgentMessageProgressState = "failed"
+	AgentMessageProgressStateQueued    AgentMessageProgressState = "queued"
+	AgentMessageProgressStateReacted   AgentMessageProgressState = "reacted"
+	AgentMessageProgressStateReplied   AgentMessageProgressState = "replied"
+	AgentMessageProgressStateThinking  AgentMessageProgressState = "thinking"
+	AgentMessageProgressStateTool      AgentMessageProgressState = "tool"
+)
+
+// Valid indicates whether the value is a known member of the AgentMessageProgressState enum.
+func (e AgentMessageProgressState) Valid() bool {
+	switch e {
+	case AgentMessageProgressStateCompleted:
+		return true
+	case AgentMessageProgressStateFailed:
+		return true
+	case AgentMessageProgressStateQueued:
+		return true
+	case AgentMessageProgressStateReacted:
+		return true
+	case AgentMessageProgressStateReplied:
+		return true
+	case AgentMessageProgressStateThinking:
+		return true
+	case AgentMessageProgressStateTool:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for AgentProviderCallPriceSource.
 const (
 	AgentProviderCallPriceSourceConfigured AgentProviderCallPriceSource = "configured"
@@ -449,6 +482,24 @@ func (e AgentRunStatus) Valid() bool {
 	case AgentRunStatusRunning:
 		return true
 	case AgentRunStatusTimedOut:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AgentRunLeaseRequestWorkPhase.
+const (
+	AgentRunLeaseRequestWorkPhaseThinking AgentRunLeaseRequestWorkPhase = "thinking"
+	AgentRunLeaseRequestWorkPhaseTool     AgentRunLeaseRequestWorkPhase = "tool"
+)
+
+// Valid indicates whether the value is a known member of the AgentRunLeaseRequestWorkPhase enum.
+func (e AgentRunLeaseRequestWorkPhase) Valid() bool {
+	switch e {
+	case AgentRunLeaseRequestWorkPhaseThinking:
+		return true
+	case AgentRunLeaseRequestWorkPhaseTool:
 		return true
 	default:
 		return false
@@ -5931,6 +5982,20 @@ type AgentMcpToolCall struct {
 // AgentMcpToolCallMode defines model for AgentMcpToolCall.Mode.
 type AgentMcpToolCallMode string
 
+// AgentMessageProgress defines model for AgentMessageProgress.
+type AgentMessageProgress struct {
+	ActorId     openapi_types.UUID        `json:"actor_id"`
+	Depth       int                       `json:"depth"`
+	ExpiresAt   time.Time                 `json:"expires_at"`
+	FromActorId *openapi_types.UUID       `json:"from_actor_id,omitempty"`
+	MessageId   openapi_types.UUID        `json:"message_id"`
+	ReadAt      *time.Time                `json:"read_at,omitempty"`
+	State       AgentMessageProgressState `json:"state"`
+}
+
+// AgentMessageProgressState defines model for AgentMessageProgress.State.
+type AgentMessageProgressState string
+
 // AgentPlatformSettings defines model for AgentPlatformSettings.
 type AgentPlatformSettings struct {
 	OrganizationRateLimitPerMinute int `json:"organization_rate_limit_per_minute"`
@@ -6144,7 +6209,13 @@ type AgentRunConfig struct {
 type AgentRunLeaseRequest struct {
 	LeaseSeconds *int               `json:"lease_seconds,omitempty"`
 	LeaseToken   openapi_types.UUID `json:"lease_token"`
+
+	// WorkPhase Report only after fetching the source. The first report records a message-specific receipt.
+	WorkPhase *AgentRunLeaseRequestWorkPhase `json:"work_phase,omitempty"`
 }
+
+// AgentRunLeaseRequestWorkPhase Report only after fetching the source. The first report records a message-specific receipt.
+type AgentRunLeaseRequestWorkPhase string
 
 // AgentRunPage defines model for AgentRunPage.
 type AgentRunPage struct {
@@ -10526,6 +10597,11 @@ type GetBrandingAssetParamsKind string
 type DiscoverChatsParams struct {
 	// IncludePeople Include active human colleagues available for a direct chat. No chat is created.
 	IncludePeople *bool `form:"include_people,omitempty" json:"include_people,omitempty"`
+}
+
+// ListAgentMessageProgressParams defines parameters for ListAgentMessageProgress.
+type ListAgentMessageProgressParams struct {
+	MessageId []openapi_types.UUID `form:"message_id" json:"message_id"`
 }
 
 // ArchivedMessagesParams defines parameters for ArchivedMessages.

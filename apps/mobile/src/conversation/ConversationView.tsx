@@ -1,3 +1,4 @@
+import { agentProgressQuery, agentProgressView } from "@comamessenger/core";
 import { useSafety } from "@/safety/SafetyGate";
 import { useSafetyActions } from "@/safety/Actions";
 import { afterSheetCloses } from "@/ui/MenuSheet";
@@ -102,7 +103,7 @@ import { findReminder, useChatReminders } from "@/reminders/useReminders";
 import { ForwardSheet } from "./ForwardSheet";
 import { MessageDetailsSheet } from "./MessageDetailsSheet";
 import { MessageMenu } from "./MessageMenu";
-import { MessageBubble, MessageRow } from "./MessageRow";
+import { AgentStatus, MessageBubble, MessageRow } from "./MessageRow";
 import { messageMenu, type MessageMenuAction } from "./menuItems";
 import { reactionsKey, toggleReaction } from "./reactions";
 import { ThreadRoot } from "./ThreadRoot";
@@ -161,6 +162,21 @@ export function ConversationView({
   const conversation = useConversation(chatID, threadRootID, focusMessageID);
   const [highlighted, setHighlighted] = useState(focusMessageID);
   const { chat, members, rows, markRead } = conversation;
+  const progress = useQuery(
+    agentProgressQuery(
+      api,
+      user.id,
+      chatID,
+      conversation.messages,
+      members,
+      threadRootID,
+    ),
+  );
+  const activity = agentProgressView(
+    progress.isError ? undefined : progress.data,
+    members,
+    i18n.language,
+  );
   useVoiceFeed(conversation.messages);
   const [context, setContext] = useState<Context | null>(null);
   const [editBody, setEditBody] = useState("");
@@ -826,9 +842,12 @@ export function ConversationView({
   // Groups keep naming the working agent; a direct chat with an agent says
   // "agent · thinking" through the status itself.
   const groupAgents = chat?.kind !== "direct" ? agents : [];
-  const live = Boolean(groupAgents.length || conversation.typingNames.length);
+  const live = Boolean(
+    activity.subtitle || groupAgents.length || conversation.typingNames.length,
+  );
   const subtitle =
     connectionNotice ??
+    activity.subtitle ??
     (groupAgents.length ? (
       groupAgents.length === 1 ? (
         t("agentWorking", { name: authorName(groupAgents[0]!.actorID) })
@@ -959,6 +978,12 @@ export function ConversationView({
               onUpdated={conversation.applyMessage}
               onNotice={setNotice}
             />
+            {activity.rows.has(root.id) && (
+              <AgentStatus
+                progress={activity.rows.get(root.id)}
+                color={theme.muted}
+              />
+            )}
           </RowBoundary>
         )}
         <KeyboardAvoidingView behavior="padding" style={styles.grow}>
@@ -1121,6 +1146,7 @@ export function ConversationView({
                         <MessageRow
                           api={api}
                           ownID={user.id}
+                          progress={activity.rows.get(message.id)}
                           message={message}
                           author={memberOf(message.actor_id)}
                           placement={bubblePlacement(

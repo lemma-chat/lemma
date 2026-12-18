@@ -1,3 +1,4 @@
+export * from "./agentProgress";
 export * from "./api";
 export * from "./blocks";
 export * from "./chatDirectory";
