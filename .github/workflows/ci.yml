@@ -164,6 +164,15 @@ jobs:
     steps:
       - uses: actions/checkout@v6
       - run: docker compose --env-file .env.example -f deploy/compose.yaml config --quiet
+      - name: Check isolated workspace configuration
+        run: |
+          bash -n deploy/switch-storage.sh
+          docker compose -p lemma-secondary --env-file .env.example -f deploy/compose.yaml -f deploy/compose.workspace.yaml config --format json |
+            jq -e '.name == "lemma-secondary" and .services.core.image == "comamessenger-core" and
+              .services.web.image == "comamessenger-web" and
+              (.services.core.ports | map([.host_ip,.published]) == [["127.0.0.1","18083"]]) and
+              (.services.web.ports | map([.host_ip,.published]) == [["127.0.0.1","15176"]]) and
+              (.volumes["postgres-data"].name | startswith("lemma-secondary_"))'
       - run: docker compose --env-file .env.example -f deploy/compose.yaml build core web agent-runtime
       - name: s3gw profile allows browser uploads only from the app origin
         run: ./scripts/check-s3gw-cors.sh s3gwcheck

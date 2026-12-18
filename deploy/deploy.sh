@@ -72,6 +72,7 @@ echo "▶ building images"
 
 # A newer merge may have landed during the build.
 require_current_main
+./deploy/switch-storage.sh
 echo "▶ restarting services"
 "${compose[@]}" up -d --no-build --wait --wait-timeout 180 "${services[@]}"
 
@@ -86,6 +87,20 @@ done
 curl -fsS -o /dev/null http://127.0.0.1:8080/healthz || { echo "core is not healthy"; "${compose[@]}" logs --tail 50 core; exit 1; }
 
 verify_running_app
+
+# Opt in with a standalone environment that has its own DB, auth and S3 keys.
+workspace_env=/opt/coma-secrets/secondary.env
+if [[ -f "$workspace_env" ]]; then
+  [[ $(stat -c '%u:%a' "$workspace_env") == 0:600 ]]
+  workspace=(docker compose -p lemma-secondary --env-file "$workspace_env"
+    -f deploy/compose.yaml -f deploy/compose.workspace.yaml)
+  "${workspace[@]}" up -d --no-build --wait --wait-timeout 180 core web
+  curl -fsS --retry 3 --max-time 10 http://127.0.0.1:18083/readyz | jq -e '.status == "ready"'
+  curl -fsS --retry 3 --max-time 10 http://127.0.0.1:15176/ | grep -q '/assets/index-.*\.js'
+  [[ $("${workspace[@]}" exec -T core /comamessenger version) == *"($ref)" ]]
+  [[ $(docker inspect --format '{{index .Config.Labels "org.opencontainers.image.revision"}}' "$("${workspace[@]}" ps -q web)") == "$ref" ]]
+  echo "Secondary Core and web revision: $ref"
+fi
 "${compose[@]}" ps --format 'table {{.Name}}\t{{.Status}}'
 if [[ "$mode" == full ]]; then
   require_current_main
