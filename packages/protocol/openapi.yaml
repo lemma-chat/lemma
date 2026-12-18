@@ -5517,6 +5517,28 @@ paths:
                     items: { $ref: "#/components/schemas/AgentRunToolCall" }
         "403": { $ref: "#/components/responses/Error" }
         "404": { $ref: "#/components/responses/Error" }
+  /api/v1/agent-runtime/capabilities:
+    get:
+      operationId: getAgentRuntimeCapabilities
+      description: Authenticated software compatibility discovery; no workspace data.
+      responses:
+        "200":
+          description: Supported runtime protocol features.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [protocol, features]
+                properties:
+                  protocol: { type: integer, const: 1 }
+                  features:
+                    type: array
+                    items: { type: string }
+        "401":
+          description: Authentication required.
+        "403":
+          description: Runtime or agent management access required.
   /api/v1/agent-runtime/runs/claim:
     post:
       operationId: claimAgentRuntimeRun
@@ -7473,6 +7495,10 @@ components:
         worker_id: { type: string, format: uuid }
         lease_seconds: { type: integer, minimum: 5, maximum: 300, default: 60 }
         wait_seconds: { type: integer, minimum: 0, maximum: 30, default: 0 }
+        agent_kind:
+          type: string
+          enum: [builtin, external]
+          description: Optional queue filter; omitted preserves legacy claims.
     AgentRunLeaseRequest:
       type: object
       additionalProperties: false
@@ -7493,6 +7519,9 @@ components:
           file_ids,
         ]
       properties:
+        reply_in_source_thread:
+          type: boolean
+          description: Derive the group thread root from the verified source message; direct timelines are unchanged.
         lease_token: { type: string, format: uuid }
         client_msg_id: { type: string, format: uuid }
         body: { type: string, minLength: 1, maxLength: 65536 }
@@ -8257,6 +8286,14 @@ components:
         created_at: { type: string, format: date-time }
         updated_at: { type: string, format: date-time }
         expires_at: { type: string, format: date-time }
+    MessageAgentTriggerConfig:
+      type: object
+      additionalProperties: false
+      description: Configuration for mention and every_message; unmentioned_only is accepted only for every_message. Omitted fields retain legacy semantics.
+      properties:
+        include_agent_messages: { type: boolean, default: false }
+        chat_id: { type: string, format: uuid }
+        unmentioned_only: { type: boolean, default: false }
     AgentTrigger:
       type: object
       additionalProperties: false

@@ -11192,6 +11192,47 @@
         }
       }
     },
+    "/api/v1/agent-runtime/capabilities": {
+      "get": {
+        "operationId": "getAgentRuntimeCapabilities",
+        "description": "Authenticated software compatibility discovery; no workspace data.",
+        "responses": {
+          "200": {
+            "description": "Supported runtime protocol features.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "protocol",
+                    "features"
+                  ],
+                  "properties": {
+                    "protocol": {
+                      "type": "integer",
+                      "const": 1
+                    },
+                    "features": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required."
+          },
+          "403": {
+            "description": "Runtime or agent management access required."
+          }
+        }
+      }
+    },
     "/api/v1/agent-runtime/runs/claim": {
       "post": {
         "operationId": "claimAgentRuntimeRun",
@@ -16847,6 +16888,14 @@
             "minimum": 0,
             "maximum": 30,
             "default": 0
+          },
+          "agent_kind": {
+            "type": "string",
+            "enum": [
+              "builtin",
+              "external"
+            ],
+            "description": "Optional queue filter; omitted preserves legacy claims."
           }
         }
       },
@@ -16881,6 +16930,10 @@
           "file_ids"
         ],
         "properties": {
+          "reply_in_source_thread": {
+            "type": "boolean",
+            "description": "Derive the group thread root from the verified source message; direct timelines are unchanged."
+          },
           "lease_token": {
             "type": "string",
             "format": "uuid"
@@ -18799,6 +18852,25 @@
           "expires_at": {
             "type": "string",
             "format": "date-time"
+          }
+        }
+      },
+      "MessageAgentTriggerConfig": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "Configuration for mention and every_message; unmentioned_only is accepted only for every_message. Omitted fields retain legacy semantics.",
+        "properties": {
+          "include_agent_messages": {
+            "type": "boolean",
+            "default": false
+          },
+          "chat_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "unmentioned_only": {
+            "type": "boolean",
+            "default": false
           }
         }
       },

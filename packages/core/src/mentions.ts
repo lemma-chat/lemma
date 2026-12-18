@@ -191,6 +191,31 @@ function normalizedReferences(draft: MentionDraft): MentionReference[] {
 
 export type PresenceMap = Record<string, "online" | "away" | "offline">;
 
+/** Quoted examples and code are content, never a request to notify people. */
+function routingMentionSource(source: string): string {
+  let fence = "";
+  let quote = false;
+  return source
+    .split("\n")
+    .map((line) => {
+      if (!line.trim()) quote = false;
+      if (!fence && /^\s*>/.test(line)) quote = true;
+      if (quote) return "";
+      const delimiter = /^ {0,3}(`{3,}|~{3,})/.exec(line)?.[1];
+      if (delimiter) {
+        if (!fence) fence = delimiter;
+        else if (delimiter[0] === fence[0] && delimiter.length >= fence.length)
+          fence = "";
+        return "";
+      }
+      if (fence || /^(?: {4}|\t)/.test(line)) return "";
+      return line;
+    })
+    .join("\n")
+    .replace(/(`+)[\s\S]*?(?:\1|$)/g, "")
+    .replace(/"[^"\n]*"|«[^»\n]*»|“[^”\n]*”/g, "");
+}
+
 /**
  * Expands @all / @here into concrete actor ids in addition to explicit
  * mentions. Departments (by `departmentIDs`) are not people: the server
@@ -202,8 +227,9 @@ export function resolvedMentionActorIDs(
   presence: PresenceMap,
   departmentIDs?: Iterable<string>,
 ) {
-  const ids = new Set(mentionedActorIDs(source, departmentIDs));
-  const text = decodeMentions(source).text;
+  const routingSource = routingMentionSource(source);
+  const ids = new Set(mentionedActorIDs(routingSource, departmentIDs));
+  const text = decodeMentions(routingSource).text;
   if (/(^|\s)@all\b/i.test(text))
     members.forEach((member) => ids.add(member.actor_id));
   if (/(^|\s)@here\b/i.test(text))
@@ -245,7 +271,10 @@ export function messageMentionFields(
     ),
   };
   if (departmentIDs) {
-    const departments = mentionedDepartmentIDs(source, departmentIDs);
+    const departments = mentionedDepartmentIDs(
+      routingMentionSource(source),
+      departmentIDs,
+    );
     if (departments.length) fields.mentioned_department_ids = departments;
   }
   return fields;

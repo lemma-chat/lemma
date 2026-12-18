@@ -3473,6 +3473,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/agent-runtime/capabilities": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Authenticated software compatibility discovery; no workspace data. */
+        get: operations["getAgentRuntimeCapabilities"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/agent-runtime/runs/claim": {
         parameters: {
             query?: never;
@@ -4999,6 +5016,11 @@ export interface components {
             lease_seconds: number;
             /** @default 0 */
             wait_seconds: number;
+            /**
+             * @description Optional queue filter; omitted preserves legacy claims.
+             * @enum {string}
+             */
+            agent_kind?: "builtin" | "external";
         };
         AgentRunLeaseRequest: {
             /** Format: uuid */
@@ -5007,6 +5029,8 @@ export interface components {
             lease_seconds: number;
         };
         PublishAgentRunRequest: {
+            /** @description Derive the group thread root from the verified source message; direct timelines are unchanged. */
+            reply_in_source_thread?: boolean;
             /** Format: uuid */
             lease_token: string;
             /** Format: uuid */
@@ -5554,6 +5578,15 @@ export interface components {
             updated_at: string;
             /** Format: date-time */
             expires_at: string;
+        };
+        /** @description Configuration for mention and every_message; unmentioned_only is accepted only for every_message. Omitted fields retain legacy semantics. */
+        MessageAgentTriggerConfig: {
+            /** @default false */
+            include_agent_messages: boolean;
+            /** Format: uuid */
+            chat_id?: string;
+            /** @default false */
+            unmentioned_only: boolean;
         };
         AgentTrigger: {
             /** Format: uuid */
@@ -15234,6 +15267,44 @@ export interface operations {
             };
             403: components["responses"]["Error"];
             404: components["responses"]["Error"];
+        };
+    };
+    getAgentRuntimeCapabilities: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Supported runtime protocol features. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @constant */
+                        protocol: 1;
+                        features: string[];
+                    };
+                };
+            };
+            /** @description Authentication required. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Runtime or agent management access required. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
         };
     };
     claimAgentRuntimeRun: {

@@ -250,6 +250,9 @@ func (s *Service) createTx(ctx context.Context, tx pgx.Tx, user identity.User, c
 	if err := lockOrganization(ctx, tx, user.OrgID); err != nil {
 		return Message{}, false, 0, err
 	}
+	if err := checkRunLease(ctx, tx, user, chatID); err != nil {
+		return Message{}, false, 0, err
+	}
 	kind, role, err := requireMembership(ctx, tx, user, chatID)
 	if err != nil {
 		return Message{}, false, 0, err

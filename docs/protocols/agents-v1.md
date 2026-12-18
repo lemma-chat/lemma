@@ -269,3 +269,36 @@ MCP runtime разрешает только HTTPS, запрещает redirects 
 - Новые optional поля добавляются без смены версии.
 - Удаление/переименование операций, enum-значений или обязательных полей требует `agents-v2`.
 - SDK обязан принимать неизвестные поля и неизвестные error codes, сохраняя default-deny для неизвестных write operations.
+
+### Optional source filters and external workers
+
+`mention` and `every_message` accept an optional `config.chat_id`. Core validates
+that it is a readable member chat of the agent. `every_message` also accepts
+`unmentioned_only: true`, which excludes messages with verified mentioned actor
+IDs. Missing fields retain the earlier behavior. The builder preserves these
+fields when editing a rule in web or mobile. Chat agent summaries show only rules
+applicable to that chat.
+
+Message-triggered run input includes `mentioned_actor_ids`, `addressed` and
+`event_occurred_at`, computed by Core. Workers can reject pre-activation source
+events without access to arbitrary chat history. Raw mention text is not routing
+authority.
+
+`POST /api/v1/agent-runtime/runs/claim` accepts optional `agent_kind` (`builtin` or
+`external`). The shipped builtin runtime requests `builtin`; dedicated agent keys
+remain restricted to their own actor. Omitting the filter retains legacy queue
+selection. Operators must update old organization workers before mixing builtin
+and independently hosted external agents.
+
+Run publication accepts optional `reply_in_source_thread: true`. Core derives the
+group root from the verified source event/message, including a top-level source.
+Direct timelines and requests omitting the flag retain their prior behavior.
+Immediate publication and reactions validate the lease again inside their write
+transaction. A run observer must belong to the chat to inspect its input/trace.
+
+A completion summary can contain a UUID `operation_id`. A matching authenticated
+agent may retry an already completed operation with the identical summary, to
+reconcile a lost completion response. This never reopens a run or writes another
+message. The caller still needs current access to the chat.
+
+Authenticated clients may read `GET /api/v1/agent-runtime/capabilities` before provisioning an external integration. It returns only a protocol number and supported feature names, never workspace data. Older servers without this endpoint must be checked before configuring scoped triggers.

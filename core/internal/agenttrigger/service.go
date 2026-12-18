@@ -59,6 +59,7 @@ type UpdateInput struct {
 }
 
 type event struct {
+	occurredAt   time.Time
 	seq          int64
 	kind         string
 	actorID      *string
@@ -271,7 +272,13 @@ func validateAgentAndScheduleChat(ctx context.Context, tx pgx.Tx, orgID, agentID
 		return err
 	}
 	chatID := ""
-	if input.Type == "schedule" {
+	if input.Type == "mention" || input.Type == "every_message" {
+		var config messageOptions
+		if err := json.Unmarshal(input.Config, &config); err != nil {
+			return ErrInvalid
+		}
+		chatID = config.ChatID
+	} else if input.Type == "schedule" {
 		var config scheduleConfig
 		if err := json.Unmarshal(input.Config, &config); err != nil {
 			return ErrInvalid
@@ -300,7 +307,8 @@ func validateAgentAndScheduleChat(ctx context.Context, tx pgx.Tx, orgID, agentID
 	if chatID == "" {
 		return nil
 	}
-	if err := tx.QueryRow(ctx, `SELECT true FROM chat_members WHERE org_id=$1 AND actor_id=$2 AND chat_id=$3`, orgID, agentID, chatID).Scan(&exists); errors.Is(err, pgx.ErrNoRows) {
+	if err := tx.QueryRow(ctx, `SELECT true FROM chat_members WHERE org_id=$1 AND actor_id=$2 AND chat_id=$3
+		AND NOT EXISTS(SELECT 1 FROM agents WHERE org_id=$1 AND actor_id=$2 AND $3::uuid=ANY(write_only_chat_ids))`, orgID, agentID, chatID).Scan(&exists); errors.Is(err, pgx.ErrNoRows) {
 		return ErrForbidden
 	} else {
 		return err
@@ -364,7 +372,7 @@ func (service *Service) dispatchAgent(ctx context.Context, orgID, agentID string
 	rows, err := tx.Query(ctx, `SELECT event.seq,event.type,event.actor_id,COALESCE(actor.type,'system'),event.chat_id,event.subject_id,
 			message.thread_root_id,COALESCE(message.body,''),COALESCE(message.mentioned_actor_ids,'{}'::uuid[]),provenance.chain_depth,
 			COALESCE(actor.timezone,''),COALESCE(event.data,'{}'::jsonb),
-            account_allows_ai(event.actor_id) AND account_allows_ai(message.actor_id)
+            agent_may_read($3,event.actor_id) AND agent_may_read($3,message.actor_id), event.occurred_at
 		FROM events event LEFT JOIN actors actor ON actor.org_id=event.org_id AND actor.id=event.actor_id
 		LEFT JOIN messages message ON message.org_id=event.org_id AND message.id=event.subject_id
 		LEFT JOIN message_agent_provenance provenance ON provenance.message_id=message.id
@@ -376,6 +384,7 @@ func (service *Service) dispatchAgent(ctx context.Context, orgID, agentID string
 			-- A chat the agent only writes to is not a source: its messages and
 			-- events never start the agent nor reach run.input.
 			AND NOT EXISTS(SELECT 1 FROM agents agent WHERE agent.org_id=event.org_id AND agent.actor_id=$3 AND event.chat_id=ANY(agent.write_only_chat_ids))
+			AND NOT EXISTS(SELECT 1 FROM chats c JOIN actor_blocks b ON b.org_id=c.org_id WHERE c.org_id=event.org_id AND c.id=event.chat_id AND c.kind='direct' AND ((b.actor_id=$3 AND b.blocked_id=event.actor_id) OR (b.blocked_id=$3 AND b.actor_id=event.actor_id)))
 		ORDER BY event.seq LIMIT 100`, orgID, checkpoint, agentID)
 	if err != nil {
 		return err
@@ -385,7 +394,7 @@ func (service *Service) dispatchAgent(ctx context.Context, orgID, agentID string
 	for rows.Next() {
 		var item event
 		var allowed bool
-		if err := rows.Scan(&item.seq, &item.kind, &item.actorID, &item.actorType, &item.chatID, &item.subjectID, &item.threadRootID, &item.body, &item.mentioned, &item.sourceDepth, &item.timezone, &item.data, &allowed); err != nil {
+		if err := rows.Scan(&item.seq, &item.kind, &item.actorID, &item.actorType, &item.chatID, &item.subjectID, &item.threadRootID, &item.body, &item.mentioned, &item.sourceDepth, &item.timezone, &item.data, &allowed, &item.occurredAt); err != nil {
 			rows.Close()
 			return err
 		}
@@ -435,10 +444,11 @@ func (service *Service) dispatchAgent(ctx context.Context, orgID, agentID string
 				}
 			}
 			payloadData := map[string]any{
-				"event_seq": item.seq, "event_type": item.kind, "subject_id": item.subjectID,
+				"event_seq": item.seq, "event_type": item.kind, "subject_id": item.subjectID, "event_occurred_at": item.occurredAt,
 				"source_chat_id": item.chatID, "chat_id": runChatID,
 				"thread_root_id": item.threadRootID, "message_body": item.body,
 				"trigger_type": trigger.Type, "trigger_id": trigger.ID,
+				"mentioned_actor_ids": item.mentioned, "addressed": len(item.mentioned) > 0,
 				// Who caused the event and their timezone, so an agent can
 				// answer the requester and read "by Friday" in their time.
 				"actor_id": item.actorID, "actor_timezone": item.timezone,
@@ -609,7 +619,9 @@ type scheduleConfig struct {
 	DaysOfWeek []int  `json:"days_of_week"`
 }
 type messageOptions struct {
-	IncludeAgentMessages bool `json:"include_agent_messages"`
+	IncludeAgentMessages bool   `json:"include_agent_messages"`
+	ChatID               string `json:"chat_id,omitempty"`
+	UnmentionedOnly      bool   `json:"unmentioned_only,omitempty"`
 }
 type commandConfig struct {
 	Command              string `json:"command"`
@@ -698,7 +710,7 @@ func (service *Service) normalize(input CreateInput) (CreateInput, *time.Time, e
 		input.Config = json.RawMessage(`{}`)
 	case "mention", "every_message":
 		var config messageOptions
-		if err := decodeConfig(input.Config, &config); err != nil {
+		if err := decodeConfig(input.Config, &config); err != nil || (config.ChatID != "" && uuid.Validate(config.ChatID) != nil) || (input.Type == "mention" && config.UnmentionedOnly) {
 			return input, nil, ErrInvalid
 		}
 		input.Config, _ = json.Marshal(config)
@@ -913,7 +925,7 @@ func matches(trigger Trigger, item event, agentID string) (bool, bool) {
 	case "mention":
 		var config messageOptions
 		_ = json.Unmarshal(trigger.Config, &config)
-		if item.kind != "message.created" {
+		if item.kind != "message.created" || (config.ChatID != "" && (item.chatID == nil || *item.chatID != config.ChatID)) {
 			return false, config.IncludeAgentMessages
 		}
 		for _, mentioned := range item.mentioned {
@@ -945,7 +957,7 @@ func matches(trigger Trigger, item event, agentID string) (bool, bool) {
 	case "every_message":
 		var config messageOptions
 		_ = json.Unmarshal(trigger.Config, &config)
-		return item.kind == "message.created", config.IncludeAgentMessages
+		return item.kind == "message.created" && (config.ChatID == "" || (item.chatID != nil && *item.chatID == config.ChatID)) && (!config.UnmentionedOnly || len(item.mentioned) == 0), config.IncludeAgentMessages
 	case "event":
 		var config eventConfig
 		_ = json.Unmarshal(trigger.Config, &config)

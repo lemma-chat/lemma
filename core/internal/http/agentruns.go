@@ -2,6 +2,7 @@ package http
 
 import (
 	"errors"
+	"github.com/comamessenger/comamessenger/core/internal/agentauthz"
 	"github.com/comamessenger/comamessenger/core/internal/agentrun"
 	"github.com/comamessenger/comamessenger/core/internal/identity"
 	"github.com/comamessenger/comamessenger/core/internal/message"
@@ -11,12 +12,13 @@ import (
 )
 
 type publishAgentRunInput struct {
-	LeaseToken        string   `json:"lease_token"`
-	ClientMsgID       string   `json:"client_msg_id"`
-	Body              string   `json:"body"`
-	BodyFormat        string   `json:"body_format"`
-	MentionedActorIDs []string `json:"mentioned_actor_ids"`
-	FileIDs           []string `json:"file_ids"`
+	ReplyInSourceThread bool     `json:"reply_in_source_thread"`
+	LeaseToken          string   `json:"lease_token"`
+	ClientMsgID         string   `json:"client_msg_id"`
+	Body                string   `json:"body"`
+	BodyFormat          string   `json:"body_format"`
+	MentionedActorIDs   []string `json:"mentioned_actor_ids"`
+	FileIDs             []string `json:"file_ids"`
 }
 
 func (h *identityHandlers) invokeAgent(w standardhttp.ResponseWriter, r *standardhttp.Request) {
@@ -128,7 +130,14 @@ func (h *identityHandlers) publishAgentRun(w standardhttp.ResponseWriter, r *sta
 		h.writeError(w, r, standardhttp.StatusConflict, "dry_run_write_forbidden", "Dry runs cannot publish messages.")
 		return
 	}
-	created, _, err := h.messages.CreateFinalForAgentRun(r.Context(), identity.User{ActorID: target.AgentID, OrgID: auth.User.OrgID, OrgRole: "member"}, target.ChatID, message.CreateInput{
+	if input.ReplyInSourceThread {
+		target.ThreadRootID, err = h.agentRuns.SourceThreadRoot(r.Context(), auth.User.OrgID, runID)
+		if err != nil {
+			h.writeAgentRunError(w, r, err)
+			return
+		}
+	}
+	created, _, err := h.messages.CreateFinalForAgentRun(message.WithAgentRunLease(r.Context(), runID, input.LeaseToken), identity.User{ActorID: target.AgentID, OrgID: auth.User.OrgID, OrgRole: "member"}, target.ChatID, message.CreateInput{
 		ClientMsgID: input.ClientMsgID, Body: input.Body, BodyFormat: input.BodyFormat,
 		ReplyToID: target.ThreadRootID, ThreadRootID: target.ThreadRootID,
 		MentionedActorIDs: input.MentionedActorIDs, FileIDs: input.FileIDs,
@@ -296,4 +305,16 @@ func (h *identityHandlers) listAgentRunToolCalls(w standardhttp.ResponseWriter, 
 		return
 	}
 	writeJSON(h.logger, w, standardhttp.StatusOK, map[string]any{"tool_calls": result})
+}
+
+// agentRuntimeCapabilities is authenticated compatibility discovery. It exposes
+// software features only, without agents, chat IDs, configuration or run input.
+func (h *identityHandlers) agentRuntimeCapabilities(w standardhttp.ResponseWriter, r *standardhttp.Request) {
+	auth := authFromContext(r.Context())
+	policy := agentauthz.New()
+	if !policy.CanView(auth.User) && !policy.CanWork(auth.User, auth.Identity) {
+		h.writeAgentRunError(w, r, agentrun.ErrForbidden)
+		return
+	}
+	writeJSON(h.logger, w, standardhttp.StatusOK, map[string]any{"protocol": 1, "features": []string{"source_chat_filter", "unmentioned_only", "claim_agent_kind", "reply_in_source_thread", "source_event_metadata_v1", "operation_receipt"}})
 }
