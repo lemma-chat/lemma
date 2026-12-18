@@ -15,7 +15,7 @@ import type {
 } from "@comamessenger/core";
 import { createMessengerAPI } from "@/lib/api";
 import { claimUserData, clearUserData, serverStorage } from "@/lib/database";
-import { isRefreshRejected } from "@comamessenger/core";
+import { APIError, isRefreshRejected } from "@comamessenger/core";
 import { pendingInvite } from "@/lib/inviteLinks";
 import { normalizeServerURL, type ServerTarget } from "@/lib/server";
 import { refreshTokenStore } from "@/lib/session";
@@ -27,7 +27,7 @@ export type SessionPhase =
   | { kind: "server"; suggested?: string; confirmSwitch?: boolean }
   | { kind: "offline"; server: string }
   | { kind: "signed-out"; server: string; inviteToken?: string }
-  | { kind: "signed-in"; server: string; user: User };
+  | { kind: "signed-in"; server: string; user: User; offlineStart?: boolean };
 
 export class ServerUnreachableError extends Error {}
 
@@ -76,10 +76,9 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       .branding()
       .then(setBranding)
       .catch(() => undefined);
+    let tokens: TokenResponse;
     try {
-      const tokens = await client.refresh();
-      await claimUserData(tokens.user.id);
-      setPhase({ kind: "signed-in", server, user: tokens.user });
+      tokens = await client.refresh();
     } catch (cause) {
       if (isRefreshRejected(cause)) {
         setPhase({ kind: "signed-out", server });
@@ -91,9 +90,22 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       const user = stored ? await cachedUser().catch(() => null) : null;
       setPhase(
         user
-          ? { kind: "signed-in", server, user }
+          ? {
+              kind: "signed-in",
+              server,
+              user,
+              offlineStart: !(cause instanceof APIError),
+            }
           : { kind: "offline", server },
       );
+      return;
+    }
+    try {
+      await claimUserData(tokens.user.id);
+      setPhase({ kind: "signed-in", server, user: tokens.user });
+    } catch {
+      // Never fall back to an old account if binding the new one failed.
+      setPhase({ kind: "offline", server });
     }
   }, []);
 

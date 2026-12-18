@@ -33,6 +33,40 @@ describe("mobile session rotation", () => {
   afterEach(() => {
     keychain.clear();
     vi.unstubAllGlobals();
+    vi.useRealTimers();
+  });
+
+  it("bounds a stalled refresh, retries with the same nonce and ignores a late response", async () => {
+    vi.useFakeTimers();
+    await refreshTokenStore.save("original");
+    const api = client();
+    const attempts: RequestInit[] = [];
+    let finish!: (response: Response) => void;
+    vi.stubGlobal("fetch", (_url: string, init: RequestInit) => {
+      attempts.push(init);
+      // A transport that never reports the abort back to JS.
+      if (attempts.length === 1)
+        return new Promise<Response>((resolve) => {
+          finish = resolve;
+        });
+      return Promise.resolve(success("new"));
+    });
+    const result = expect(api.refresh()).rejects.toThrow("timed out");
+    await vi.advanceTimersByTimeAsync(10_000);
+    await result;
+    expect(attempts[0]!.signal?.aborted).toBe(true);
+    expect(await refreshTokenStore.load()).toBe("original");
+
+    await api.refresh();
+    const nonces = attempts.map((r) =>
+      new Headers(r.headers).get("X-Lemma-Refresh-Nonce"),
+    );
+    expect(nonces[0]).toBeTruthy();
+    expect(nonces).toEqual([nonces[0], nonces[0]]);
+    finish(success("stale"));
+    await vi.advanceTimersByTimeAsync(0);
+    expect(await refreshTokenStore.load()).toBe("new");
+    expect(vi.getTimerCount()).toBe(0);
   });
 
   it("persists the attempt before sending, then retries it across a restart", async () => {

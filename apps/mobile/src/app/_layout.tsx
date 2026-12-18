@@ -22,7 +22,7 @@ import { AnimatedSplash } from "@/ui/AnimatedSplash";
 void SplashScreen.preventAutoHideAsync();
 
 export default function RootLayout() {
-  const [fontsLoaded] = useFonts({
+  const [fontsLoaded, fontError] = useFonts({
     Onest_400Regular,
     Onest_500Medium,
     Onest_600SemiBold,
@@ -33,7 +33,7 @@ export default function RootLayout() {
       <SafeAreaProvider>
         <KeyboardProvider>
           <SessionProvider>
-            <RootNavigator ready={fontsLoaded} />
+            <RootNavigator ready={fontsLoaded || !!fontError} />
           </SessionProvider>
         </KeyboardProvider>
       </SafeAreaProvider>
@@ -51,13 +51,15 @@ function RootNavigator({ ready }: { ready: boolean }) {
   const hideNativeSplash = useCallback(() => void SplashScreen.hideAsync(), []);
   const finishSplash = useCallback(() => setSplashVisible(false), []);
 
-  const splash = splashVisible ? (
-    <AnimatedSplash
-      ready={!loading}
-      onShown={hideNativeSplash}
-      onDone={finishSplash}
-    />
-  ) : null;
+  // A retry after an offline start must also show progress.
+  const splash =
+    loading || splashVisible ? (
+      <AnimatedSplash
+        ready={!loading}
+        onShown={hideNativeSplash}
+        onDone={finishSplash}
+      />
+    ) : null;
   if (loading) return splash;
   return (
     <>

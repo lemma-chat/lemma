@@ -123,7 +123,7 @@ export function MessengerProvider({ children }: { children: ReactNode }) {
   const [folders, setFolders] = useState<ChatFolder[]>([]);
   const foldersRef = useRef<ChatFolder[]>([]);
   foldersRef.current = folders;
-  const [stale, setStale] = useState(false);
+  const [stale, setStale] = useState(() => !api.token());
   const hydrated = useRef(false);
   const hydration = useRef<Promise<void>>(Promise.resolve());
   const reloadTimer = useRef<ReturnType<typeof setTimeout> | null>(null);

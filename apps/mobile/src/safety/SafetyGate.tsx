@@ -7,8 +7,9 @@ import {
 } from "react";
 import { ActivityIndicator } from "react-native";
 import { useTranslation } from "react-i18next";
-import { APIError, type MessengerAPI } from "@comamessenger/core";
+import { APIError } from "@comamessenger/core";
 import { cacheStorage } from "@/lib/database";
+import { displayServer } from "@/lib/server";
 import { messageOf } from "@/lib/errors";
 import { useSession, useSignedIn } from "@/session/SessionProvider";
 import { AuthScreen } from "@/ui/AuthScreen";
@@ -16,9 +17,14 @@ import { Button } from "@/ui/Button";
 import { Notice } from "@/ui/Notice";
 import { Text } from "@/ui/Text";
 import { LegalLinks } from "./LegalLinks";
+import {
+  safetyKey,
+  startupSafety,
+  termsVersion,
+  type SafetyState as State,
+} from "./startup";
 
-export const termsVersion = "2026-12-14";
-type State = Awaited<ReturnType<MessengerAPI["safety"]>>;
+export { termsVersion };
 type Value = {
   state: State;
   refresh(): Promise<void>;
@@ -34,13 +40,14 @@ export function useSafety() {
 // Mount the messenger (including outbox delivery) only after accepting the rules.
 export function SafetyGate({ children }: { children: ReactNode }) {
   const { api, user } = useSignedIn();
-  const { signOut } = useSession();
+  const { signOut, phase } = useSession();
+  const offlineStart = phase.kind === "signed-in" && phase.offlineStart;
   const { t } = useTranslation();
   const [state, setState] = useState<State | null>(null);
   const [failure, setFailure] = useState("");
   const [busy, setBusy] = useState(false);
   const [attempt, retry] = useState(0);
-  const key = JSON.stringify(["safety", termsVersion, api.apiURL, user.id]);
+  const key = safetyKey(api.apiURL, user.id);
   function apply(next: State) {
     setState(next);
     void cacheStorage.set(key, next).catch(() => undefined);
@@ -51,21 +58,18 @@ export function SafetyGate({ children }: { children: ReactNode }) {
   useEffect(() => {
     let active = true;
     setFailure("");
-    void api
-      .safety()
-      .then((data) => {
-        if (active) apply(data);
-      })
-      .catch(async (cause) => {
-        const cached =
-          cause instanceof APIError
-            ? null
-            : await cacheStorage.get<State>(key).catch(() => null);
+    void startupSafety(api, !!offlineStart && attempt === 0, () =>
+      cacheStorage.get<State>(key),
+    )
+      .then(({ source, state }) => {
         if (!active) return;
-        if (cached?.accepted) {
-          setState(cached);
-          return;
-        }
+        if (!state)
+          setFailure(t("offlineText", { server: displayServer(api.apiURL) }));
+        else if (source === "cache") setState(state);
+        else apply(state);
+      })
+      .catch((cause) => {
+        if (!active) return;
         setFailure(
           cause instanceof APIError && cause.status === 404
             ? t("safetyUpgrade")
@@ -75,7 +79,7 @@ export function SafetyGate({ children }: { children: ReactNode }) {
     return () => {
       active = false;
     };
-  }, [api, key, attempt]);
+  }, [api, key, attempt, offlineStart]);
   async function allowAI(next: boolean) {
     await api.acceptSafety({ terms_version: termsVersion, ai_allowed: next });
     if (state) apply({ ...state, accepted: true, ai_allowed: next });

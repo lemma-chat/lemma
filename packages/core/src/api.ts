@@ -253,6 +253,10 @@ export interface RefreshTokenStore {
 /** Smallest window `GET /messages/{id}/context` accepts (OpenAPI minimum). */
 export const minMessageContext = 3;
 
+// Bound the native network round trip, including reading the response body.
+// Keychain writes must finish before another rotation can start.
+const nativeRefreshTimeoutMs = 10_000;
+
 export class MessengerAPI {
   private accessToken: string | null = null;
   /** Whose access token this is; null for a token set without its user. */
@@ -2360,16 +2364,30 @@ export class MessengerAPI {
         "Refresh token is invalid.",
       );
     const nonce = await store.nonce?.(refreshToken);
+    const controller = new AbortController();
+    let timer: ReturnType<typeof setTimeout>;
+    const deadline = new Promise<never>((_, reject) => {
+      timer = setTimeout(() => {
+        reject(new Error("Session refresh timed out."));
+        controller.abort();
+      }, nativeRefreshTimeoutMs);
+    });
     try {
-      const tokens = await this.request<TokenResponse>(
-        "/api/v1/auth/refresh",
-        {
-          method: "POST",
-          headers: nonce ? { "X-Lemma-Refresh-Nonce": nonce } : undefined,
-          body: JSON.stringify({ refresh_token: refreshToken }),
-        },
-        false,
-      );
+      // Race only the HTTP request. Even if the transport ignores abort, a
+      // late response cannot write tokens or clear a newer session.
+      const tokens = await Promise.race([
+        this.request<TokenResponse>(
+          "/api/v1/auth/refresh",
+          {
+            method: "POST",
+            signal: controller.signal,
+            headers: nonce ? { "X-Lemma-Refresh-Nonce": nonce } : undefined,
+            body: JSON.stringify({ refresh_token: refreshToken }),
+          },
+          false,
+        ),
+        deadline,
+      ]).finally(() => clearTimeout(timer));
       if ((await store.load()) !== refreshToken)
         throw new Error("Session changed during refresh.");
       return tokens;

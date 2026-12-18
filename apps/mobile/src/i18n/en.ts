@@ -18,7 +18,8 @@ export const en: Record<keyof typeof ru, string> = {
   continue: "Continue",
   changeServer: "Change server",
   offlineTitle: "No connection to the server",
-  offlineText: "Could not reach {server}. Check your connection and try again.",
+  offlineText:
+    "Could not reach {server}. Check your connection. If you use a VPN, try a different VPN server.",
 
   signIn: "Sign in",
   loginLead: "Enter your workspace account",
