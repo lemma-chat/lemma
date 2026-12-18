@@ -1,0 +1,15 @@
+# Optional second installation on the pilot host. Reuse the tested images,
+# never the primary project's network, volumes or environment.
+services:
+  core:
+    image: comamessenger-core
+    ports: !override
+      - "127.0.0.1:18083:8080"
+    mem_limit: 512m
+    cpus: 1
+  web:
+    image: comamessenger-web
+    ports: !override
+      - "127.0.0.1:15176:8080"
+  postgres:
+    mem_limit: 512m

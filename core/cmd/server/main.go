@@ -87,6 +87,18 @@ func main() {
 		os.Exit(1)
 	}
 
+	if len(os.Args) > 1 && os.Args[1] == "local-to-s3" {
+		if len(os.Args) != 3 {
+			slog.Error("expected local-to-s3 stage|commit")
+			os.Exit(2)
+		}
+		if err := moveLocalFiles(cfg, os.Args[2]); err != nil {
+			slog.Error("storage migration failed", "error", err)
+			os.Exit(1)
+		}
+		return
+	}
+
 	logger := slog.New(slog.NewJSONHandler(os.Stdout, nil))
 	logger.Info("starting Lemma Core", "version", version, "commit", commit, "env", cfg.AppEnv, "storage", cfg.Storage.Driver)
 	if warning := cfg.PublicURLWarning(); warning != "" {

@@ -284,3 +284,41 @@ TEST_DATABASE_URL=postgres://... go test ./internal/search -run TestSearchLoadAt
 Re-run this test and inspect `EXPLAIN (ANALYZE, BUFFERS)` on release-like data
 before raising target volume. Elasticsearch/OpenSearch is not part of Phase 4;
 introduce it only after measured PostgreSQL limits justify the operational cost.
+
+## Pilot cutover from local files to a private S3 bucket
+
+Only the application or full deployment from CI runs this procedure. The
+default installation stays on its configured storage. To opt in, check the
+provider contract above against a fresh private bucket and allow CORS only
+for the application origin. Place a root-owned 0600 Compose fragment at
+`/opt/coma-secrets/pilot-s3.pending`. Include only `STORAGE_DRIVER=s3` and
+the eight S3 options from the pilot Compose file, one assignment per line.
+Keep the backup directory and checkout on the same filesystem.
+
+1. The new Core image stages the ready files under their existing keys.
+   It checks destination MIME, size and SHA-256 against PostgreSQL. Existing
+   objects must match. Resolve any pending uploads before trying again.
+2. CI briefly stops Core, saves the old environment and a database dump under
+   `/opt/coma-backups/pre-s3.*`, then locks the manifest and verifies it again.
+   A transaction switches the ready rows. The local volume remains intact.
+3. If verification fails before commit, CI starts the local Core again once
+   the database confirms no ready files have switched. Fix the issue and
+   rerun CI on current main. Check the deployment log for both verification
+   counts, confirm readiness, then verify old and new attachments.
+4. If a connection loss interrupts the switch, check ready rows grouped by
+   storage driver and bucket before recovery. If committed, keep Core stopped
+   until the verified S3 environment from the backup is in place, retire the
+   pending fragment and rerun CI. Never restore a pre-switch dump over newer
+   writes. A return to local storage after writes requires first copying and
+   verifying all new objects and reconciling the database.
+
+### Second workspace on the pilot host
+
+A root-owned 0600 `/opt/coma-secrets/secondary.env` opts into deployment
+of a separate Compose project on each application release. Generate an
+independent production environment, including its own database, Redis,
+signing, bootstrap and encryption secrets. Use its own private S3 bucket
+and credentials. The host proxy routes the new HTTPS origin to loopback
+ports 18083 (Core) and 15176 (web). Keep it in maintenance until the owner
+has been bootstrapped. The second project shares the tested image revisions,
+with independent volumes and network. Back up each database and bucket.
