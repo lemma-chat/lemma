@@ -86,6 +86,7 @@ type ClaimInput struct {
 	WorkerID     string `json:"worker_id"`
 	LeaseSeconds int    `json:"lease_seconds"`
 	WaitSeconds  int    `json:"wait_seconds"`
+	AgentKind    string `json:"agent_kind,omitempty"`
 }
 type LeaseInput struct {
 	LeaseToken   string `json:"lease_token"`
@@ -359,7 +360,7 @@ func (service *Service) List(ctx context.Context, current identity.User, agentID
 	if err := requireProductAgent(ctx, service.pool, current.OrgID, agentID); err != nil {
 		return Page{}, err
 	}
-	rows, err := service.pool.Query(ctx, runSelect+` WHERE run.org_id=$1 AND run.agent_id=$2 ORDER BY run.created_at DESC LIMIT 100`, current.OrgID, agentID)
+	rows, err := service.pool.Query(ctx, runSelect+` WHERE run.org_id=$1 AND run.agent_id=$2 AND (run.chat_id IS NULL OR EXISTS(SELECT 1 FROM chat_members m WHERE m.org_id=run.org_id AND m.chat_id=run.chat_id AND m.actor_id=$3)) ORDER BY run.created_at DESC LIMIT 100`, current.OrgID, agentID, current.ActorID)
 	if err != nil {
 		return Page{}, err
 	}
@@ -409,7 +410,8 @@ func (service *Service) ListWorkspace(ctx context.Context, current identity.User
 		JOIN agents agent ON agent.org_id=run.org_id AND agent.actor_id=run.agent_id AND agent.system_role IS NULL
 		WHERE run.org_id=$1 AND ($2::uuid IS NULL OR run.agent_id=$2)
 		  AND ($3::timestamptz IS NULL OR (run.created_at,run.id) < ($3,$4::uuid))
-		ORDER BY run.created_at DESC, run.id DESC LIMIT $5`, current.OrgID, agentFilter, cursorAt, cursorID, input.Limit+1)
+		AND (run.chat_id IS NULL OR EXISTS(SELECT 1 FROM chat_members m WHERE m.org_id=run.org_id AND m.chat_id=run.chat_id AND m.actor_id=$6))
+		ORDER BY run.created_at DESC, run.id DESC LIMIT $5`, current.OrgID, agentFilter, cursorAt, cursorID, input.Limit+1, current.ActorID)
 	if err != nil {
 		return Page{}, err
 	}
@@ -472,7 +474,7 @@ func (service *Service) Get(ctx context.Context, current identity.User, runID st
 	if !canView(current) {
 		return Run{}, ErrForbidden
 	}
-	run, err := scanRun(service.pool.QueryRow(ctx, runSelect+` WHERE run.org_id=$1 AND run.id=$2`, current.OrgID, runID))
+	run, err := scanRun(service.pool.QueryRow(ctx, runSelect+` WHERE run.org_id=$1 AND run.id=$2 AND (run.chat_id IS NULL OR EXISTS(SELECT 1 FROM chat_members m WHERE m.org_id=run.org_id AND m.chat_id=run.chat_id AND m.actor_id=$3))`, current.OrgID, runID, current.ActorID))
 	if errors.Is(err, pgx.ErrNoRows) {
 		return Run{}, ErrNotFound
 	}
@@ -501,12 +503,8 @@ func (service *Service) ToolCalls(ctx context.Context, current identity.User, ru
 	if uuid.Validate(runID) != nil {
 		return nil, ErrNotFound
 	}
-	var exists bool
-	if err := service.pool.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM agent_runs WHERE org_id=$1 AND id=$2)`, current.OrgID, runID).Scan(&exists); err != nil {
+	if _, err := service.Get(ctx, current, runID); err != nil {
 		return nil, err
-	}
-	if !exists {
-		return nil, ErrNotFound
 	}
 	rows, err := service.pool.Query(ctx, `SELECT id,tool_name,mode,status,COALESCE(input_summary->>'dry_run','')='true',error_code,started_at,finished_at
 		FROM agent_tool_calls WHERE org_id=$1 AND run_id=$2 ORDER BY started_at,id LIMIT 200`, current.OrgID, runID)
@@ -526,13 +524,16 @@ func (service *Service) ToolCalls(ctx context.Context, current identity.User, ru
 }
 
 func (service *Service) Claim(ctx context.Context, workerID string, lease time.Duration) (Run, error) {
-	return service.claim(ctx, "", "", workerID, lease)
+	return service.claim(ctx, "", "", workerID, lease, "")
 }
 
 func (service *Service) ClaimForAgent(ctx context.Context, current identity.User, authentication access.Identity, input ClaimInput) (ClaimedRun, error) {
 	authorizer := agentauthz.New()
 	if !authorizer.CanWork(current, authentication) {
 		return ClaimedRun{}, ErrForbidden
+	}
+	if input.AgentKind != "" && input.AgentKind != "builtin" && input.AgentKind != "external" {
+		return ClaimedRun{}, ErrInvalid
 	}
 	if input.LeaseSeconds == 0 {
 		input.LeaseSeconds = 60
@@ -546,7 +547,7 @@ func (service *Service) ClaimForAgent(ctx context.Context, current identity.User
 	}
 	deadline := service.now().Add(time.Duration(input.WaitSeconds) * time.Second)
 	for {
-		run, err := service.claim(ctx, current.OrgID, agentID, input.WorkerID, time.Duration(input.LeaseSeconds)*time.Second)
+		run, err := service.claim(ctx, current.OrgID, agentID, input.WorkerID, time.Duration(input.LeaseSeconds)*time.Second, input.AgentKind)
 		if err == nil {
 			if run.LeaseToken == nil {
 				return ClaimedRun{}, ErrConflict
@@ -574,7 +575,7 @@ func (service *Service) ClaimForAgent(ctx context.Context, current identity.User
 	}
 }
 
-func (service *Service) claim(ctx context.Context, orgID, agentID, workerID string, lease time.Duration) (Run, error) {
+func (service *Service) claim(ctx context.Context, orgID, agentID, workerID string, lease time.Duration, agentKind string) (Run, error) {
 	if uuid.Validate(workerID) != nil || lease < 5*time.Second || lease > 5*time.Minute {
 		return Run{}, ErrInvalid
 	}
@@ -598,8 +599,8 @@ func (service *Service) claim(ctx context.Context, orgID, agentID, workerID stri
 		FROM agent_runs run JOIN agents agent ON agent.org_id=run.org_id AND agent.actor_id=run.agent_id
 		WHERE run.status='queued' AND account_allows_ai(run.requested_by) AND run.next_attempt_at<=now() AND run.timeout_at>now()
 			AND run.cancel_requested_at IS NULL AND (agent.enabled OR run.dry_run) AND ($1::uuid IS NULL OR run.org_id=$1)
-			AND ($2::uuid IS NULL OR run.agent_id=$2)
-		ORDER BY run.next_attempt_at,run.created_at FOR UPDATE OF run SKIP LOCKED LIMIT 20`, orgFilter, agentFilter)
+			AND ($2::uuid IS NULL OR run.agent_id=$2) AND ($3::text='' OR agent.kind=$3)
+		ORDER BY run.next_attempt_at,run.created_at FOR UPDATE OF run SKIP LOCKED LIMIT 20`, orgFilter, agentFilter, agentKind)
 	if err != nil {
 		return Run{}, err
 	}
@@ -684,6 +685,21 @@ func (service *Service) HeartbeatForAgent(ctx context.Context, current identity.
 func (service *Service) CompleteForAgent(ctx context.Context, current identity.User, authentication access.Identity, runID string, input RuntimeCompletion) (Run, error) {
 	agentID, err := service.runtimeAgentID(ctx, current, authentication, runID, input.LeaseToken)
 	if err != nil {
+		// A bridge can reconcile a lost completion response with the same
+		// opaque operation ID. Never reopen a completed run or broaden access.
+		var summary struct {
+			OperationID string `json:"operation_id"`
+		}
+		_ = json.Unmarshal(input.ResultSummary, &summary)
+		if errors.Is(err, ErrConflict) && uuid.Validate(summary.OperationID) == nil && agentauthz.New().IsRuntime(current, authentication) {
+			completed, receiptErr := scanRun(service.pool.QueryRow(ctx, runSelect+` WHERE run.org_id=$1 AND run.agent_id=$2 AND run.id=$3
+                AND run.status='completed' AND run.result_summary=$4::jsonb
+                AND EXISTS(SELECT 1 FROM chat_members m WHERE m.org_id=run.org_id AND m.chat_id=run.chat_id AND m.actor_id=$2)
+                AND agent_may_read(run.agent_id,run.requested_by)`, current.OrgID, current.ActorID, runID, input.ResultSummary))
+			if receiptErr == nil {
+				return completed, nil
+			}
+		}
 		return Run{}, err
 	}
 	usage, err := service.providerUsage(ctx, current.OrgID, agentID, runID, input.LeaseToken)
@@ -1203,7 +1219,11 @@ func (service *Service) RuntimeTarget(ctx context.Context, current identity.User
 	}
 	var target RuntimeTarget
 	err := service.pool.QueryRow(ctx, `SELECT agent_id,chat_id,thread_root_id,dry_run FROM agent_runs WHERE org_id=$1 AND id=$2 AND lease_token=$3 AND status='running' AND lease_expires_at>now() AND chat_id IS NOT NULL
-		AND ($4::boolean OR agent_id=$5)`, current.OrgID, runID, leaseToken, authorizer.IsOrganizationWorker(current, authentication), current.ActorID).Scan(&target.AgentID, &target.ChatID, &target.ThreadRootID, &target.DryRun)
+		AND timeout_at>now() AND cancel_requested_at IS NULL
+		AND EXISTS(SELECT 1 FROM agents a JOIN actors actor ON actor.org_id=a.org_id AND actor.id=a.actor_id WHERE a.org_id=agent_runs.org_id AND a.actor_id=agent_runs.agent_id AND (a.enabled OR agent_runs.dry_run) AND NOT agent_runs.chat_id=ANY(a.write_only_chat_ids) AND actor.status='active' AND actor.deleted_at IS NULL)
+		AND EXISTS(SELECT 1 FROM chat_members m WHERE m.org_id=agent_runs.org_id AND m.chat_id=agent_runs.chat_id AND m.actor_id=agent_runs.agent_id)
+		AND NOT EXISTS(SELECT 1 FROM chats c JOIN actor_blocks b ON b.org_id=c.org_id WHERE c.org_id=agent_runs.org_id AND c.id=agent_runs.chat_id AND c.kind='direct' AND ((b.actor_id=agent_runs.agent_id AND b.blocked_id=agent_runs.requested_by) OR (b.blocked_id=agent_runs.agent_id AND b.actor_id=agent_runs.requested_by)))
+        AND agent_may_read(agent_id,requested_by) AND ($4::boolean OR agent_id=$5)`, current.OrgID, runID, leaseToken, authorizer.IsOrganizationWorker(current, authentication), current.ActorID).Scan(&target.AgentID, &target.ChatID, &target.ThreadRootID, &target.DryRun)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return RuntimeTarget{}, ErrConflict
 	}
@@ -1305,4 +1325,19 @@ func requireProductAgent(ctx context.Context, q interface {
 		return ErrNotFound
 	}
 	return err
+}
+
+// SourceThreadRoot derives an optional reply thread only from the run's verified
+// source message. Direct chats retain their timeline and legacy publish is unchanged.
+func (service *Service) SourceThreadRoot(ctx context.Context, orgID, runID string) (*string, error) {
+	var root *string
+	err := service.pool.QueryRow(ctx, `SELECT CASE WHEN c.kind='direct' THEN r.thread_root_id ELSE COALESCE(m.thread_root_id,m.id) END
+ FROM agent_runs r JOIN chats c ON c.org_id=r.org_id AND c.id=r.chat_id
+ JOIN messages m ON m.org_id=r.org_id AND m.chat_id=r.chat_id AND m.id::text=r.input->>'subject_id'
+ JOIN events e ON e.org_id=r.org_id AND e.seq=r.trigger_event_seq AND e.subject_id=m.id
+ WHERE r.org_id=$1 AND r.id=$2 AND e.type='message.created' AND m.deleted_at IS NULL`, orgID, runID).Scan(&root)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, ErrConflict
+	}
+	return root, err
 }

@@ -93,6 +93,7 @@ export class AgentRuntime {
       try {
         claimed = await this.options.api.claimAgentRun({
           worker_id: workerID,
+          agent_kind: "builtin",
           lease_seconds: this.leaseSeconds,
           wait_seconds: 25,
         });

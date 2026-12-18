@@ -1,8 +1,4 @@
-import type {
-  AgentTrigger,
-  Chat,
-  CreateAgentTriggerRequest,
-} from "./types";
+import type { AgentTrigger, Chat, CreateAgentTriggerRequest } from "./types";
 import { chatName, type Translate } from "./agentText";
 
 /*
@@ -48,6 +44,8 @@ export type RuleForm = {
   webhookID: string;
   /** Comma-separated external event types; empty means every event. */
   webhookEvents: string;
+  includeAgentMessages?: boolean;
+  unmentionedOnly?: boolean;
 };
 
 export function emptyRule(
@@ -114,6 +112,8 @@ export function ruleFromTrigger(trigger: AgentTrigger): RuleForm {
   const minute = Number(config.minute ?? 0);
   return {
     type: trigger.type,
+    includeAgentMessages: config.include_agent_messages === true,
+    unmentionedOnly: config.unmentioned_only === true,
     command: String(config.command ?? ""),
     keywords: keywordsOf(String(config.pattern ?? "")) ?? "",
     chatID: String(config.chat_id ?? ""),
@@ -199,7 +199,13 @@ export function triggerConfig(form: RuleForm): Record<string, unknown> {
       };
     }
     default:
-      return { include_agent_messages: false };
+      return {
+        include_agent_messages: form.includeAgentMessages ?? false,
+        ...(form.chatID ? { chat_id: form.chatID } : {}),
+        ...(form.type === "every_message" && form.unmentionedOnly
+          ? { unmentioned_only: true }
+          : {}),
+      };
   }
 }
 
@@ -319,10 +325,15 @@ export function describeRule(
       const events = webhookEventTypes(form.webhookEvents);
       return {
         when: name
-          ? t(events.length ? "agentRuleWhen_webhookEvents" : "agentRuleWhen_webhook", {
-              system: name,
-              events: events.join(", "),
-            })
+          ? t(
+              events.length
+                ? "agentRuleWhen_webhookEvents"
+                : "agentRuleWhen_webhook",
+              {
+                system: name,
+                events: events.join(", "),
+              },
+            )
           : t("agentRuleWhen_webhookMissing"),
         then: chat
           ? t("agentRuleThen_writeTo", { chat: chatName(chat) })

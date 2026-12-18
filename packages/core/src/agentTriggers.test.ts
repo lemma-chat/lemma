@@ -7,6 +7,8 @@ import {
   keywordsOf,
   ruleProblem,
   triggerRequest,
+  triggerConfig,
+  ruleFromTrigger,
 } from "./agentTriggers";
 
 const t = ((key: string, values?: Record<string, unknown>) =>
@@ -157,4 +159,20 @@ describe("webhook rules", () => {
       ruleProblem({ ...base, webhookID: "h", webhookEvents: "bad event" }),
     ).toBe("agentRuleProblem_webhookEvents");
   });
+});
+
+it("preserves scoped message rules when web and mobile edit them", () => {
+  for (const type of ["mention", "every_message"] as const) {
+    const config = {
+      chat_id: "source-chat",
+      include_agent_messages: true,
+      ...(type === "every_message" ? { unmentioned_only: true } : {}),
+    };
+    const form = ruleFromTrigger({
+      type,
+      config,
+      timezone: "UTC",
+    } as AgentTrigger);
+    expect(triggerConfig(form)).toEqual(config);
+  }
 });

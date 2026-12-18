@@ -95,11 +95,13 @@ export class AgentClient {
     workerID: string;
     leaseSeconds?: number;
     waitSeconds?: number;
+    agentKind?: "builtin" | "external";
   }): Promise<AgentRun | null> {
     const response = await this.raw("/api/v1/agent-runtime/runs/claim", {
       method: "POST",
       body: JSON.stringify({
         worker_id: input.workerID,
+        ...(input.agentKind ? { agent_kind: input.agentKind } : {}),
         lease_seconds: input.leaseSeconds ?? 90,
         wait_seconds: input.waitSeconds ?? 25,
       }),

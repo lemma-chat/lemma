@@ -133,7 +133,15 @@ func (service *Service) ChatAgents(ctx context.Context, current identity.User, c
 // agent in the given chat. Patterns and event filters stay server-side.
 func chatTrigger(kind string, config []byte, timezone, chatID string) (ChatAgentTrigger, bool) {
 	switch kind {
-	case "mention", "keyword", "every_message":
+	case "mention", "every_message":
+		var value struct {
+			ChatID string `json:"chat_id"`
+		}
+		if json.Unmarshal(config, &value) != nil {
+			return ChatAgentTrigger{}, false
+		}
+		return ChatAgentTrigger{Type: kind}, value.ChatID == "" || value.ChatID == chatID
+	case "keyword":
 		return ChatAgentTrigger{Type: kind}, true
 	case "command":
 		var value struct {

@@ -226,6 +226,9 @@ func (s *Service) PutReaction(ctx context.Context, user identity.User, messageID
 	if err != nil {
 		return Reaction{}, false, err
 	}
+	if err := checkRunLease(ctx, tx, user, message.ChatID); err != nil {
+		return Reaction{}, false, err
+	}
 	if err = allowDirect(ctx, tx, user.OrgID, user.ActorID, message.ChatID, kind); err != nil {
 		return Reaction{}, false, err
 	}

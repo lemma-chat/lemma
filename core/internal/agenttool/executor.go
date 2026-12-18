@@ -182,6 +182,8 @@ func (executor *Executor) resolveInvocation(ctx context.Context, invocation Invo
 		FROM agent_runs run
 		JOIN agents agent ON agent.org_id=run.org_id AND agent.actor_id=run.agent_id
 		WHERE run.org_id=$1 AND run.id=$2 AND run.lease_token=$3 AND run.status='running' AND run.lease_expires_at>now()
+		AND run.timeout_at>now() AND run.cancel_requested_at IS NULL AND (agent.enabled OR run.dry_run)
+		AND agent_may_read(run.agent_id,run.requested_by)
 		AND ($4::boolean OR run.agent_id=$5)`, invocation.User.OrgID, invocation.RunID, invocation.LeaseToken, organizationWorker, invocation.User.ActorID).Scan(&agentID, &scopes, &invocation.DryRun, &readOnly, &writeOnly, &policy, &invocation.runChatID, &invocation.requestedBy)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return Invocation{}, ErrForbidden
@@ -357,6 +359,9 @@ func (executor *Executor) addReaction(ctx context.Context, invocation Invocation
 		Emoji     string `json:"emoji"`
 	}
 	_ = json.Unmarshal(invocation.Arguments, &input)
+	if !message.ApprovedWrite(ctx) {
+		ctx = message.WithAgentRunLease(ctx, invocation.RunID, invocation.LeaseToken)
+	}
 	result, _, err := executor.services.Messages.PutReaction(ctx, invocation.User, input.MessageID, input.Emoji)
 	return result, err
 }

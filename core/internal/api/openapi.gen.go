@@ -1412,6 +1412,24 @@ func (e ChatSharedAuthorType) Valid() bool {
 	}
 }
 
+// Defines values for ClaimAgentRunRequestAgentKind.
+const (
+	ClaimAgentRunRequestAgentKindBuiltin  ClaimAgentRunRequestAgentKind = "builtin"
+	ClaimAgentRunRequestAgentKindExternal ClaimAgentRunRequestAgentKind = "external"
+)
+
+// Valid indicates whether the value is a known member of the ClaimAgentRunRequestAgentKind enum.
+func (e ClaimAgentRunRequestAgentKind) Valid() bool {
+	switch e {
+	case ClaimAgentRunRequestAgentKindBuiltin:
+		return true
+	case ClaimAgentRunRequestAgentKindExternal:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ClaimedAgentRunStatus.
 const (
 	ClaimedAgentRunStatusCanceled  ClaimedAgentRunStatus = "canceled"
@@ -5180,6 +5198,21 @@ func (e GetActorAvatarParamsDelivery) Valid() bool {
 	}
 }
 
+// Defines values for GetAgentRuntimeCapabilities200JSONResponseBodyProtocol.
+const (
+	N1 GetAgentRuntimeCapabilities200JSONResponseBodyProtocol = 1
+)
+
+// Valid indicates whether the value is a known member of the GetAgentRuntimeCapabilities200JSONResponseBodyProtocol enum.
+func (e GetAgentRuntimeCapabilities200JSONResponseBodyProtocol) Valid() bool {
+	switch e {
+	case N1:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ListAgentFollowupsParamsStatus.
 const (
 	ListAgentFollowupsParamsStatusAll        ListAgentFollowupsParamsStatus = "all"
@@ -6768,10 +6801,15 @@ type ChatUnread struct {
 
 // ClaimAgentRunRequest defines model for ClaimAgentRunRequest.
 type ClaimAgentRunRequest struct {
-	LeaseSeconds *int               `json:"lease_seconds,omitempty"`
-	WaitSeconds  *int               `json:"wait_seconds,omitempty"`
-	WorkerId     openapi_types.UUID `json:"worker_id"`
+	// AgentKind Optional queue filter; omitted preserves legacy claims.
+	AgentKind    *ClaimAgentRunRequestAgentKind `json:"agent_kind,omitempty"`
+	LeaseSeconds *int                           `json:"lease_seconds,omitempty"`
+	WaitSeconds  *int                           `json:"wait_seconds,omitempty"`
+	WorkerId     openapi_types.UUID             `json:"worker_id"`
 }
+
+// ClaimAgentRunRequestAgentKind Optional queue filter; omitted preserves legacy claims.
+type ClaimAgentRunRequestAgentKind string
 
 // ClaimedAgentRun defines model for ClaimedAgentRun.
 type ClaimedAgentRun struct {
@@ -7973,6 +8011,13 @@ type MessageAgentProvenance struct {
 // MessageAgentProvenanceTrigger defines model for MessageAgentProvenance.Trigger.
 type MessageAgentProvenanceTrigger string
 
+// MessageAgentTriggerConfig Configuration for mention and every_message; unmentioned_only is accepted only for every_message. Omitted fields retain legacy semantics.
+type MessageAgentTriggerConfig struct {
+	ChatId               *openapi_types.UUID `json:"chat_id,omitempty"`
+	IncludeAgentMessages *bool               `json:"include_agent_messages,omitempty"`
+	UnmentionedOnly      *bool               `json:"unmentioned_only,omitempty"`
+}
+
 // MessageBlocks Optional structured part of an agent message. The body always carries a plain-text fallback; clients that do not support the version render the body. Server-managed state (responses, closed, binding) is part of the document so durable events carry the current card.
 type MessageBlocks struct {
 	Actions *[]MessageAction `json:"actions,omitempty"`
@@ -8568,6 +8613,9 @@ type PublishAgentRunRequest struct {
 	FileIds           []openapi_types.UUID             `json:"file_ids"`
 	LeaseToken        openapi_types.UUID               `json:"lease_token"`
 	MentionedActorIds []openapi_types.UUID             `json:"mentioned_actor_ids"`
+
+	// ReplyInSourceThread Derive the group thread root from the verified source message; direct timelines are unchanged.
+	ReplyInSourceThread *bool `json:"reply_in_source_thread,omitempty"`
 }
 
 // PublishAgentRunRequestBodyFormat defines model for PublishAgentRunRequest.BodyFormat.
@@ -10396,6 +10444,9 @@ type ListWorkspaceAgentRunsParams struct {
 	Limit   *int                `form:"limit,omitempty" json:"limit,omitempty"`
 	AgentId *openapi_types.UUID `form:"agent_id,omitempty" json:"agent_id,omitempty"`
 }
+
+// GetAgentRuntimeCapabilities200JSONResponseBodyProtocol defines parameters for GetAgentRuntimeCapabilities.
+type GetAgentRuntimeCapabilities200JSONResponseBodyProtocol int
 
 // ListAgentFollowupsParams defines parameters for ListAgentFollowups.
 type ListAgentFollowupsParams struct {
