@@ -71,7 +71,7 @@ export type NotificationContent = {
   reminderID?: string;
 };
 
-export type NotificationKind = "reminder" | "request" | "task";
+export type NotificationKind = "reminder" | "request" | "task" | "test";
 
 const uuid = "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}";
 
@@ -121,6 +121,7 @@ export function parseNotification(json: string): NotificationContent | null {
     silent: value.silent === true,
     ...(value.kind === "reminder" ||
     value.kind === "request" ||
+    value.kind === "test" ||
     value.kind === "task"
       ? { kind: value.kind }
       : {}),

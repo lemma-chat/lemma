@@ -425,3 +425,24 @@ func TestAdminEntryNotification(t *testing.T) {
 		t.Fatal(body)
 	}
 }
+
+func TestMessagePushSource(t *testing.T) {
+	chat, thread, name, body := "chat", "root", "Запуск", "**В пятницу**"
+	for _, tt := range []struct {
+		kind, locale     string
+		preview          bool
+		root             *string
+		title, body, url string
+	}{
+		{"direct", "ru", true, nil, "Личное · Анна", "В пятницу", "/chat/chat?message=m"},
+		{"group", "ru", false, nil, "Группа · Запуск", "Анна: Новое сообщение", "/chat/chat?message=m"},
+		{"channel", "en", true, nil, "Channel · Запуск", "В пятницу", "/chat/chat?message=m"},
+		{"group", "en", true, &thread, "Thread · Запуск", "Анна: В пятницу", "/chat/chat/thread/root"},
+	} {
+		data := []byte(fmt.Sprintf(`{"source_kind":%q,"source_id":"m"}`, tt.kind))
+		got := buildNotification("message.created", data, "Анна", tt.locale, tt.preview, &chat, tt.root, &body, &name)
+		if got.Title != tt.title || got.Body != tt.body || got.URL != tt.url {
+			t.Errorf("unexpected %s push: %+v", tt.kind, got)
+		}
+	}
+}

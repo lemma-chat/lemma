@@ -129,10 +129,11 @@ type Scheduler interface {
 }
 
 type ScheduledMessage struct {
-	ID           string  `json:"id"`
-	ChatID       string  `json:"chat_id"`
-	ThreadRootID *string `json:"thread_root_id"`
-	ReplyToID    *string `json:"reply_to_id"`
+	ID           string              `json:"id"`
+	ChatID       string              `json:"chat_id"`
+	ThreadRootID *string             `json:"thread_root_id"`
+	ReplyToID    *string             `json:"reply_to_id"`
+	ReplyQuote   *message.ReplyQuote `json:"reply_quote,omitempty"`
 	// ClientMsgID is the client's idempotency key for the scheduling request.
 	ClientMsgID       string   `json:"client_msg_id"`
 	Body              string   `json:"body"`
@@ -161,16 +162,17 @@ type ScheduledMessage struct {
 }
 
 type CreateInput struct {
-	ClientMsgID            string    `json:"client_msg_id"`
-	Body                   string    `json:"body"`
-	BodyFormat             string    `json:"body_format"`
-	ReplyToID              *string   `json:"reply_to_id"`
-	ThreadRootID           *string   `json:"thread_root_id"`
-	MentionedActorIDs      []string  `json:"mentioned_actor_ids"`
-	MentionedDepartmentIDs []string  `json:"mentioned_department_ids"`
-	FileIDs                []string  `json:"file_ids"`
-	SendAt                 time.Time `json:"send_at"`
-	Silent                 bool      `json:"silent"`
+	ClientMsgID            string              `json:"client_msg_id"`
+	Body                   string              `json:"body"`
+	BodyFormat             string              `json:"body_format"`
+	ReplyToID              *string             `json:"reply_to_id"`
+	ReplyQuote             *message.ReplyQuote `json:"reply_quote,omitempty"`
+	ThreadRootID           *string             `json:"thread_root_id"`
+	MentionedActorIDs      []string            `json:"mentioned_actor_ids"`
+	MentionedDepartmentIDs []string            `json:"mentioned_department_ids"`
+	FileIDs                []string            `json:"file_ids"`
+	SendAt                 time.Time           `json:"send_at"`
+	Silent                 bool                `json:"silent"`
 }
 
 type UpdateInput struct {
@@ -213,13 +215,13 @@ func NewService(pool *pgxpool.Pool, messages *message.Service, afterCommit func(
 func (s *Service) SetScheduler(scheduler Scheduler) { s.scheduler = scheduler }
 func (s *Service) SetLimits(limits Limits)          { s.limits = limits }
 
-const selectColumns = `sm.id, sm.org_id, sm.author_id, sm.chat_id, sm.thread_root_id, sm.reply_to_id, sm.client_msg_id,
+const selectColumns = `sm.id, sm.org_id, sm.author_id, sm.chat_id, sm.thread_root_id, sm.reply_to_id, sm.reply_quote, sm.client_msg_id,
 	sm.message_client_msg_id, sm.session_family_id, sm.security_epoch,
 	sm.body, sm.body_format, sm.mentioned_actor_ids, sm.mentioned_department_ids, sm.silent, sm.send_at, sm.status,
 	sm.failure_reason, sm.message_id, sm.river_job_id, sm.version, sm.created_at, sm.updated_at, sm.sent_at, sm.failed_at`
 
 func scan(row pgx.Row, item *ScheduledMessage, extra ...any) error {
-	return row.Scan(append([]any{&item.ID, &item.orgID, &item.authorID, &item.ChatID, &item.ThreadRootID, &item.ReplyToID, &item.ClientMsgID,
+	return row.Scan(append([]any{&item.ID, &item.orgID, &item.authorID, &item.ChatID, &item.ThreadRootID, &item.ReplyToID, &item.ReplyQuote, &item.ClientMsgID,
 		&item.messageClientMsgID, &item.sessionFamilyID, &item.securityEpoch,
 		&item.Body, &item.BodyFormat, &item.MentionedActorIDs, &item.MentionedDepartmentIDs, &item.Silent, &item.SendAt, &item.Status,
 		&item.FailureReason, &item.MessageID, &item.riverJobID, &item.Version, &item.CreatedAt, &item.UpdatedAt, &item.SentAt, &item.FailedAt}, extra...)...)
@@ -288,7 +290,7 @@ func (s *Service) Create(ctx context.Context, author Author, chatID string, inpu
 	}
 	draft := message.CreateInput{
 		ClientMsgID: input.ClientMsgID, Body: input.Body, BodyFormat: input.BodyFormat,
-		ReplyToID: input.ReplyToID, ThreadRootID: input.ThreadRootID,
+		ReplyToID: input.ReplyToID, ReplyQuote: input.ReplyQuote, ThreadRootID: input.ThreadRootID,
 		MentionedActorIDs: input.MentionedActorIDs, MentionedDepartmentIDs: input.MentionedDepartmentIDs,
 		FileIDs: input.FileIDs, Silent: input.Silent,
 	}
@@ -353,11 +355,11 @@ func (s *Service) Create(ctx context.Context, author Author, chatID string, inpu
 	err = scan(tx.QueryRow(ctx, `
 		INSERT INTO scheduled_messages AS sm (id, org_id, author_id, chat_id, thread_root_id, reply_to_id, client_msg_id,
 			message_client_msg_id, create_fingerprint, session_family_id, security_epoch,
-			body, body_format, mentioned_actor_ids, silent, send_at, mentioned_department_ids)
-		VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17)
+			body, body_format, mentioned_actor_ids, silent, send_at, mentioned_department_ids, reply_quote)
+		VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18)
 		RETURNING `+selectColumns, scheduledID, user.OrgID, user.ActorID, chatID, draft.ThreadRootID, draft.ReplyToID, draft.ClientMsgID,
 		MessageClientID(scheduledID), fingerprint[:], granted.familyID, granted.epoch,
-		draft.Body, draft.BodyFormat, draft.MentionedActorIDs, draft.Silent, sendAt, departmentIDs(draft.MentionedDepartmentIDs)), &result)
+		draft.Body, draft.BodyFormat, draft.MentionedActorIDs, draft.Silent, sendAt, departmentIDs(draft.MentionedDepartmentIDs), draft.ReplyQuote), &result)
 	if err != nil {
 		return ScheduledMessage{}, false, fmt.Errorf("insert scheduled message: %w", err)
 	}
@@ -1168,7 +1170,7 @@ func (item ScheduledMessage) messageInput() message.CreateInput {
 	fileIDs := append([]string{}, item.fileIDs...)
 	return message.CreateInput{
 		ClientMsgID: item.messageClientMsgID, Body: item.Body, BodyFormat: item.BodyFormat,
-		ReplyToID: item.ReplyToID, ThreadRootID: item.ThreadRootID,
+		ReplyToID: item.ReplyToID, ReplyQuote: item.ReplyQuote, ThreadRootID: item.ThreadRootID,
 		MentionedActorIDs: mentions, MentionedDepartmentIDs: append([]string{}, item.MentionedDepartmentIDs...),
 		FileIDs: fileIDs, Silent: item.Silent,
 	}

@@ -253,7 +253,7 @@ func (w *Worker) deliverMobile(ctx context.Context) error {
 		return err
 	}
 	rows, err := w.pool.Query(ctx, `SELECT p.org_id,p.event_seq,p.device_id,d.actor_id,d.relay_handle,d.notification_key,
-		e.type,`+pushEventData+`,e.chat_id,m.thread_root_id,m.body,c.name,COALESCE(a.display_name,''),
+		e.type,`+contextualEventData+`,e.chat_id,m.thread_root_id,m.body,c.name,COALESCE(a.display_name,''),
 		COALESCE((u.preferences->>'push_preview')::boolean,false),COALESCE(NULLIF(d.locale,''),u.preferences->>'locale','ru'),
 		(SELECT f.voice_duration_ms FROM message_files mf JOIN files f ON f.org_id=mf.org_id AND f.id=mf.file_id WHERE mf.message_id=m.id AND f.voice_duration_ms IS NOT NULL LIMIT 1),
 		`+quietNotification+`,`+scheduledStillFailed+` AND `+reminderStillFired+`
@@ -348,4 +348,44 @@ func (w *Worker) deliverMobile(ctx context.Context) error {
 		}
 	}
 	return nil
+}
+
+// TestMobile targets only the signed-in phone, including after token rotation.
+func (s *Service) TestMobile(ctx context.Context, user identity.User, sessionID string) (TestResult, error) {
+	if s.config.RelayURL == "" {
+		return TestResult{}, ErrMobileUnavailable
+	}
+	return s.testMobile(ctx, user, sessionID, NewHTTPRelay(s.config.RelayURL, &http.Client{Timeout: 10 * time.Second}))
+}
+func (s *Service) testMobile(ctx context.Context, user identity.User, sessionID string, relay RelayClient) (TestResult, error) {
+	var key []byte
+	var handle, locale string
+	err := s.pool.QueryRow(ctx, `SELECT d.relay_handle,d.notification_key,COALESCE(NULLIF(d.locale,''),u.preferences->>'locale','ru')
+ FROM mobile_push_devices d
+ JOIN sessions s ON s.family_id=d.session_family_id AND s.actor_id=d.actor_id AND s.org_id=d.org_id
+ JOIN users u ON u.actor_id=d.actor_id AND u.org_id=d.org_id
+ WHERE d.org_id=$1 AND d.actor_id=$2 AND s.id=$3 AND s.revoked_at IS NULL AND s.expires_at>now()`, user.OrgID, user.ActorID, sessionID).Scan(&handle, &key, &locale)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return TestResult{}, ErrInvalid
+	}
+	if err != nil {
+		return TestResult{}, err
+	}
+	title, body := "Тестовое уведомление", "Этот телефон получил и открыл уведомление."
+	if locale == "en" {
+		title, body = "Test notification", "This phone received and opened the notification."
+	}
+	// A test must not reset the badge, so omit it entirely.
+	plain, err := json.Marshal(map[string]any{"v": 1, "title": branding.Name, "body": body, "kind": "test"})
+	if err != nil {
+		return TestResult{}, err
+	}
+	sealed, err := sealPayload(key, plain)
+	if err != nil {
+		return TestResult{}, err
+	}
+	if err := relay.Send(ctx, RelayMessage{Handle: handle, Ciphertext: sealed, FallbackTitle: branding.Name, FallbackBody: title}); err != nil {
+		return TestResult{Failed: 1}, nil
+	}
+	return TestResult{Sent: 1}, nil
 }

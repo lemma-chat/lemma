@@ -318,7 +318,7 @@ func (s *Service) writeBlocks(ctx context.Context, tx pgx.Tx, user identity.User
 	err = scanMessage(tx.QueryRow(ctx, `
 		UPDATE messages SET blocks = $3::jsonb, body = $4, body_format = $5, version = version + 1
 		WHERE org_id = $1 AND id = $2
-		RETURNING id, chat_id, actor_id, client_msg_id, type, body, body_format, reply_to_id,
+		RETURNING id, chat_id, actor_id, client_msg_id, type, body, body_format, reply_to_id, reply_quote,
 			thread_root_id, version, created_seq, created_at, edited_at, deleted_at, forwarded_from, mentioned_actor_ids, blocks`,
 		user.OrgID, current.ID, blocksParam(blocks), newBody, newFormat), &updated)
 	if err != nil {
@@ -507,7 +507,7 @@ func (s *Service) ResolveConfirmationCard(ctx context.Context, orgID, messageID,
 		return err
 	}
 	var current Message
-	if err := scanMessage(tx.QueryRow(ctx, `SELECT id, chat_id, actor_id, client_msg_id, type, body, body_format, reply_to_id,
+	if err := scanMessage(tx.QueryRow(ctx, `SELECT id, chat_id, actor_id, client_msg_id, type, body, body_format, reply_to_id, reply_quote,
 			thread_root_id, version, created_seq, created_at, edited_at, deleted_at, forwarded_from, mentioned_actor_ids, blocks
 		FROM messages WHERE org_id=$1 AND id=$2 FOR UPDATE`, orgID, messageID), &current); errors.Is(err, pgx.ErrNoRows) {
 		return nil

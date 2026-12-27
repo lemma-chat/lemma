@@ -80,6 +80,7 @@ export type MessageBubbleProps = {
   /** A short notice from inside the bubble (a request answer that failed). */
   onNotice?(text: string): void;
   highlighted?: boolean;
+  onJump?(id: string): void;
   onThread(message: ClientMessage): void;
   onActions(message: ClientMessage): void;
   onRetry(id: string): void;
@@ -156,6 +157,7 @@ export function MessageBubble({
   saved = false,
   reminded = false,
   highlighted = false,
+  onJump,
   onThread,
   onActions,
   onRetry,
@@ -461,7 +463,7 @@ export function MessageBubble({
         </View>
       )}
       {message.reply_to_id && !deleted && (
-        <View style={[styles.quote, { borderLeftColor: accent }]}>
+        <Pressable disabled={!onJump} accessibilityRole="button" onPress={() => onJump?.(message.reply_to_id!)} style={[styles.quote, { borderLeftColor: accent }]}>
           <Text
             weight="semibold"
             size={12.5}
@@ -479,12 +481,12 @@ export function MessageBubble({
                   deleted: t("previewDeleted"),
                   attachment: t("previewAttachment"),
                   voice: t("voiceMessage"),
-                })
+                }, message.reply_quote, t("quoteEdited"))
               : replyQuery.isPending
                 ? "…"
                 : t("quoteUnavailable")}
           </Text>
-        </View>
+        </Pressable>
       )}
       {request ? (
         <RequestCard message={message} part="header" preview={preview} />

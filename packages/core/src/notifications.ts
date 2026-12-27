@@ -15,7 +15,15 @@ export function shouldShowInAppNotification(
     return false;
   if (!insideSchedule(occurredAt, user.timezone || "UTC", preferences.schedule))
     return false;
-  if (event.type === "reaction.added") return preferences.notify_reactions;
+  if (event.type === "reaction.added")
+    return Boolean(
+      preferences.notify_reactions &&
+        event.data.message_author_id === user.id &&
+        chat &&
+        chat.notify_level !== "none" &&
+        chat.notify_level !== "mentions" &&
+        (!chat.muted_until || occurredAt >= new Date(chat.muted_until)),
+    );
   if (event.type === "member.joined" && event.data.admin_entry === true)
     return Boolean(
       chat &&

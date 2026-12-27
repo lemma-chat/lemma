@@ -527,11 +527,11 @@
   border-color: var(--coma-border-strong);
 }
 .reaction-chip--own {
-  border-color: color-mix(in srgb, var(--coma-primary) 35%, var(--coma-border));
-  background: var(--coma-primary-soft);
+  border-color: var(--coma-primary);
+  background: var(--coma-primary);
 }
 .reaction-chip--own > span:last-child {
-  color: var(--coma-primary);
+  color: var(--coma-on-primary);
 }
 .reaction-chip--add {
   width: 24px;
@@ -711,6 +711,10 @@
 }
 .reaction-picker__quick > button:hover {
   background: var(--coma-surface-hover);
+}
+.message-menu__quick > button[aria-pressed="true"],
+.reaction-picker__quick > button[aria-pressed="true"] {
+  background: var(--coma-primary);
 }
 .reaction-picker .EmojiPickerReact {
   --epr-bg-color: var(--coma-surface);

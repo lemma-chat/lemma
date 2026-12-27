@@ -45,6 +45,7 @@ const items: Record<
   report: { icon: Flag, label: "safetyReport", danger: true },
   block: { icon: Ban, label: "safetyBlock", danger: true },
   unblock: { icon: ShieldCheck, label: "safetyUnblock" },
+  quote: { icon: CornerUpLeft, label: "quotePart" },
   reply: { icon: CornerUpLeft, label: "reply" },
   thread: { icon: MessagesSquare, label: "replyInThread" },
   save: { icon: Star, label: "addToImportant" },
@@ -194,7 +195,7 @@ export function MessageMenu({
                       styles.emoji,
                       {
                         backgroundColor: mine
-                          ? theme.primarySoft
+                          ? theme.primary
                           : pressed
                             ? theme.surfaceSelected
                             : "transparent",

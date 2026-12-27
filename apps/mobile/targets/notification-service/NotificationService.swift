@@ -22,6 +22,7 @@ class NotificationService: UNNotificationServiceExtension {
     var data: [String: String] = [:]
     if let sealed = request.content.userInfo["c"] as? String,
        let payload = Self.open(sealed) {
+      if payload["kind"] as? String == "test" { data["kind"] = "test" }
       if let title = payload["title"] as? String { content.title = title }
       if let body = payload["body"] as? String { content.body = body }
       if let url = payload["url"] as? String, Self.allowedRoute(url) {

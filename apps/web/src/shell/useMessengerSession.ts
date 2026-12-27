@@ -24,7 +24,7 @@ import {
   refreshesDirectory,
   refreshesUnread,
   syncDeviceTimezone,
-  type Chat,
+  type Chat, type ChatMember,
   type ChatFolder,
   type DurableEvent,
   type OrgStructure,
@@ -201,14 +201,19 @@ export function useMessengerSession({
       const contextName = chat?.display_name || user.organization_name;
       const title =
         event.type === "message.created"
-          ? i18n.t("inAppNewMessage", { chat: contextName })
+          ? i18n.t(event.data.thread_root_id ? "noticeThread" : chat?.kind === "direct" ? "noticeDirect" : chat?.kind === "channel" ? "noticeChannel" : "noticeGroup", { chat: contextName })
           : event.type === "reaction.added"
             ? i18n.t("inAppNewReaction", { chat: contextName })
             : i18n.t("inAppChatEvent", { chat: contextName });
+      const author = chat?.kind !== "direct"
+        ? queryClient.getQueryData<ChatMember[]>(["chat-members", event.chat_id])?.find((member) => member.actor_id === event.actor_id)?.display_name
+        : undefined;
       const body =
         event.type === "member.joined" && event.data.admin_entry === true
           ? i18n.t("registryEntryNotice", {name: event.data.admin_name})
-          : messageBody || i18n.t("inAppOpenChat");
+          : event.type === "reaction.added" && typeof event.data.emoji === "string"
+          ? i18n.t("reactionToYourMessage", { emoji: event.data.emoji })
+          : messageBody && author ? `${author}: ${messageBody}` : messageBody || i18n.t("inAppOpenChat");
       const threadRoot =
         typeof event.data.thread_root_id === "string"
           ? event.data.thread_root_id
@@ -232,7 +237,7 @@ export function useMessengerSession({
               event.chat_id && threadRoot
                 ? `/chat/${event.chat_id}/thread/${threadRoot}`
                 : event.chat_id
-                  ? `/chat/${event.chat_id}`
+                  ? `/chat/${event.chat_id}${event.subject_id && (event.type === "reaction.added" || event.type === "message.created") ? "?message=" + event.subject_id : ""}`
                   : "/members",
             avatarName: contextName,
             avatarSeed: chat?.avatar_seed || chat?.id || user.org_id,

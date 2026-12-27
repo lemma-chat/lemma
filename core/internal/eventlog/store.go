@@ -120,6 +120,7 @@ func (s *Store) Replay(ctx context.Context, user identity.User, sessionID string
 	rows, err := tx.Query(ctx, `
 		SELECT e.seq, e.type, e.occurred_at, e.actor_id, e.chat_id, e.subject_id,
 			CASE
+				WHEN e.type='reaction.added' THEN e.data || jsonb_build_object('message_author_id',m.actor_id,'thread_root_id',m.thread_root_id)
 				WHEN e.type IN ('message.created', 'message.updated', 'message.deleted') AND m.id IS NOT NULL THEN
 					jsonb_build_object(
 						'id', m.id,
@@ -138,7 +139,8 @@ func (s *Store) Replay(ctx context.Context, user identity.User, sessionID string
 						'deleted_at', m.deleted_at,
 						'forwarded_from', m.forwarded_from,
 						'mentioned_actor_ids', m.mentioned_actor_ids
-					) || CASE WHEN m.blocks IS NULL THEN '{}'::jsonb ELSE jsonb_build_object('blocks', m.blocks) END
+					) || CASE WHEN m.reply_quote IS NULL THEN '{}'::jsonb ELSE jsonb_build_object('reply_quote',m.reply_quote) END
+					  || CASE WHEN m.blocks IS NULL THEN '{}'::jsonb ELSE jsonb_build_object('blocks', m.blocks) END
 					  || CASE WHEN m.silent AND e.type = 'message.created' THEN jsonb_build_object('silent', true) ELSE '{}'::jsonb END
 				ELSE e.data
 			END,
@@ -255,6 +257,7 @@ func (s *Store) Live(ctx context.Context, orgID string, afterSeq, throughSeq int
 	rows, err := tx.Query(ctx, `
 		SELECT e.seq, e.type, e.occurred_at, e.actor_id, e.chat_id, e.subject_id,
 			CASE
+				WHEN e.type='reaction.added' THEN e.data || jsonb_build_object('message_author_id',m.actor_id,'thread_root_id',m.thread_root_id)
 				WHEN e.type IN ('message.created', 'message.updated', 'message.deleted') AND m.id IS NOT NULL THEN
 					jsonb_build_object(
 						'id', m.id,
@@ -273,7 +276,8 @@ func (s *Store) Live(ctx context.Context, orgID string, afterSeq, throughSeq int
 						'deleted_at', m.deleted_at,
 						'forwarded_from', m.forwarded_from,
 						'mentioned_actor_ids', m.mentioned_actor_ids
-					) || CASE WHEN m.blocks IS NULL THEN '{}'::jsonb ELSE jsonb_build_object('blocks', m.blocks) END
+					) || CASE WHEN m.reply_quote IS NULL THEN '{}'::jsonb ELSE jsonb_build_object('reply_quote',m.reply_quote) END
+					  || CASE WHEN m.blocks IS NULL THEN '{}'::jsonb ELSE jsonb_build_object('blocks', m.blocks) END
 					  || CASE WHEN m.silent AND e.type = 'message.created' THEN jsonb_build_object('silent', true) ELSE '{}'::jsonb END
 				ELSE e.data
 			END,

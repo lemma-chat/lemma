@@ -71,7 +71,7 @@ export function MessageDetailsSheet({
   }));
   const others = members.filter(
     (member) =>
-      member.actor_id !== message?.actor_id && member.actor_id !== user.id,
+      member.actor_id !== message?.actor_id,
   ).length;
   const unread = Math.max(0, others - readers.length);
   const active = tab === "receipts" ? receipts : reactions;
@@ -123,7 +123,11 @@ export function MessageDetailsSheet({
           );
         })}
       </View>
-      {active.isPending ? (
+      {active.isError ? (
+        <Pressable accessibilityRole="button" onPress={() => void active.refetch()} style={styles.empty}>
+          <Text tone="primary">{t("actionFailed")} · {t("retry")}</Text>
+        </Pressable>
+      ) : active.isPending ? (
         <ActivityIndicator style={styles.loader} color={theme.muted} />
       ) : (
         <FlatList

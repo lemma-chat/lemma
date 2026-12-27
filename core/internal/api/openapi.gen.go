@@ -7199,7 +7199,10 @@ type CreateMessageRequest struct {
 
 	// MentionedDepartmentIds Departments mentioned with the same token as a person, @[Name](department id). The server expands each into the active people of the department and its subdepartments who are members of the chat, without the author, and adds them to mentioned_actor_ids. More than 10 get 422 validation_failed (details.field mentioned_department_ids). A department id sent in mentioned_actor_ids by an older client is moved here instead of being rejected. Servers without the org_structure feature reject the unknown field, so clients send it only when the server announces the feature.
 	MentionedDepartmentIds *MentionedDepartmentIds `json:"mentioned_department_ids,omitempty"`
-	ReplyToId              *openapi_types.UUID     `json:"reply_to_id,omitempty"`
+
+	// ReplyQuote Half-open UTF-16 range in the original messagePlainText at the specified version. No quoted text is stored.
+	ReplyQuote *ReplyQuote         `json:"reply_quote,omitempty"`
+	ReplyToId  *openapi_types.UUID `json:"reply_to_id,omitempty"`
 
 	// RunId Required when authenticating with an agent API key.
 	RunId *openapi_types.UUID `json:"run_id,omitempty"`
@@ -7286,7 +7289,10 @@ type CreateScheduledMessageRequest struct {
 
 	// MentionedDepartmentIds Departments mentioned with the same token as a person, @[Name](department id). The server expands each into the active people of the department and its subdepartments who are members of the chat, without the author, and adds them to mentioned_actor_ids. More than 10 get 422 validation_failed (details.field mentioned_department_ids). A department id sent in mentioned_actor_ids by an older client is moved here instead of being rejected. Servers without the org_structure feature reject the unknown field, so clients send it only when the server announces the feature.
 	MentionedDepartmentIds *MentionedDepartmentIds `json:"mentioned_department_ids,omitempty"`
-	ReplyToId              *openapi_types.UUID     `json:"reply_to_id,omitempty"`
+
+	// ReplyQuote Half-open UTF-16 range in the original messagePlainText at the specified version. No quoted text is stored.
+	ReplyQuote *ReplyQuote         `json:"reply_quote,omitempty"`
+	ReplyToId  *openapi_types.UUID `json:"reply_to_id,omitempty"`
 
 	// SendAt Must be in the future and at most 365 days ahead.
 	SendAt time.Time `json:"send_at"`
@@ -7414,6 +7420,7 @@ type Draft struct {
 	Body         string              `json:"body"`
 	BodyFormat   DraftBodyFormat     `json:"body_format"`
 	ChatId       openapi_types.UUID  `json:"chat_id"`
+	Reply        *DraftReply         `json:"reply,omitempty"`
 	ThreadRootId *openapi_types.UUID `json:"thread_root_id,omitempty"`
 	UpdatedAt    time.Time           `json:"updated_at"`
 	Version      int                 `json:"version"`
@@ -7425,6 +7432,14 @@ type DraftBodyFormat string
 // DraftList defines model for DraftList.
 type DraftList struct {
 	Drafts []Draft `json:"drafts"`
+}
+
+// DraftReply defines model for DraftReply.
+type DraftReply struct {
+	Id openapi_types.UUID `json:"id"`
+
+	// Selection Half-open UTF-16 range in the original messagePlainText at the specified version. No quoted text is stored.
+	Selection *ReplyQuote `json:"selection,omitempty"`
 }
 
 // DuplicateAgentRequest defines model for DuplicateAgentRequest.
@@ -7971,7 +7986,10 @@ type Message struct {
 		Emoji string `json:"emoji"`
 		Own   bool   `json:"own"`
 	} `json:"reaction_summary,omitempty"`
-	ReplyToId *openapi_types.UUID `json:"reply_to_id,omitempty"`
+
+	// ReplyQuote Half-open UTF-16 range in the original messagePlainText at the specified version. No quoted text is stored.
+	ReplyQuote *ReplyQuote         `json:"reply_quote,omitempty"`
+	ReplyToId  *openapi_types.UUID `json:"reply_to_id,omitempty"`
 
 	// Request Present on messages of type request: the request as every reader sees it, without recipients or anyone's answers. Also in realtime message.* frames.
 	Request *MessageRequest `json:"request,omitempty"`
@@ -8737,6 +8755,7 @@ type PutDraftRequest struct {
 	Body            string                     `json:"body"`
 	BodyFormat      *PutDraftRequestBodyFormat `json:"body_format,omitempty"`
 	ExpectedVersion int                        `json:"expected_version"`
+	Reply           *DraftReply                `json:"reply,omitempty"`
 	ThreadRootId    *openapi_types.UUID        `json:"thread_root_id,omitempty"`
 }
 
@@ -9336,6 +9355,13 @@ type ReminderPage struct {
 	NextCursor *string `json:"next_cursor"`
 }
 
+// ReplyQuote Half-open UTF-16 range in the original messagePlainText at the specified version. No quoted text is stored.
+type ReplyQuote struct {
+	End     int `json:"end"`
+	Start   int `json:"start"`
+	Version int `json:"version"`
+}
+
 // RequestAnswer defines model for RequestAnswer.
 type RequestAnswer struct {
 	ActorId    openapi_types.UUID `json:"actor_id"`
@@ -9620,16 +9646,19 @@ type ScheduledMessage struct {
 	MentionedActorIds []openapi_types.UUID           `json:"mentioned_actor_ids"`
 
 	// MentionedDepartmentIds Mentioned departments, expanded into people only when the message is sent. Cleared after sending, like the other mentions. Absent from servers without the org_structure feature.
-	MentionedDepartmentIds *[]openapi_types.UUID  `json:"mentioned_department_ids,omitempty"`
-	MessageId              *openapi_types.UUID    `json:"message_id"`
-	ReplyToId              *openapi_types.UUID    `json:"reply_to_id"`
-	SendAt                 time.Time              `json:"send_at"`
-	SentAt                 *time.Time             `json:"sent_at,omitempty"`
-	Silent                 bool                   `json:"silent"`
-	Status                 ScheduledMessageStatus `json:"status"`
-	ThreadRootId           *openapi_types.UUID    `json:"thread_root_id"`
-	UpdatedAt              time.Time              `json:"updated_at"`
-	Version                int                    `json:"version"`
+	MentionedDepartmentIds *[]openapi_types.UUID `json:"mentioned_department_ids,omitempty"`
+	MessageId              *openapi_types.UUID   `json:"message_id"`
+
+	// ReplyQuote Half-open UTF-16 range in the original messagePlainText at the specified version. No quoted text is stored.
+	ReplyQuote   *ReplyQuote            `json:"reply_quote,omitempty"`
+	ReplyToId    *openapi_types.UUID    `json:"reply_to_id"`
+	SendAt       time.Time              `json:"send_at"`
+	SentAt       *time.Time             `json:"sent_at,omitempty"`
+	Silent       bool                   `json:"silent"`
+	Status       ScheduledMessageStatus `json:"status"`
+	ThreadRootId *openapi_types.UUID    `json:"thread_root_id"`
+	UpdatedAt    time.Time              `json:"updated_at"`
+	Version      int                    `json:"version"`
 }
 
 // ScheduledMessageBodyFormat defines model for ScheduledMessage.BodyFormat.

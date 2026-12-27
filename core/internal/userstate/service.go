@@ -5,6 +5,8 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/comamessenger/comamessenger/core/internal/message"
+	"reflect"
 	"strings"
 	"time"
 
@@ -29,20 +31,26 @@ type ReadMarker struct {
 	LastReadAt   time.Time `json:"last_read_at"`
 }
 
+type DraftReply struct {
+	ID        string              `json:"id"`
+	Selection *message.ReplyQuote `json:"selection,omitempty"`
+}
 type Draft struct {
-	ChatID       string    `json:"chat_id"`
-	ThreadRootID *string   `json:"thread_root_id"`
-	Body         string    `json:"body"`
-	BodyFormat   string    `json:"body_format"`
-	Version      int       `json:"version"`
-	UpdatedAt    time.Time `json:"updated_at"`
+	Reply        *DraftReply `json:"reply,omitempty"`
+	ChatID       string      `json:"chat_id"`
+	ThreadRootID *string     `json:"thread_root_id"`
+	Body         string      `json:"body"`
+	BodyFormat   string      `json:"body_format"`
+	Version      int         `json:"version"`
+	UpdatedAt    time.Time   `json:"updated_at"`
 }
 
 type PutDraftInput struct {
-	ThreadRootID    *string `json:"thread_root_id"`
-	Body            string  `json:"body"`
-	BodyFormat      string  `json:"body_format"`
-	ExpectedVersion int     `json:"expected_version"`
+	Reply           *DraftReply `json:"reply,omitempty"`
+	ThreadRootID    *string     `json:"thread_root_id"`
+	Body            string      `json:"body"`
+	BodyFormat      string      `json:"body_format"`
+	ExpectedVersion int         `json:"expected_version"`
 }
 
 type ChatUnread struct {
@@ -275,9 +283,24 @@ func (s *Service) PutDraft(ctx context.Context, user identity.User, sessionID, c
 	if input.ThreadRootID != nil {
 		scopeID = *input.ThreadRootID
 	}
+	if reply := input.Reply; reply != nil {
+		if err := validateID("reply.id", reply.ID); err != nil {
+			return Draft{}, false, err
+		}
+		var allowed bool
+		err = tx.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM messages WHERE org_id=$1 AND chat_id=$2 AND id=$3 AND
+ (thread_root_id IS NOT DISTINCT FROM $4::uuid OR id=$4) AND agent_may_read($5,actor_id))`,
+			user.OrgID, chatID, reply.ID, input.ThreadRootID, user.ActorID).Scan(&allowed)
+		if err != nil {
+			return Draft{}, false, err
+		}
+		if !allowed {
+			return Draft{}, false, ErrInvalid
+		}
+	}
 	var current Draft
-	err = tx.QueryRow(ctx, `SELECT chat_id,thread_root_id,body,body_format,version,updated_at FROM drafts WHERE actor_id=$1 AND scope_id=$2 FOR UPDATE`, user.ActorID, scopeID).
-		Scan(&current.ChatID, &current.ThreadRootID, &current.Body, &current.BodyFormat, &current.Version, &current.UpdatedAt)
+	err = tx.QueryRow(ctx, `SELECT chat_id,thread_root_id,body,body_format,version,updated_at,reply FROM drafts WHERE actor_id=$1 AND scope_id=$2 FOR UPDATE`, user.ActorID, scopeID).
+		Scan(&current.ChatID, &current.ThreadRootID, &current.Body, &current.BodyFormat, &current.Version, &current.UpdatedAt, &current.Reply)
 	created := false
 	changed := false
 	var result Draft
@@ -285,21 +308,21 @@ func (s *Service) PutDraft(ctx context.Context, user identity.User, sessionID, c
 		if input.ExpectedVersion != 0 {
 			return Draft{}, false, ErrVersionConflict
 		}
-		err = tx.QueryRow(ctx, `INSERT INTO drafts (org_id,actor_id,chat_id,thread_root_id,body,body_format) VALUES ($1,$2,$3,$4,$5,$6)
-			RETURNING chat_id,thread_root_id,body,body_format,version,updated_at`, user.OrgID, user.ActorID, chatID, input.ThreadRootID, input.Body, input.BodyFormat).
-			Scan(&result.ChatID, &result.ThreadRootID, &result.Body, &result.BodyFormat, &result.Version, &result.UpdatedAt)
+		err = tx.QueryRow(ctx, `INSERT INTO drafts (org_id,actor_id,chat_id,thread_root_id,body,body_format,reply) VALUES ($1,$2,$3,$4,$5,$6,$7)
+			RETURNING chat_id,thread_root_id,body,body_format,version,updated_at,reply`, user.OrgID, user.ActorID, chatID, input.ThreadRootID, input.Body, input.BodyFormat, input.Reply).
+			Scan(&result.ChatID, &result.ThreadRootID, &result.Body, &result.BodyFormat, &result.Version, &result.UpdatedAt, &result.Reply)
 		created, changed = true, true
 	} else if err != nil {
 		return Draft{}, false, fmt.Errorf("load draft: %w", err)
-	} else if current.Body == input.Body && current.BodyFormat == input.BodyFormat {
+	} else if current.Body == input.Body && current.BodyFormat == input.BodyFormat && reflect.DeepEqual(current.Reply, input.Reply) {
 		result = current
 	} else {
 		if input.ExpectedVersion != current.Version {
 			return Draft{}, false, ErrVersionConflict
 		}
-		err = tx.QueryRow(ctx, `UPDATE drafts SET body=$3,body_format=$4,version=version+1,updated_at=now() WHERE actor_id=$1 AND scope_id=$2
-			RETURNING chat_id,thread_root_id,body,body_format,version,updated_at`, user.ActorID, scopeID, input.Body, input.BodyFormat).
-			Scan(&result.ChatID, &result.ThreadRootID, &result.Body, &result.BodyFormat, &result.Version, &result.UpdatedAt)
+		err = tx.QueryRow(ctx, `UPDATE drafts SET body=$3,body_format=$4,reply=$5,version=version+1,updated_at=now() WHERE actor_id=$1 AND scope_id=$2
+			RETURNING chat_id,thread_root_id,body,body_format,version,updated_at,reply`, user.ActorID, scopeID, input.Body, input.BodyFormat, input.Reply).
+			Scan(&result.ChatID, &result.ThreadRootID, &result.Body, &result.BodyFormat, &result.Version, &result.UpdatedAt, &result.Reply)
 		changed = true
 	}
 	if err != nil {
@@ -381,7 +404,7 @@ func (s *Service) DeleteDraft(ctx context.Context, user identity.User, sessionID
 }
 
 func (s *Service) ListDrafts(ctx context.Context, user identity.User) ([]Draft, error) {
-	rows, err := s.pool.Query(ctx, `SELECT d.chat_id,d.thread_root_id,d.body,d.body_format,d.version,d.updated_at FROM drafts d
+	rows, err := s.pool.Query(ctx, `SELECT d.chat_id,d.thread_root_id,d.body,d.body_format,d.version,d.updated_at,d.reply FROM drafts d
 		JOIN chats c ON c.org_id=d.org_id AND c.id=d.chat_id AND c.archived_at IS NULL
 		JOIN chat_members cm ON cm.org_id=d.org_id AND cm.chat_id=d.chat_id AND cm.actor_id=d.actor_id
 		WHERE d.org_id=$1 AND d.actor_id=$2 ORDER BY d.updated_at DESC`, user.OrgID, user.ActorID)
@@ -392,7 +415,7 @@ func (s *Service) ListDrafts(ctx context.Context, user identity.User) ([]Draft, 
 	result := make([]Draft, 0)
 	for rows.Next() {
 		var item Draft
-		if err := rows.Scan(&item.ChatID, &item.ThreadRootID, &item.Body, &item.BodyFormat, &item.Version, &item.UpdatedAt); err != nil {
+		if err := rows.Scan(&item.ChatID, &item.ThreadRootID, &item.Body, &item.BodyFormat, &item.Version, &item.UpdatedAt, &item.Reply); err != nil {
 			return nil, fmt.Errorf("scan draft: %w", err)
 		}
 		result = append(result, item)

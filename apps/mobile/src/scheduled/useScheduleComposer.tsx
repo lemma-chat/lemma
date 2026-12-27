@@ -20,6 +20,7 @@ export type ComposerDraft = {
   /** Encoded body with structured mentions. */
   body: string;
   replyToID?: string;
+  replyQuote?: CreateScheduledMessageRequest["reply_quote"];
   fileIDs: string[];
   /** Files still uploading: nothing can be sent or scheduled yet. */
   uploading: boolean;
@@ -107,7 +108,7 @@ export function useScheduleComposer({
         body,
         body_format: "markdown",
         send_at: at.toISOString(),
-        ...(current.replyToID ? { reply_to_id: current.replyToID } : {}),
+        ...(current.replyToID ? { reply_to_id: current.replyToID, reply_quote: current.replyQuote } : {}),
         ...(threadRootID ? { thread_root_id: threadRootID } : {}),
         ...(current.fileIDs.length ? { file_ids: current.fileIDs } : {}),
         // @here means who is online when it is sent; that is unknown now.

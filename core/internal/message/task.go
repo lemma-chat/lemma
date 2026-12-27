@@ -178,7 +178,7 @@ func (s *Service) loadMessages(ctx context.Context, tx pgx.Tx, user identity.Use
 		return []Message{}, nil
 	}
 	rows, err := tx.Query(ctx, `
-		SELECT id, chat_id, actor_id, client_msg_id, type, body, body_format, reply_to_id,
+		SELECT id, chat_id, actor_id, client_msg_id, type, body, body_format, reply_to_id, reply_quote,
 			thread_root_id, version, created_seq, created_at, edited_at, deleted_at, forwarded_from, mentioned_actor_ids, blocks
 		FROM messages WHERE org_id = $1 AND id = ANY($2::uuid[])`, user.OrgID, ids)
 	if err != nil {
@@ -299,7 +299,7 @@ func (s *Service) UpdateTask(ctx context.Context, user identity.User, messageID 
 func (s *Service) rewriteTaskBody(ctx context.Context, tx pgx.Tx, user identity.User, messageID string, change task.Change) (int64, error) {
 	var current Message
 	if err := scanMessage(tx.QueryRow(ctx, `
-		SELECT id, chat_id, actor_id, client_msg_id, type, body, body_format, reply_to_id,
+		SELECT id, chat_id, actor_id, client_msg_id, type, body, body_format, reply_to_id, reply_quote,
 			thread_root_id, version, created_seq, created_at, edited_at, deleted_at, forwarded_from, mentioned_actor_ids, blocks
 		FROM messages WHERE org_id = $1 AND id = $2`, user.OrgID, messageID), &current); err != nil {
 		return 0, fmt.Errorf("read task message: %w", err)
@@ -324,7 +324,7 @@ func (s *Service) rewriteTaskBody(ctx context.Context, tx pgx.Tx, user identity.
 	if err := scanMessage(tx.QueryRow(ctx, `
 		UPDATE messages SET body = $3, body_format = 'markdown', version = version + 1, edited_at = now()
 		WHERE org_id = $1 AND id = $2
-		RETURNING id, chat_id, actor_id, client_msg_id, type, body, body_format, reply_to_id,
+		RETURNING id, chat_id, actor_id, client_msg_id, type, body, body_format, reply_to_id, reply_quote,
 			thread_root_id, version, created_seq, created_at, edited_at, deleted_at, forwarded_from, mentioned_actor_ids, blocks`,
 		user.OrgID, messageID, body), &result); err != nil {
 		return 0, fmt.Errorf("rewrite task body: %w", err)

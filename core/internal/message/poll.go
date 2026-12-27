@@ -225,7 +225,7 @@ func (s *Service) UpdatePoll(ctx context.Context, user identity.User, messageID 
 func (s *Service) rewritePollBody(ctx context.Context, tx pgx.Tx, user identity.User, messageID, body string) (int64, error) {
 	var current Message
 	if err := scanMessage(tx.QueryRow(ctx, `
-		SELECT id, chat_id, actor_id, client_msg_id, type, body, body_format, reply_to_id,
+		SELECT id, chat_id, actor_id, client_msg_id, type, body, body_format, reply_to_id, reply_quote,
 			thread_root_id, version, created_seq, created_at, edited_at, deleted_at, forwarded_from, mentioned_actor_ids, blocks
 		FROM messages WHERE org_id = $1 AND id = $2`, user.OrgID, messageID), &current); err != nil {
 		return 0, fmt.Errorf("read poll message: %w", err)
@@ -249,7 +249,7 @@ func (s *Service) rewritePollBody(ctx context.Context, tx pgx.Tx, user identity.
 	if err := scanMessage(tx.QueryRow(ctx, `
 		UPDATE messages SET body = $3, body_format = 'plain', version = version + 1, edited_at = now()
 		WHERE org_id = $1 AND id = $2
-		RETURNING id, chat_id, actor_id, client_msg_id, type, body, body_format, reply_to_id,
+		RETURNING id, chat_id, actor_id, client_msg_id, type, body, body_format, reply_to_id, reply_quote,
 			thread_root_id, version, created_seq, created_at, edited_at, deleted_at, forwarded_from, mentioned_actor_ids, blocks`,
 		user.OrgID, messageID, body), &result); err != nil {
 		return 0, fmt.Errorf("rewrite poll body: %w", err)

@@ -130,6 +130,13 @@ func TestMobileDeliveryFollowsTheSessionFamily(t *testing.T) {
 		t.Fatal(err)
 	}
 
+	testRelay := &recordingRelay{}
+	if _, err := service.testMobile(ctx, recipient, familyID, testRelay); !errors.Is(err, ErrInvalid) {
+		t.Fatalf("revoked session: %v", err)
+	}
+	if result, err := service.testMobile(ctx, recipient, rotatedID, testRelay); err != nil || result.Sent != 1 || len(testRelay.messages) != 1 || openPayload(t, key, testRelay.messages[0].Ciphertext).Kind != "test" {
+		t.Fatalf("phone test = %+v %v", result, err)
+	}
 	relay := &recordingRelay{}
 	worker := NewWorker(slog.New(slog.NewTextHandler(io.Discard, nil)), pool, cfg, nil).WithRelay(relay)
 	voiceMs := 0
@@ -174,7 +181,7 @@ func TestMobileDeliveryFollowsTheSessionFamily(t *testing.T) {
 		t.Fatalf("relay message leaks or misses data: %+v", message)
 	}
 	payload := openPayload(t, key, message.Ciphertext)
-	if payload.Title != "Anna · Design" || payload.Body != "New message" || payload.URL != "/chat/"+chatID || payload.Badge != 1 {
+	if payload.Title != "Group · Design" || payload.Body != "Anna: New message" || !strings.HasPrefix(payload.URL, "/chat/"+chatID+"?message=") || payload.Badge != 1 {
 		t.Fatalf("payload without preview = %+v", payload)
 	}
 
@@ -182,20 +189,20 @@ func TestMobileDeliveryFollowsTheSessionFamily(t *testing.T) {
 		t.Fatal(err)
 	}
 	send(t, "Visible text")
-	if got := openPayload(t, key, relay.messages[1].Ciphertext); got.Body != "Visible text" || got.Badge != 2 {
+	if got := openPayload(t, key, relay.messages[1].Ciphertext); got.Body != "Anna: Visible text" || got.Badge != 2 {
 		t.Fatalf("payload with preview = %+v", got)
 	}
 	// A voice message is named with its length, never anything more.
 	voiceMs = 14_200
 	send(t, "")
-	if got := openPayload(t, key, relay.messages[2].Ciphertext); got.Body != "Voice message · 0:14" {
+	if got := openPayload(t, key, relay.messages[2].Ciphertext); got.Body != "Anna: Voice message · 0:14" {
 		t.Fatalf("voice payload with preview = %+v", got)
 	}
 	if _, err := pool.Exec(ctx, `UPDATE users SET preferences='{"locale":"en","push_preview":false}' WHERE actor_id=$1`, recipientID); err != nil {
 		t.Fatal(err)
 	}
 	send(t, "")
-	if got := openPayload(t, key, relay.messages[3].Ciphertext); got.Body != "New message" {
+	if got := openPayload(t, key, relay.messages[3].Ciphertext); got.Body != "Anna: New message" {
 		t.Fatalf("voice payload without preview = %+v", got)
 	}
 	voiceMs = 0

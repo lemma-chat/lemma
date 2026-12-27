@@ -25,7 +25,8 @@ Notifications.setNotificationHandler({
     const reminder =
       notification.request.content.categoryIdentifier === reminderCategory;
     return {
-      shouldShowBanner: reminder,
+      shouldShowBanner:
+        reminder || notification.request.content.data?.kind === "test",
       shouldShowList: true,
       shouldPlaySound: reminder,
       shouldSetBadge: true,

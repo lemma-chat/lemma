@@ -430,6 +430,7 @@ export function scheduleRequestSignature(request: {
   send_at: string;
   file_ids?: readonly string[];
   reply_to_id?: string;
+  reply_quote?: import("./chats").QuoteRange;
   thread_root_id?: string;
   silent?: boolean;
 }): string {
@@ -438,6 +439,7 @@ export function scheduleRequestSignature(request: {
     request.send_at,
     [...(request.file_ids ?? [])].sort(),
     request.reply_to_id ?? null,
+    request.reply_quote ?? null,
     request.thread_root_id ?? null,
     Boolean(request.silent),
   ]);

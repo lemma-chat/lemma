@@ -2,6 +2,7 @@ import {
   draftChanges,
   mirrorDraft,
   type Draft,
+  type DraftReply,
   type MessengerAPI,
 } from "@comamessenger/core";
 
@@ -18,6 +19,7 @@ export function subscribeDrafts(listener: () => void) {
 }
 
 const draftPrefix = "coma-draft:";
+const replyPrefix = "coma-draft-reply:";
 const dirtyPrefix = "coma-draft-dirty:";
 const versionPrefix = "coma-draft-version:";
 
@@ -36,6 +38,7 @@ export function claimDrafts(owner: string | null) {
     owner === null
       ? null
       : [
+          `${replyPrefix}${owner}:`,
           `${dirtyPrefix}${owner}:`,
           `${draftPrefix}${owner}:`,
           `${versionPrefix}${owner}:`,
@@ -45,7 +48,8 @@ export function claimDrafts(owner: string | null) {
     const key = localStorage.key(index);
     if (
       key &&
-      (key.startsWith(dirtyPrefix) ||
+      (key.startsWith(replyPrefix) ||
+        key.startsWith(dirtyPrefix) ||
         key.startsWith(draftPrefix) ||
         key.startsWith(versionPrefix))
     )
@@ -60,14 +64,39 @@ export function getLocalDraft(chatID: string, threadID: string | null) {
   return localStorage.getItem(draftKey(chatID, threadID)) ?? "";
 }
 
+export function getDraftReply(
+  chatID: string,
+  threadID: string | null,
+): DraftReply | undefined {
+  const key = draftKey(chatID, threadID);
+  const raw = localStorage.getItem(key.replace(draftPrefix, replyPrefix));
+  if (!raw || !localStorage.getItem(key)) return;
+  try {
+    return JSON.parse(raw) as DraftReply;
+  } catch {
+    return;
+  }
+}
+function storeReply(key: string, reply?: DraftReply) {
+  const name = key.replace(draftPrefix, replyPrefix);
+  if (reply)
+    localStorage.setItem(
+      name,
+      JSON.stringify({ id: reply.id, selection: reply.selection }),
+    );
+  else localStorage.removeItem(name);
+}
+
 export function setLocalDraft(
   chatID: string,
   threadID: string | null,
   body: string,
+  reply?: DraftReply,
 ) {
   changes.touch(chatID, threadID);
   const key = draftKey(chatID, threadID);
   localStorage.setItem(key.replace(draftPrefix, dirtyPrefix), "1");
+  storeReply(key, body ? reply : undefined);
   if (body) localStorage.setItem(key, body);
   else localStorage.removeItem(key);
 }
@@ -99,6 +128,7 @@ export function hydrateDrafts(drafts: Draft[], unchanged = changes.snapshot()) {
     )
       continue;
     localStorage.removeItem(key);
+    storeReply(key);
     localStorage.removeItem(version);
   }
   for (const draft of drafts) {
@@ -110,6 +140,7 @@ export function hydrateDrafts(drafts: Draft[], unchanged = changes.snapshot()) {
       Number(localStorage.getItem(version)) > draft.version
     )
       continue;
+    storeReply(key, draft.reply);
     localStorage.setItem(key, draft.body);
     localStorage.setItem(version, String(draft.version));
   }
@@ -129,6 +160,7 @@ export function syncDraft(
     chatID,
     threadID,
     async () => ({
+      reply: getDraftReply(chatID, threadID),
       body: localStorage.getItem(key) ?? "",
       version: Number(localStorage.getItem(version)),
       dirty: Number(localStorage.getItem(dirty)) === 1 ? 1 : 0,
@@ -142,7 +174,11 @@ export function syncDraft(
       changes.touch(chatID, threadID);
       if (next) localStorage.setItem(version, String(next));
       else localStorage.removeItem(version);
-      if ((localStorage.getItem(key) ?? "") === sent.body) {
+      if (
+        (localStorage.getItem(key) ?? "") === sent.body &&
+        JSON.stringify(sent.reply) ===
+          JSON.stringify(getDraftReply(chatID, threadID))
+      ) {
         if (conflict) localStorage.setItem(dirty, "2");
         else localStorage.removeItem(dirty);
       }

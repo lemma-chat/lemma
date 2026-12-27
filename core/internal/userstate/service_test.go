@@ -112,12 +112,12 @@ func TestUserStateIntegration(t *testing.T) {
 	if _, _, err := service.PutDraft(ctx, member, sourceSession, chatID, PutDraftInput{Body: "stale", BodyFormat: "plain", ExpectedVersion: 0}); !errors.Is(err, ErrVersionConflict) {
 		t.Fatalf("stale draft error = %v", err)
 	}
-	draft, created, err = service.PutDraft(ctx, member, sourceSession, chatID, PutDraftInput{Body: "updated", BodyFormat: "markdown", ExpectedVersion: 1})
+	draft, created, err = service.PutDraft(ctx, member, sourceSession, chatID, PutDraftInput{Body: "updated", BodyFormat: "markdown", ExpectedVersion: 1, Reply: &DraftReply{ID: root.ID, Selection: &message.ReplyQuote{Start: 0, End: 2, Version: 1}}})
 	if err != nil || created || draft.Version != 2 {
 		t.Fatalf("PutDraft update = %+v %v %v", draft, created, err)
 	}
 	drafts, err := service.ListDrafts(ctx, member)
-	if err != nil || len(drafts) != 1 || drafts[0].Version != 2 {
+	if err != nil || len(drafts) != 1 || drafts[0].Version != 2 || drafts[0].Reply == nil || drafts[0].Reply.ID != root.ID || drafts[0].Reply.Selection == nil || drafts[0].Reply.Selection.End != 2 {
 		t.Fatalf("ListDrafts = %+v %v", drafts, err)
 	}
 	stale := 1

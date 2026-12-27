@@ -69,6 +69,7 @@ export class Outbox {
       body: input.body,
       body_format: input.body_format ?? "plain",
       reply_to_id: input.reply_to_id ?? null,
+      reply_quote: input.reply_quote,
       thread_root_id: input.thread_root_id ?? null,
       mentioned_actor_ids: input.mentioned_actor_ids ?? [],
       thread_reply_count: 0,
