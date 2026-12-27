@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { Platform, Pressable, StyleSheet, View } from "react-native";
+import { Alert, Platform, Pressable, StyleSheet, View } from "react-native";
 import { useTranslation } from "react-i18next";
 import { radius, spacing } from "@comamessenger/tokens";
 import { useTheme } from "@/lib/theme";
@@ -30,14 +30,14 @@ export function ReactionBar({
             ? theme.onOwn
             : theme.ownTrack
           : group.own
-            ? theme.primarySoft
+            ? theme.primary
             : theme.surfaceSelected;
         const color = ownColors
           ? group.own
             ? theme.own
             : theme.onOwn
           : group.own
-            ? theme.primary
+            ? theme.onPrimary
             : theme.foreground;
         return (
           <Pressable
@@ -46,7 +46,9 @@ export function ReactionBar({
             accessibilityState={{ selected: group.own }}
             accessibilityLabel={t("reactionCount", group)}
             onPress={() =>
-              void reactions.toggle(group.emoji).catch(() => undefined)
+              void reactions
+                .toggle(group.emoji)
+                .catch(() => Alert.alert(t("actionFailed")))
             }
             onLongPress={onLongPress}
             style={styles.target}

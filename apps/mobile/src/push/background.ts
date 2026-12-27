@@ -73,6 +73,7 @@ if (Platform.OS === "android")
           field(data.data, "body") ??
           "",
         data: {
+          ...(content?.kind === "test" ? { kind: "test" } : {}),
           ...(content?.url ? { url: content.url } : {}),
           ...(content?.messageID ? { message_id: content.messageID } : {}),
           ...(content?.reminderID ? { reminder_id: content.reminderID } : {}),

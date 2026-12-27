@@ -43,7 +43,7 @@ import {
   type ChatMember,
   type ComposerMenuItemID,
   type DepartmentMentionSuggestion,
-  type Message,
+  isReplyTarget, type DraftReply,
   type OrgStructure,
 } from "@comamessenger/core";
 import {
@@ -115,7 +115,7 @@ export function Composer({
   setBody(value: string): void;
   onBlur(): void;
   onSend(): void;
-  reply: Message | null;
+  reply: DraftReply | null;
   replyAuthor?: string;
   onCancelReply(): void;
   readonly: boolean;
@@ -506,11 +506,11 @@ export function Composer({
                 {t("replyingTo", { name: replyAuthor ?? t("participant") })}
               </strong>
               <span className="truncate">
-                {quotePreview(reply, {
+                {isReplyTarget(reply) ? quotePreview(reply, {
                   deleted: t("previewDeleted"),
                   attachment: t("previewAttachment"),
                   voice: t("previewVoice"),
-                })}
+                }, reply.selection, t("quoteEdited")) : t("quoteUnavailable")}
               </span>
             </span>
             <IconButton

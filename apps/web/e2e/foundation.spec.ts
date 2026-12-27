@@ -1275,10 +1275,10 @@ test("visible inactive chats produce an in-app notification", async ({
     data: { ...message, body: "Проверьте новый макет", created_seq: 4 },
   });
   const notification = page.locator(".in-app-notification");
-  await expect(notification).toContainText("Новое сообщение · Объявления");
+  await expect(notification).toContainText("Канал · Объявления");
   await expect(notification).toContainText("Проверьте новый макет");
   await notification.locator(".in-app-notification__content").click();
-  await expect(page).toHaveURL(new RegExp(`/chat/${chat.id}$`));
+  await expect(page).toHaveURL(new RegExp(`/chat/${chat.id}[?]message=00000000-0000-4000-8000-000000000050$`));
 });
 
 test("in-app notifications can be disabled without disabling push", async ({
@@ -2183,6 +2183,7 @@ test("a thread opens beside an unchanged main feed", async ({ page }) => {
   await page.getByRole("button", { name: "3 ответа" }).click();
   await expect(page.getByRole("complementary", { name: "Тред" })).toBeVisible();
   await expect(page.locator("#thread-message-message-1")).toBeVisible();
+  await expect(page.locator(".thread-panel__title")).toContainText("3 ответа");
   await expect(page.getByText("Ответ внутри треда")).toBeVisible();
   await expect(page.locator("#message-message-1")).toBeVisible();
   await expect(page.locator("#message-message-2")).toBeVisible();
@@ -3455,12 +3456,17 @@ test("history summaries render 50 rows without reading individual reactions", as
       client_msg_id: "c" + i,
       created_seq: i + 1,
       body: "Row " + i,
-      reaction_summary: i === 49 ? [{ emoji: "👍", count: 2, own: true }] : [],
+      reaction_summary: i === 49 ? [{ emoji: "👍", count: 2, own: true }, { emoji: "❤️", count: 1, own: false }] : [],
     })),
     unread: { last_read_seq: 50, unread_count: 0, mention_count: 0 },
   });
   await page.goto(`/chat/${chat.id}`);
-  await expect(page.locator(".reaction-chip--own")).toContainText("2");
+  const own = page.locator(".reaction-chip--own");
+  await expect(own).toHaveAttribute("aria-pressed", "true");
+  await expect(own).toHaveText("👍2");
+  expect(await own.evaluate((chip) =>
+    getComputedStyle(chip).backgroundColor !== getComputedStyle(chip.parentElement!.querySelector('.reaction-chip[aria-pressed="false"]')!).backgroundColor,
+  )).toBe(true);
   await page.locator(".message-scroll--ready").evaluate((el) => {
     el.scrollTop = 0;
   });
@@ -3832,4 +3838,73 @@ test("voice and message controls stay separate at 320 px with larger text", asyn
   expect(speed!.x + speed!.width).toBeLessThanOrEqual(menu!.x);
   await voice.getByRole("slider").press("ArrowRight");
   await expect(voice).toContainText("0:05 / 0:14");
+});
+
+test("partial reply keeps the chosen occurrence and sends a versioned range", async ({
+  page,
+}) => {
+  const source = { ...message, body: "До **пятницы**. До пятницы." };
+  const runtime = await mockMessenger(page, {
+    chatPatch: { kind: "group" },
+    history: [source],
+  });
+  await page.goto(`/chat/${chat.id}`);
+  const first = page.locator("article.message").first();
+  const menu = first.getByRole("button", { name: "Действия с сообщением" });
+  if (test.info().project.name === "phone") await menu.tap();
+  else {
+    await first.hover();
+    await menu.click();
+  }
+  await page.getByRole("menuitem", { name: "Цитировать", exact: true }).click();
+  const text = page.getByRole("textbox", { name: "Выделите нужный текст" });
+  await text.focus();
+  await text.press("End");
+  await text.press("ArrowLeft");
+  for (let i = 0; i < 7; i++) await text.press("Shift+ArrowLeft");
+  await page.getByRole("button", { name: "Цитировать", exact: true }).click();
+  await expect(page.locator(".composer__reply .truncate")).toHaveText(
+    "пятницы",
+  );
+  await page.getByRole("textbox", { name: "Напишите сообщение…" }).fill("Да");
+  await page.reload();
+  await expect(page.locator(".composer__reply .truncate")).toHaveText(
+    "пятницы",
+  );
+  await expect(
+    page.getByRole("textbox", { name: "Напишите сообщение…" }),
+  ).toHaveValue("Да");
+  await page.getByRole("button", { name: "Отправить", exact: true }).click();
+  await expect.poll(() => runtime.sent.length).toBe(1);
+  expect(runtime.sent[0]).toMatchObject({
+    reply_to_id: source.id,
+    reply_quote: { start: 15, end: 22, version: 1 },
+  });
+});
+
+test("inline selection resolves repeated text after markdown", async ({
+  page,
+}) => {
+  test.skip(test.info().project.name === "phone");
+  const source = { ...message, body: "До **пятницы**. До пятницы." };
+  const runtime = await mockMessenger(page, {
+    chatPatch: { kind: "group" },
+    history: [source],
+  });
+  await page.goto(`/chat/${chat.id}`);
+  const body = page.locator("article.message .message__body").first();
+  await body.evaluate((element) => {
+    const node = element.querySelector("strong")!.nextSibling!;
+    const start = node.textContent!.indexOf("пятницы");
+    window.getSelection()!.setBaseAndExtent(node, start, node, start + 7);
+    element.dispatchEvent(new MouseEvent("mouseup", { bubbles: true }));
+  });
+  await page.getByRole("button", { name: "Цитировать · пятницы" }).click();
+  await page.getByRole("textbox", { name: "Напишите сообщение…" }).fill("Да");
+  await page.getByRole("button", { name: "Отправить", exact: true }).click();
+  await expect.poll(() => runtime.sent.length).toBe(1);
+  expect(runtime.sent[0]).toMatchObject({
+    reply_to_id: source.id,
+    reply_quote: { start: 15, end: 22, version: 1 },
+  });
 });

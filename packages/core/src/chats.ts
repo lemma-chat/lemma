@@ -2,14 +2,53 @@ import { messagePlainText } from "./mentions";
 import { formatVoiceDuration, isVoiceFile } from "./voice";
 import type { Chat, Message } from "./types";
 
+export type QuoteRange = NonNullable<Message["reply_quote"]>;
+export type ReplyTarget = Message & { selection?: QuoteRange };
+
+export function isReplyTarget(
+  reply: import("./draftMirror").DraftReply | null,
+): reply is ReplyTarget {
+  return Boolean(reply && "body" in reply);
+}
+
+export function selectedQuote(
+  source: Message,
+  start: number,
+  end: number,
+): QuoteRange | undefined {
+  const text = messagePlainText(source.body);
+  if (source.deleted_at || start < 0 || end > text.length || start >= end)
+    return;
+  const raw = text.slice(start, end);
+  if (!raw.trim()) return;
+  start += raw.length - raw.trimStart().length;
+  end = start + raw.trim().length;
+  if (/[\uDC00-\uDFFF]/.test(text.charAt(start) + text.charAt(end))) return;
+  return { version: source.version, start, end };
+}
+
 /** Used both while composing a reply and when rendering the saved quote. */
 export function quotePreview(
-  message: Pick<Message, "body" | "files" | "deleted_at">,
+  message: Pick<Message, "body" | "files" | "deleted_at"> & {
+    version?: number;
+  },
   labels: Pick<ChatPreviewLabels, "deleted" | "attachment" | "voice">,
+  selection?: QuoteRange,
+  changed = labels.deleted,
 ) {
   if (message.deleted_at) return labels.deleted;
   const text = messagePlainText(message.body).trim();
-  if (text) return text.slice(0, 160);
+  if (selection) {
+    if (
+      selection.version !== message.version ||
+      selection.start < 0 ||
+      selection.end > text.length ||
+      selection.end <= selection.start
+    )
+      return changed;
+    return text.slice(selection.start, selection.end);
+  }
+  if (text) return Array.from(text).slice(0, 160).join("");
   const voice = message.files?.find(isVoiceFile)?.voice;
   if (voice) {
     const label = labels.voice ?? labels.attachment;

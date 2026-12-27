@@ -164,3 +164,11 @@ describe("notification sound policy", () => {
     ).toBe(false);
   });
 });
+
+it("only alerts the original author in a chat that allows reactions", () => {
+  const reaction = {...event, type:"reaction.added",data:{message_author_id:user.id,emoji:"👍"}};
+  expect(shouldShowInAppNotification(reaction,user,preferences,chat)).toBe(true);
+  for (const override of [{notify_level:"none" as const},{notify_level:"mentions" as const},{muted_until:"2099-12-01T00:00:00Z"}])
+    expect(shouldShowInAppNotification(reaction,user,preferences,{...chat,...override})).toBe(false);
+  expect(shouldShowInAppNotification({...reaction,data:{message_author_id:"other"}},user,preferences,chat)).toBe(false);
+});

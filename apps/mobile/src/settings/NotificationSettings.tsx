@@ -82,6 +82,17 @@ export function NotificationSettings() {
       timeStyle: "short",
     }).format(new Date(iso));
 
+  async function testPhone() {
+    setTestPending(true);
+    try {
+      const result = await api.testMobilePush();
+      Alert.alert(result.sent ? t("phoneTestSent") : t("actionFailed"));
+    } catch (cause) {
+      Alert.alert(messageOf(cause));
+    } finally {
+      setTestPending(false);
+    }
+  }
   async function sendTest() {
     setTestPending(true);
     try {
@@ -163,6 +174,17 @@ export function NotificationSettings() {
               disabled={!value.push_enabled}
               onChange={(push_preview) => set({ push_preview })}
             />
+            {phonePush === "ready" && (
+              <>
+                <Divider />
+                <ActionRow
+                  label={t("testPhone")}
+                  disabled={testPending}
+                  pending={testPending}
+                  onPress={() => void testPhone()}
+                />
+              </>
+            )}
           </SettingsGroup>
 
           <SettingsGroup

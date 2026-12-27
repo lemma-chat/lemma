@@ -1,6 +1,12 @@
 import { APIError, type MessengerAPI } from "./api";
 
-export type DraftCopy = { body: string; version: number; dirty: number };
+export type DraftReply = NonNullable<import("./types").Draft["reply"]>;
+export type DraftCopy = {
+  reply?: DraftReply;
+  body: string;
+  version: number;
+  dirty: number;
+};
 
 // Keep requests in order per account and composer. Local writes never wait for the network.
 const pending = new WeakMap<MessengerAPI, Map<string, Promise<void>>>();
@@ -34,6 +40,7 @@ export function mirrorDraft(
             sent.body,
             sent.version,
             thread ?? undefined,
+            ...(sent.reply ? ([sent.reply] as const) : []),
           );
           if (active()) await acknowledge(sent, result.version, false);
         }

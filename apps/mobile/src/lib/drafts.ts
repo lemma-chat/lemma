@@ -48,6 +48,7 @@ export async function refreshDrafts(api: MessengerAPI) {
         draft.thread_root_id ?? null,
         draft.body,
         draft.version,
+        draft.reply,
       );
   }
   draftsChanged();
@@ -57,9 +58,10 @@ export async function saveDraft(
   chat: string,
   thread: string | null,
   body: string,
+  reply?: import("@comamessenger/core").DraftReply,
 ) {
   changes.touch(chat, thread);
-  await draftStorage.edit(chat, thread, body);
+  await draftStorage.edit(chat, thread, body, reply);
   draftsChanged();
 }
 

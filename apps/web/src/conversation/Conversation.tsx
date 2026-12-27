@@ -1,4 +1,4 @@
-import { agentProgressQuery, agentProgressView } from "@comamessenger/core";
+import { isReplyTarget, agentProgressQuery, agentProgressView } from "@comamessenger/core";
 import { useMemo, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowDown, ChevronLeft, Info, Search } from "lucide-react";
@@ -8,7 +8,6 @@ import {
   chatAvatarSource,
   feedRows,
   type Chat,
-  type Message,
 } from "@comamessenger/core";
 import { hasPermission } from "../settings";
 import { EmptyState, IconButton, InlineError, PresenceDot, cx } from "../ui";
@@ -143,9 +142,8 @@ export function Conversation({
   );
   const attachments = useAttachments(api);
   useUploadActivity(coordinator, chatID, null, attachments.attachments);
-  const [reply, setReply] = useState<Message | null>(null);
   const {
-    body,
+    body, reply, setReply,
     updateText,
     clearText,
     submit,
@@ -183,6 +181,11 @@ export function Conversation({
 
   /** What the composer holds now, or null when there is nothing to send. */
   function composed(): ScheduleDraft | null {
+    if (isReplyTarget(reply) && reply.selection &&
+        (reply.deleted_at || reply.version !== reply.selection.version)) {
+      toast({ message: t("quoteReselect"), tone: "danger" });
+      return null;
+    }
     const content = body.trim();
     const uploaded = attachments.ready;
     if (
@@ -195,6 +198,7 @@ export function Conversation({
       body: content,
       body_format: "markdown",
       reply_to_id: reply?.id,
+      reply_quote: reply?.selection,
       ...messageMentionFields(content, {
         members,
         presence,
@@ -206,7 +210,6 @@ export function Conversation({
 
   function clearComposer() {
     clearText();
-    setReply(null);
     attachments.reset();
   }
 
@@ -229,7 +232,6 @@ export function Conversation({
         );
       },
       () => {
-        setReply((current) => (current === reply ? null : current));
         for (const file of attachments.ready) attachments.cancel(file.id);
       },
     );
@@ -450,7 +452,7 @@ export function Conversation({
                         chatName={title}
                         pinned={pinnedIDs.has(message.id)}
                         onOpenRequest={onOpenRequest}
-                        onReply={() => setReply(message)}
+                        onReply={(selection) => setReply({ ...message, selection })}
                         onJump={(id) => void feed.jump(id, message.id)}
                         onRetry={(id) =>
                           void outbox.retry(id).catch(() => setSendError(true))
@@ -554,7 +556,7 @@ export function Conversation({
           onSchedule={() => setScheduling(composed())}
           reply={reply}
           replyAuthor={
-            members.find((item) => item.actor_id === reply?.actor_id)
+            members.find((item) => item.actor_id === (isReplyTarget(reply) ? reply.actor_id : undefined))
               ?.display_name
           }
           onCancelReply={() => setReply(null)}

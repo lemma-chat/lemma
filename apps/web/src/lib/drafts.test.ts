@@ -92,3 +92,22 @@ it("does not resurrect a sent message when an older list finally arrives", async
   await snapshot;
   expect(getLocalDraft("room", null)).toBe("");
 });
+
+it("mirrors a reply without persisting its author's text", async () => {
+  const api = client();
+  const put = vi
+    .spyOn(api, "putDraft")
+    .mockResolvedValue({ ...remote, version: 1 });
+  const target = {
+    id: "msg",
+    body: "original private text",
+    selection: { version: 2, start: 1, end: 3 },
+  };
+  setLocalDraft("room", null, "answer", target);
+  await syncDraft(api, "room", null);
+  expect(put).toHaveBeenCalledWith("room", "answer", 0, undefined, {
+    id: "msg",
+    selection: target.selection,
+  });
+  expect(JSON.stringify(localStorage)).not.toContain(target.body);
+});

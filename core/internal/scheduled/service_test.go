@@ -374,6 +374,7 @@ func TestDeliverSendsOnceThroughTheOrdinaryPath(t *testing.T) {
 	fileID := w.file(t, w.author)
 	input := w.input("reply in thread https://plan.example.com")
 	input.ThreadRootID, input.ReplyToID = &root.ID, &root.ID
+	input.ReplyQuote = &message.ReplyQuote{Start: 1, End: 3, Version: root.Version}
 	input.MentionedActorIDs = []string{w.other.User.ActorID}
 	input.FileIDs = []string{fileID}
 	item := w.create(t, w.groupID, input)
@@ -447,10 +448,14 @@ func TestDeliverSendsOnceThroughTheOrdinaryPath(t *testing.T) {
 	}
 	var actorID, body string
 	var threadRootID, replyToID *string
+	var quote *message.ReplyQuote
 	var mentioned []string
-	if err := w.pool.QueryRow(ctx, `SELECT actor_id, body, thread_root_id, reply_to_id, mentioned_actor_ids FROM messages WHERE id=$1`, *sent.MessageID).
-		Scan(&actorID, &body, &threadRootID, &replyToID, &mentioned); err != nil {
+	if err := w.pool.QueryRow(ctx, `SELECT actor_id, body, thread_root_id, reply_to_id, mentioned_actor_ids, reply_quote FROM messages WHERE id=$1`, *sent.MessageID).
+		Scan(&actorID, &body, &threadRootID, &replyToID, &mentioned, &quote); err != nil {
 		t.Fatal(err)
+	}
+	if quote == nil || *quote != *input.ReplyQuote {
+		t.Fatalf("scheduled quote = %+v", quote)
 	}
 	if actorID != w.author.User.ActorID || body != "reply in thread https://plan.example.com" || threadRootID == nil || *threadRootID != root.ID || replyToID == nil || len(mentioned) != 1 {
 		t.Fatalf("sent message actor=%s body=%q thread=%v reply=%v mentions=%v", actorID, body, threadRootID, replyToID, mentioned)

@@ -3,7 +3,7 @@ import { Eye, Smile } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import type { ChatMember, ClientMessage, MessageReceipt, Reaction } from "@comamessenger/core";
-import { Avatar, Dialog, EmptyState, SkeletonRow, Tabs } from "../ui";
+import { Avatar, Dialog, EmptyState, InlineError, SkeletonRow, Tabs } from "../ui";
 import { formatTime } from "../lib/format";
 import { useMessenger } from "../shell/MessengerContext";
 
@@ -42,8 +42,9 @@ export function MessageDetailsDialog({
     ),
   );
   const readers = (receipts.data ?? []).filter((receipt) => receipt.actor_id !== message.actor_id);
+  const active = tab === "receipts" ? receipts : reactions;
   const others = members.filter(
-    (member) => member.actor_id !== message.actor_id && member.actor_id !== user.id,
+    (member) => member.actor_id !== message.actor_id,
   ).length;
   const unread = Math.max(0, others - readers.length);
   return (
@@ -74,7 +75,9 @@ export function MessageDetailsDialog({
         ]}
       />
       <div className="details-dialog__list" role="tabpanel">
-        {tab === "receipts" ? (
+        {active.isError ? (
+          <InlineError title={t("actionFailed")} onRetry={() => void active.refetch()} retryLabel={t("retry")} />
+        ) : tab === "receipts" ? (
           receipts.isLoading ? (
             <>
               <SkeletonRow avatar={32} />

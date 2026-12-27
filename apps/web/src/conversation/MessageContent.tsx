@@ -96,7 +96,7 @@ export function MessageContent({
                     deleted: t("previewDeleted"),
                     attachment: t("previewAttachment"),
                     voice: t("previewVoice"),
-                  })
+                  }, message.reply_quote, t("quoteEdited"))
                 : t(quoteUnavailable ? "quoteUnavailable" : "loading")}
             </span>
           </button>

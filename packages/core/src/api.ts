@@ -2232,6 +2232,7 @@ export class MessengerAPI {
     body: string,
     expectedVersion: number,
     threadRootID?: string,
+    reply?: Draft["reply"],
   ): Promise<Draft> {
     return this.request(`/api/v1/drafts/${chatID}`, {
       method: "PUT",
@@ -2240,6 +2241,7 @@ export class MessengerAPI {
         body_format: "markdown",
         expected_version: expectedVersion,
         thread_root_id: threadRootID ?? null,
+        reply,
       }),
     });
   }
@@ -2267,6 +2269,9 @@ export class MessengerAPI {
   }
   pushSubscriptions(): Promise<PushSubscriptionInfo[]> {
     return this.request("/api/v1/push/subscriptions");
+  }
+  testMobilePush(): Promise<PushTestResult> {
+    return this.request("/api/v1/push/devices/test", { method: "POST" });
   }
   testPush(): Promise<PushTestResult> {
     return this.request("/api/v1/push/test", { method: "POST" });

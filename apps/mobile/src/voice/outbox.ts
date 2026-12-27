@@ -35,6 +35,7 @@ export type VoiceOutboxItem = {
   chatID: string;
   threadRootID: string | null;
   replyToID: string | null;
+  replyQuote?: import("@comamessenger/core").QuoteRange;
   durationMs: number;
   waveform: number[];
   size: number;
@@ -117,6 +118,7 @@ export function queueVoice(
     chatID: string;
     threadRootID: string | null;
     replyToID: string | null;
+  replyQuote?: import("@comamessenger/core").QuoteRange;
   },
 ) {
   sender = deps;
@@ -131,6 +133,7 @@ export function queueVoice(
     chatID: take.chatID,
     threadRootID: take.threadRootID,
     replyToID: take.replyToID,
+    replyQuote: take.replyQuote,
     durationMs: declaredDuration(take.durationMs),
     waveform: voiceWaveform(take.levels, { decibels: true }),
     size: audioFile(id).size ?? 0,
@@ -197,6 +200,7 @@ async function send(id: string) {
         body: "",
         body_format: "plain",
         reply_to_id: item.replyToID ?? undefined,
+        reply_quote: item.replyQuote,
         thread_root_id: item.threadRootID ?? undefined,
         file_ids: [file.id],
       },

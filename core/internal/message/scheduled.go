@@ -33,7 +33,7 @@ func (s *Service) AuthorizeCreateTx(ctx context.Context, tx pgx.Tx, user identit
 	if err := s.authorizeWrite(ctx, tx, user, chatID, kind, role, input); err != nil {
 		return err
 	}
-	if err := validateReferences(ctx, tx, user.OrgID, chatID, input.ReplyToID, input.ThreadRootID); err != nil {
+	if err := validateReferences(ctx, tx, user, chatID, input.ReplyToID, input.ThreadRootID, input.ReplyQuote); err != nil {
 		return err
 	}
 	if _, err := resolveMentions(ctx, tx, user.OrgID, user.ActorID, chatID, input.MentionedActorIDs, input.MentionedDepartmentIDs); err != nil {

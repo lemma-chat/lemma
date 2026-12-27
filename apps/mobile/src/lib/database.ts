@@ -1,5 +1,6 @@
 import * as SQLite from "expo-sqlite";
 import type {
+  DraftReply,
   CheckpointStorage,
   OutboxItem,
   OutboxStorage,
@@ -33,6 +34,7 @@ const migrations = [
    );`,
   `ALTER TABLE drafts ADD COLUMN dirty INTEGER NOT NULL DEFAULT 0;
    UPDATE drafts SET dirty=1 WHERE version=0;`,
+  `ALTER TABLE drafts ADD COLUMN reply TEXT;`,
 ];
 
 async function open(): Promise<SQLite.SQLiteDatabase> {
@@ -167,26 +169,45 @@ export const outboxStorage: OutboxStorage = {
   },
 };
 
-export type LocalDraft = { body: string; version: number; dirty: number };
+export type LocalDraft = {
+  reply?: DraftReply;
+  body: string;
+  version: number;
+  dirty: number;
+};
 
 /** Unsent composer text per chat or thread; mirrors the server copy's version. */
 export const draftStorage = {
   async get(chatID: string, threadRootID: string | null): Promise<LocalDraft> {
     const row = await (
       await database
-    ).getFirstAsync<LocalDraft>(
-      "SELECT body, version, dirty FROM drafts WHERE chat_id = ? AND thread_root_id = ?",
+    ).getFirstAsync<Omit<LocalDraft, "reply"> & { reply: string | null }>(
+      "SELECT body, version, dirty, reply FROM drafts WHERE chat_id = ? AND thread_root_id = ?",
       [chatID, threadRootID ?? ""],
     );
-    return row ?? { body: "", version: 0, dirty: 0 };
+    return row
+      ? { ...row, reply: row.reply ? JSON.parse(row.reply) : undefined }
+      : { body: "", version: 0, dirty: 0 };
   },
-  async edit(chat: string, thread: string | null, body: string) {
+  async edit(
+    chat: string,
+    thread: string | null,
+    body: string,
+    reply?: DraftReply,
+  ) {
     await (
       await database
     ).runAsync(
-      `INSERT INTO drafts (chat_id, thread_root_id, body, dirty) VALUES (?, ?, ?, 1)
-       ON CONFLICT (chat_id, thread_root_id) DO UPDATE SET body=excluded.body, dirty=1`,
-      [chat, thread ?? "", body],
+      `INSERT INTO drafts (chat_id, thread_root_id, body, dirty,reply) VALUES (?, ?, ?, 1,?)
+       ON CONFLICT (chat_id, thread_root_id) DO UPDATE SET body=excluded.body, reply=excluded.reply, dirty=1`,
+      [
+        chat,
+        thread ?? "",
+        body,
+        body && reply
+          ? JSON.stringify({ id: reply.id, selection: reply.selection })
+          : null,
+      ],
     );
   },
   async hydrate(
@@ -194,14 +215,15 @@ export const draftStorage = {
     thread: string | null,
     body: string,
     version: number,
+    reply?: DraftReply,
   ) {
     await (
       await database
     ).runAsync(
-      `INSERT INTO drafts (chat_id, thread_root_id, body, version) VALUES (?, ?, ?, ?)
-       ON CONFLICT (chat_id, thread_root_id) DO UPDATE SET body=excluded.body, version=excluded.version
+      `INSERT INTO drafts (chat_id, thread_root_id, body, version, reply) VALUES (?, ?, ?, ?, ?)
+       ON CONFLICT (chat_id, thread_root_id) DO UPDATE SET body=excluded.body, reply=excluded.reply, version=excluded.version
        WHERE drafts.dirty=0 AND drafts.version<=excluded.version`,
-      [chat, thread ?? "", body, version],
+      [chat, thread ?? "", body, version, reply ? JSON.stringify(reply) : null],
     );
   },
   async acknowledge(
@@ -214,9 +236,17 @@ export const draftStorage = {
     await (
       await database
     ).runAsync(
-      `UPDATE drafts SET version=?, dirty=CASE WHEN body=? THEN ? ELSE dirty END
+      `UPDATE drafts SET version=?, dirty=CASE WHEN body=? AND reply IS ? THEN ? ELSE dirty END
        WHERE chat_id=? AND thread_root_id=? AND version=? AND dirty=1`,
-      [version, sent.body, conflict ? 2 : 0, chat, thread ?? "", sent.version],
+      [
+        version,
+        sent.body,
+        sent.reply ? JSON.stringify(sent.reply) : null,
+        conflict ? 2 : 0,
+        chat,
+        thread ?? "",
+        sent.version,
+      ],
     );
   },
   async synced() {

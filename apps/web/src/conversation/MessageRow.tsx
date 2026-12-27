@@ -1,5 +1,5 @@
 import type { AgentProgressRow } from "@comamessenger/core";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState, type SyntheticEvent } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   AlertCircle,
@@ -28,6 +28,7 @@ import {
 import { useTranslation } from "react-i18next";
 import {
   groupReactions,
+  selectedQuote, toggleOwnReaction,
   canMakeTask,
   typingScope,
   compactUUID,
@@ -46,6 +47,7 @@ import {
   type OrgStructure,
 } from "@comamessenger/core";
 import {
+  Button, Dialog,
   Avatar,
   AvatarStack,
   FloatingPopover,
@@ -97,7 +99,7 @@ export type MessageRowProps = {
   pinned?: boolean;
   /** Owner or admin of the chat: may pin and unpin (`chat.manage`). */
   canPin?: boolean;
-  onReply(): void;
+  onReply(selection?: Message["reply_quote"]): void;
   onJump(id: string): void;
   onRetry(id: string): void;
   onCancelSend?(id: string): void;
@@ -148,6 +150,23 @@ export function MessageRow({
   const [menuOpen, setMenuOpen] = useState(false);
   const [pickerOpen, setPickerOpen] = useState(false);
   const [forwarding, setForwarding] = useState(false);
+  const [quoting, setQuoting] = useState(false);
+  const [selection, setSelection] = useState<Message["reply_quote"]>();
+  function selectPassage({currentTarget}: SyntheticEvent<HTMLTextAreaElement>) {
+    setSelection(selectedQuote(message, currentTarget.selectionStart, currentTarget.selectionEnd));
+  }
+  useEffect(() => {
+    if (!selection || quoting) return;
+    const clear = () => {
+      const part = window.getSelection()?.toString().replace(/\s+/g, " ").trim();
+      if (selection.version !== message.version ||
+          part !== messagePlainText(message.body).slice(selection.start, selection.end))
+        setSelection(undefined);
+    };
+    clear();
+    document.addEventListener("selectionchange", clear);
+    return () => document.removeEventListener("selectionchange", clear);
+  }, [selection, quoting, message.version, message.body]);
   const [detailsOpen, setDetailsOpen] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [editing, setEditing] = useState(false);
@@ -214,9 +233,9 @@ export function MessageRow({
       (reaction) => reaction.emoji === emoji && reaction.own,
     );
     try {
-      if (ownReaction) await api.unreact(message.id, emoji);
-      else await api.react(message.id, emoji);
-      await queryClient.invalidateQueries({queryKey:["message-reactions", message.id]});
+      await toggleOwnReaction(api, message.id, emoji, user.id, ownReaction, () =>
+        queryClient.invalidateQueries({ queryKey: ["message-reactions", message.id] }),
+      );
     } catch {
       toast({ message: t("actionFailed"), tone: "danger" });
     }
@@ -468,7 +487,24 @@ export function MessageRow({
           />
         ) : (
           !hideBody && (
-            <div className={cx("message__body", message.deleted_at && "message__body--deleted")}>
+            <div className={cx("message__body", message.deleted_at && "message__body--deleted")}
+              onMouseUp={(event) => {
+                const selected = window.getSelection();
+                if (!persisted || chatReadonly || message.deleted_at || !selected?.rangeCount || selected.isCollapsed ||
+                    !event.currentTarget.contains(selected.getRangeAt(0).commonAncestorContainer)) return;
+                const part = selected.toString().replace(/\s+/g," ").trim();
+                const text = messagePlainText(message.body);
+                const range = selected.getRangeAt(0);
+                const before = range.cloneRange();
+                before.selectNodeContents(event.currentTarget);
+                before.setEnd(range.startContainer, range.startOffset);
+                const prefix = (before.toString() + (selected.toString().match(/^\s*/)?.[0] ?? "")).replace(/\s+/g, " ").trimStart();
+                // Markdown lists and blocks can insert line breaks absent from DOM text.
+                // Only fall back to searching when there is exactly one match.
+                const start = text.startsWith(prefix + part) ? prefix.length :
+                  text.indexOf(part) === text.lastIndexOf(part) ? text.indexOf(part) : -1;
+                setSelection(selectedQuote(message, start, start + part.length));
+              }}>
               {message.deleted_at ? (
                 <em>{t("messageDeleted")}</em>
               ) : (
@@ -476,6 +512,11 @@ export function MessageRow({
               )}
             </div>
           )
+        )}
+        {selection && !quoting && !message.deleted_at && (
+          <Button size="sm" onMouseDown={(event) => event.preventDefault()} onClick={() => { onReply(selection); setSelection(undefined); window.getSelection()?.removeAllRanges(); }}>
+            {t("quotePart")} · {messagePlainText(message.body).slice(selection.start, Math.min(selection.end,selection.start+32))}
+          </Button>
         )}
         {blocks && !editing && (
           <MessageBlocksView
@@ -635,7 +676,7 @@ export function MessageRow({
           <div role="dialog" aria-label={t("emoji")}>
             <div className="reaction-picker__quick">
               {quickReactions.map((emoji) => (
-                <button type="button" key={emoji} onClick={() => void toggleReaction(emoji)}>
+                <button type="button" key={emoji} aria-pressed={reactionGroups.some((group) => group.emoji === emoji && group.own)} onClick={() => void toggleReaction(emoji)}>
                   {emoji}
                 </button>
               ))}
@@ -654,7 +695,7 @@ export function MessageRow({
           <Menu label={t("messageActions")} className="message-menu">
             <div className="message-menu__quick">
               {quickReactions.map((emoji) => (
-                <button type="button" key={emoji} aria-label={emoji} onClick={() => void toggleReaction(emoji)}>
+                <button type="button" key={emoji} aria-pressed={reactionGroups.some((group) => group.emoji === emoji && group.own)} aria-label={emoji} onClick={() => void toggleReaction(emoji)}>
                   {emoji}
                 </button>
               ))}
@@ -673,6 +714,11 @@ export function MessageRow({
             <MenuItem icon={<CornerUpLeft />} onClick={() => { closeOverlays(); onReply(); }}>
               {t("reply")}
             </MenuItem>
+            {persisted && !hideBody && message.type === "text" && messagePlainText(message.body) && (
+              <MenuItem icon={<CornerUpLeft />} onClick={() => { closeOverlays(); setSelection(undefined); setQuoting(true); }}>
+                {t("quotePart")}
+              </MenuItem>
+            )}
             {showThreadIndicator && (
               <MenuItem icon={<MessagesSquare />} onClick={() => { closeOverlays(); onThread(); }}>
                 {t("replyInThread")}
@@ -729,9 +775,9 @@ export function MessageRow({
             <MenuItem icon={<Link2 />} onClick={() => void copy("link")}>
               {t("copyLink")}
             </MenuItem>
-            <MenuItem icon={<Copy />} onClick={() => void copy("text")}>
+            {messagePlainText(message.body).trim() && <MenuItem icon={<Copy />} onClick={() => void copy("text")}>
               {t("copyText")}
-            </MenuItem>
+            </MenuItem>}
             {own && !task && !poll && (
               <>
                 <MenuDivider />
@@ -823,6 +869,19 @@ export function MessageRow({
           chatName={chatName}
           onClose={() => setForwarding(false)}
         />
+      )}
+      {quoting && !message.deleted_at && (
+        <Dialog title={t("selectQuote")} onClose={() => { setQuoting(false); setSelection(undefined); }}
+          footer={<Button variant="primary" disabled={!selection || selection.version !== message.version} onClick={() => {
+            onReply(selection); setQuoting(false); setSelection(undefined);
+          }}>{t("quotePart")}</Button>}>
+          <textarea readOnly autoFocus rows={7} aria-label={t("selectQuote")}
+            style={{width:"100%",font:"inherit",lineHeight:1.6,background:"transparent",color:"inherit",border:0}}
+            value={messagePlainText(message.body)}
+            onSelect={selectPassage}
+            onKeyUp={selectPassage}
+            onMouseUp={selectPassage} />
+        </Dialog>
       )}
       {detailsOpen && (
         <MessageDetailsDialog message={message} members={members} onClose={() => setDetailsOpen(false)} />

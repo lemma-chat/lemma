@@ -11,6 +11,15 @@ import (
 func (h *identityHandlers) pushConfig(w standardhttp.ResponseWriter, r *standardhttp.Request) {
 	writeJSON(h.logger, w, standardhttp.StatusOK, h.push.Config())
 }
+func (h *identityHandlers) testMobilePush(w standardhttp.ResponseWriter, r *standardhttp.Request) {
+	auth := authFromContext(r.Context())
+	result, err := h.push.TestMobile(r.Context(), auth.User, auth.Identity.SessionID)
+	if err != nil {
+		h.pushError(w, r, err)
+		return
+	}
+	writeJSON(h.logger, w, standardhttp.StatusOK, result)
+}
 func (h *identityHandlers) testPush(w standardhttp.ResponseWriter, r *standardhttp.Request) {
 	result, err := h.push.Test(r.Context(), authFromContext(r.Context()).User)
 	if err != nil {

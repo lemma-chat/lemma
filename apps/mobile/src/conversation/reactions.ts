@@ -5,9 +5,9 @@ import {
 } from "@tanstack/react-query";
 import {
   groupReactions,
+  toggleOwnReaction,
   type ClientMessage,
   type MessengerAPI,
-  type Reaction,
 } from "@comamessenger/core";
 
 export const quickReactions = ["👍", "❤️", "😂", "🎉", "👀", "🙏"];
@@ -30,17 +30,12 @@ export async function toggleReaction(
   messageID: string,
   emoji: string,
   ownID: string,
+  selected?: boolean,
 ) {
   const key = reactionsKey(messageID);
-  const reactions =
-    queryClient.getQueryData<Reaction[]>(key) ??
-    (await api.reactions(messageID));
-  const own = reactions.some(
-    (reaction) => reaction.emoji === emoji && reaction.actor_id === ownID,
+  return toggleOwnReaction(api, messageID, emoji, ownID, selected, () =>
+    queryClient.invalidateQueries({ queryKey: key }),
   );
-  if (own) await api.unreact(messageID, emoji);
-  else await api.react(messageID, emoji);
-  await queryClient.invalidateQueries({ queryKey: key });
 }
 
 export function useReactions(
@@ -62,6 +57,13 @@ export function useReactions(
   });
   const groups = query.data ?? [];
   const toggle = (emoji: string) =>
-    toggleReaction(api, queryClient, message.id, emoji, ownID);
+    toggleReaction(
+      api,
+      queryClient,
+      message.id,
+      emoji,
+      ownID,
+      groups.find((g) => g.emoji === emoji)?.own,
+    );
   return { groups, toggle };
 }

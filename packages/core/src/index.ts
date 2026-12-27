@@ -3,6 +3,7 @@ export * from "./api";
 export * from "./blocks";
 export * from "./chatDirectory";
 export * from "./chats";
+export * from "./reactionToggle";
 export * from "./commands";
 export * from "./feed";
 export * from "./folders";

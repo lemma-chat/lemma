@@ -7427,6 +7427,34 @@
         }
       }
     },
+    "/api/v1/push/devices/test": {
+      "post": {
+        "operationId": "testMobilePushNotification",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Result of sending a test notification to the mobile device of the current session family.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PushTestResult"
+                }
+              }
+            }
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
     "/api/v1/push/test": {
       "post": {
         "operationId": "testPushNotification",
@@ -21373,6 +21401,9 @@
             ],
             "format": "uuid"
           },
+          "reply_quote": {
+            "$ref": "#/components/schemas/ReplyQuote"
+          },
           "thread_root_id": {
             "type": [
               "string",
@@ -21989,6 +22020,30 @@
           }
         }
       },
+      "ReplyQuote": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "Half-open UTF-16 range in the original messagePlainText at the specified version. No quoted text is stored.",
+        "required": [
+          "version",
+          "start",
+          "end"
+        ],
+        "properties": {
+          "version": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "start": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "end": {
+            "type": "integer",
+            "minimum": 1
+          }
+        }
+      },
       "CreateMessageRequest": {
         "type": "object",
         "additionalProperties": false,
@@ -22015,6 +22070,9 @@
           "reply_to_id": {
             "type": "string",
             "format": "uuid"
+          },
+          "reply_quote": {
+            "$ref": "#/components/schemas/ReplyQuote"
           },
           "thread_root_id": {
             "type": "string",
@@ -22748,6 +22806,22 @@
           }
         }
       },
+      "DraftReply": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "selection": {
+            "$ref": "#/components/schemas/ReplyQuote"
+          }
+        }
+      },
       "Draft": {
         "type": "object",
         "additionalProperties": false,
@@ -22759,6 +22833,9 @@
           "updated_at"
         ],
         "properties": {
+          "reply": {
+            "$ref": "#/components/schemas/DraftReply"
+          },
           "chat_id": {
             "type": "string",
             "format": "uuid"
@@ -22798,6 +22875,9 @@
           "expected_version"
         ],
         "properties": {
+          "reply": {
+            "$ref": "#/components/schemas/DraftReply"
+          },
           "thread_root_id": {
             "type": [
               "string",
@@ -22882,6 +22962,9 @@
               "null"
             ],
             "format": "uuid"
+          },
+          "reply_quote": {
+            "$ref": "#/components/schemas/ReplyQuote"
           },
           "client_msg_id": {
             "type": "string",
@@ -23027,6 +23110,9 @@
           "reply_to_id": {
             "type": "string",
             "format": "uuid"
+          },
+          "reply_quote": {
+            "$ref": "#/components/schemas/ReplyQuote"
           },
           "thread_root_id": {
             "type": "string",

@@ -41,6 +41,12 @@ type ReactionSummary struct {
 	Own   bool   `json:"own"`
 }
 
+type ReplyQuote struct {
+	Version int `json:"version"`
+	Start   int `json:"start"`
+	End     int `json:"end"`
+}
+
 type Message struct {
 	ReactionSummary   *[]ReactionSummary  `json:"reaction_summary,omitempty"`
 	ID                string              `json:"id"`
@@ -51,6 +57,7 @@ type Message struct {
 	Body              string              `json:"body"`
 	BodyFormat        string              `json:"body_format"`
 	ReplyToID         *string             `json:"reply_to_id"`
+	ReplyQuote        *ReplyQuote         `json:"reply_quote,omitempty"`
 	ThreadRootID      *string             `json:"thread_root_id"`
 	Version           int                 `json:"version"`
 	CreatedSeq        int64               `json:"created_seq"`
@@ -102,16 +109,17 @@ type ForwardAttribution struct {
 }
 
 type CreateInput struct {
-	ClientMsgID            string   `json:"client_msg_id"`
-	Body                   string   `json:"body"`
-	BodyFormat             string   `json:"body_format"`
-	ReplyToID              *string  `json:"reply_to_id"`
-	ThreadRootID           *string  `json:"thread_root_id"`
-	MentionedActorIDs      []string `json:"mentioned_actor_ids"`
-	MentionedDepartmentIDs []string `json:"mentioned_department_ids,omitempty"`
-	FileIDs                []string `json:"file_ids"`
-	RunID                  *string  `json:"run_id,omitempty"`
-	Blocks                 *Blocks  `json:"blocks,omitempty"`
+	ClientMsgID            string      `json:"client_msg_id"`
+	Body                   string      `json:"body"`
+	BodyFormat             string      `json:"body_format"`
+	ReplyToID              *string     `json:"reply_to_id"`
+	ReplyQuote             *ReplyQuote `json:"reply_quote,omitempty"`
+	ThreadRootID           *string     `json:"thread_root_id"`
+	MentionedActorIDs      []string    `json:"mentioned_actor_ids"`
+	MentionedDepartmentIDs []string    `json:"mentioned_department_ids,omitempty"`
+	FileIDs                []string    `json:"file_ids"`
+	RunID                  *string     `json:"run_id,omitempty"`
+	Blocks                 *Blocks     `json:"blocks,omitempty"`
 	// Silent notifies recipients without sound or vibration. People only.
 	Silent bool `json:"silent,omitempty"`
 	// systemBlocks allows server-managed action bindings; set only by Core.
@@ -345,7 +353,7 @@ func (s *Service) createTx(ctx context.Context, tx pgx.Tx, user identity.User, c
 	if !errors.Is(err, pgx.ErrNoRows) {
 		return Message{}, false, 0, fmt.Errorf("find idempotent message: %w", err)
 	}
-	if err := validateReferences(ctx, tx, user.OrgID, chatID, input.ReplyToID, input.ThreadRootID); err != nil {
+	if err := validateReferences(ctx, tx, user, chatID, input.ReplyToID, input.ThreadRootID, input.ReplyQuote); err != nil {
 		return Message{}, false, 0, err
 	}
 	mentions, err := resolveMentions(ctx, tx, user.OrgID, user.ActorID, chatID, input.MentionedActorIDs, input.MentionedDepartmentIDs)
@@ -403,12 +411,12 @@ func (s *Service) createTx(ctx context.Context, tx pgx.Tx, user identity.User, c
 	var result Message
 	err = scanMessage(tx.QueryRow(ctx, `
 		INSERT INTO messages
-			(id, org_id, chat_id, actor_id, client_msg_id, create_fingerprint, body, body_format, reply_to_id, thread_root_id, created_seq, mentioned_actor_ids, blocks, silent, type)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15)
-		RETURNING id, chat_id, actor_id, client_msg_id, type, body, body_format, reply_to_id,
+			(id, org_id, chat_id, actor_id, client_msg_id, create_fingerprint, body, body_format, reply_to_id, thread_root_id, created_seq, mentioned_actor_ids, blocks, silent, type, reply_quote)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16)
+		RETURNING id, chat_id, actor_id, client_msg_id, type, body, body_format, reply_to_id, reply_quote,
 			thread_root_id, version, created_seq, created_at, edited_at, deleted_at, forwarded_from, mentioned_actor_ids, blocks`,
 		messageID, user.OrgID, chatID, user.ActorID, input.ClientMsgID, fingerprint[:], input.Body, input.BodyFormat,
-		input.ReplyToID, input.ThreadRootID, seq, input.MentionedActorIDs, blocksParam(input.Blocks), input.Silent, messageType), &result)
+		input.ReplyToID, input.ThreadRootID, seq, input.MentionedActorIDs, blocksParam(input.Blocks), input.Silent, messageType, input.ReplyQuote), &result)
 	if err != nil {
 		return Message{}, false, 0, fmt.Errorf("insert message: %w", err)
 	}
@@ -563,7 +571,7 @@ func (s *Service) list(ctx context.Context, user identity.User, chatID string, o
 		return Page{}, ErrForbidden
 	}
 	rows, err := tx.Query(ctx, `
-		SELECT id, chat_id, actor_id, client_msg_id, type, body, body_format, reply_to_id,
+		SELECT id, chat_id, actor_id, client_msg_id, type, body, body_format, reply_to_id, reply_quote,
 			thread_root_id, version, created_seq, created_at, edited_at, deleted_at, forwarded_from, mentioned_actor_ids, blocks
 		FROM messages
 		WHERE org_id = $1 AND chat_id = $2
@@ -677,7 +685,7 @@ func (s *Service) Context(ctx context.Context, user identity.User, messageID str
 	} else if writeOnly {
 		return Window{}, ErrForbidden
 	}
-	rows, err := tx.Query(ctx, `SELECT id,chat_id,actor_id,client_msg_id,type,body,body_format,reply_to_id,thread_root_id,version,created_seq,created_at,edited_at,deleted_at,forwarded_from,mentioned_actor_ids,blocks FROM messages WHERE org_id=$1 AND chat_id=$2 AND ((thread_root_id IS NULL AND $3::uuid IS NULL) OR thread_root_id=$3 OR id=$4) AND agent_may_read($7,actor_id) ORDER BY abs(created_seq-$5) LIMIT $6`, user.OrgID, chatID, threadRootID, messageID, targetSeq, limit, user.ActorID)
+	rows, err := tx.Query(ctx, `SELECT id,chat_id,actor_id,client_msg_id,type,body,body_format,reply_to_id, reply_quote,thread_root_id,version,created_seq,created_at,edited_at,deleted_at,forwarded_from,mentioned_actor_ids,blocks FROM messages WHERE org_id=$1 AND chat_id=$2 AND ((thread_root_id IS NULL AND $3::uuid IS NULL) OR thread_root_id=$3 OR id=$4) AND agent_may_read($7,actor_id) ORDER BY abs(created_seq-$5) LIMIT $6`, user.OrgID, chatID, threadRootID, messageID, targetSeq, limit, user.ActorID)
 	if err != nil {
 		return Window{}, fmt.Errorf("load message context: %w", err)
 	}
@@ -801,7 +809,7 @@ func (s *Service) Update(ctx context.Context, user identity.User, messageID stri
 	err = scanMessage(tx.QueryRow(ctx, `
 		UPDATE messages SET body = $4, body_format = $5, mentioned_actor_ids = $6, version = version + 1, edited_at = now()
 		WHERE org_id = $1 AND id = $2 AND version = $3
-		RETURNING id, chat_id, actor_id, client_msg_id, type, body, body_format, reply_to_id,
+		RETURNING id, chat_id, actor_id, client_msg_id, type, body, body_format, reply_to_id, reply_quote,
 			thread_root_id, version, created_seq, created_at, edited_at, deleted_at, forwarded_from, mentioned_actor_ids, blocks`,
 		user.OrgID, messageID, input.ExpectedVersion, input.Body, input.BodyFormat, mentions), &result)
 	if errors.Is(err, pgx.ErrNoRows) {
@@ -872,7 +880,7 @@ func (s *Service) Delete(ctx context.Context, user identity.User, messageID stri
 	err = scanMessage(tx.QueryRow(ctx, `
 		UPDATE messages SET body = '', blocks = NULL, version = version + 1, deleted_at = now()
 		WHERE org_id = $1 AND id = $2
-		RETURNING id, chat_id, actor_id, client_msg_id, type, body, body_format, reply_to_id,
+		RETURNING id, chat_id, actor_id, client_msg_id, type, body, body_format, reply_to_id, reply_quote,
 			thread_root_id, version, created_seq, created_at, edited_at, deleted_at, forwarded_from, mentioned_actor_ids, blocks`, user.OrgID, messageID), &result)
 	if err != nil {
 		return Message{}, fmt.Errorf("delete message: %w", err)
@@ -1088,7 +1096,7 @@ func lockMessage(ctx context.Context, tx pgx.Tx, user identity.User, messageID s
 	var result Message
 	var kind, role string
 	err := tx.QueryRow(ctx, `
-		SELECT m.id, m.chat_id, m.actor_id, m.client_msg_id, m.type, m.body, m.body_format, m.reply_to_id,
+		SELECT m.id, m.chat_id, m.actor_id, m.client_msg_id, m.type, m.body, m.body_format, m.reply_to_id, m.reply_quote,
 			m.thread_root_id, m.version, m.created_seq, m.created_at, m.edited_at, m.deleted_at, m.forwarded_from, m.mentioned_actor_ids, m.blocks, c.kind, cm.role
 		FROM messages m
 		JOIN chats c ON c.org_id = m.org_id AND c.id = m.chat_id AND c.archived_at IS NULL
@@ -1097,7 +1105,7 @@ func lockMessage(ctx context.Context, tx pgx.Tx, user identity.User, messageID s
 		WHERE m.org_id = $1 AND m.id = $2 AND agent_may_read($3,m.actor_id) AND a.status = 'active' AND a.deleted_at IS NULL
 		FOR UPDATE OF m FOR SHARE OF c, cm, a`, user.OrgID, messageID, user.ActorID).Scan(
 		&result.ID, &result.ChatID, &result.ActorID, &result.ClientMsgID, &result.Type, &result.Body,
-		&result.BodyFormat, &result.ReplyToID, &result.ThreadRootID, &result.Version, &result.CreatedSeq,
+		&result.BodyFormat, &result.ReplyToID, &result.ReplyQuote, &result.ThreadRootID, &result.Version, &result.CreatedSeq,
 		&result.CreatedAt, &result.EditedAt, &result.DeletedAt, newJSONScanner(&result.ForwardedFrom), &result.MentionedActorIDs, newJSONScanner(&result.Blocks), &kind, &role)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return Message{}, "", "", ErrNotFound
@@ -1113,7 +1121,7 @@ func lockMessageForDelete(ctx context.Context, tx pgx.Tx, user identity.User, me
 	var kind, role string
 	var member bool
 	err := tx.QueryRow(ctx, `
-		SELECT m.id, m.chat_id, m.actor_id, m.client_msg_id, m.type, m.body, m.body_format, m.reply_to_id,
+		SELECT m.id, m.chat_id, m.actor_id, m.client_msg_id, m.type, m.body, m.body_format, m.reply_to_id, m.reply_quote,
 			m.thread_root_id, m.version, m.created_seq, m.created_at, m.edited_at, m.deleted_at, m.forwarded_from,
 			m.mentioned_actor_ids, m.blocks, c.kind, COALESCE(cm.role, ''), cm.actor_id IS NOT NULL
 		FROM messages m
@@ -1123,7 +1131,7 @@ func lockMessageForDelete(ctx context.Context, tx pgx.Tx, user identity.User, me
 		WHERE m.org_id = $1 AND m.id = $2
 		FOR UPDATE OF m FOR SHARE OF c`, user.OrgID, messageID, user.ActorID).Scan(
 		&result.ID, &result.ChatID, &result.ActorID, &result.ClientMsgID, &result.Type, &result.Body,
-		&result.BodyFormat, &result.ReplyToID, &result.ThreadRootID, &result.Version, &result.CreatedSeq,
+		&result.BodyFormat, &result.ReplyToID, &result.ReplyQuote, &result.ThreadRootID, &result.Version, &result.CreatedSeq,
 		&result.CreatedAt, &result.EditedAt, &result.DeletedAt, newJSONScanner(&result.ForwardedFrom),
 		&result.MentionedActorIDs, newJSONScanner(&result.Blocks), &kind, &role, &member)
 	if errors.Is(err, pgx.ErrNoRows) {
@@ -1140,24 +1148,24 @@ func findByClientID(ctx context.Context, tx pgx.Tx, actorID, clientMsgID string)
 	var fingerprint [32]byte
 	var fingerprintBytes []byte
 	err := tx.QueryRow(ctx, `
-		SELECT id, chat_id, actor_id, client_msg_id, type, body, body_format, reply_to_id,
+		SELECT id, chat_id, actor_id, client_msg_id, type, body, body_format, reply_to_id, reply_quote,
 			thread_root_id, version, created_seq, created_at, edited_at, deleted_at, forwarded_from, mentioned_actor_ids, blocks
 			, create_fingerprint
 		FROM messages WHERE actor_id = $1 AND client_msg_id = $2`, actorID, clientMsgID).Scan(
 		&result.ID, &result.ChatID, &result.ActorID, &result.ClientMsgID, &result.Type, &result.Body,
-		&result.BodyFormat, &result.ReplyToID, &result.ThreadRootID, &result.Version, &result.CreatedSeq,
+		&result.BodyFormat, &result.ReplyToID, &result.ReplyQuote, &result.ThreadRootID, &result.Version, &result.CreatedSeq,
 		&result.CreatedAt, &result.EditedAt, &result.DeletedAt, newJSONScanner(&result.ForwardedFrom), &result.MentionedActorIDs, newJSONScanner(&result.Blocks), &fingerprintBytes)
 	copy(fingerprint[:], fingerprintBytes)
 	return result, fingerprint, err
 }
 
-func validateReferences(ctx context.Context, tx pgx.Tx, orgID, chatID string, replyToID, threadRootID *string) error {
+func validateReferences(ctx context.Context, tx pgx.Tx, user identity.User, chatID string, replyToID, threadRootID *string, quote *ReplyQuote) error {
 	if threadRootID != nil {
 		var deletedAt *time.Time
 		err := tx.QueryRow(ctx, `
 			SELECT deleted_at FROM messages
 			WHERE org_id = $1 AND chat_id = $2 AND id = $3 AND thread_root_id IS NULL`,
-			orgID, chatID, *threadRootID).Scan(&deletedAt)
+			user.OrgID, chatID, *threadRootID).Scan(&deletedAt)
 		if errors.Is(err, pgx.ErrNoRows) || deletedAt != nil {
 			return fmt.Errorf("%w: thread root does not exist", ErrInvalid)
 		}
@@ -1166,17 +1174,25 @@ func validateReferences(ctx context.Context, tx pgx.Tx, orgID, chatID string, re
 		}
 	}
 	if replyToID == nil {
+		if quote != nil {
+			return invalid("reply_quote requires reply_to_id")
+		}
 		return nil
 	}
 	var actualRoot *string
+	var version int
+	var body string
 	var deletedAt *time.Time
-	err := tx.QueryRow(ctx, `SELECT thread_root_id, deleted_at FROM messages WHERE org_id = $1 AND chat_id = $2 AND id = $3`,
-		orgID, chatID, *replyToID).Scan(&actualRoot, &deletedAt)
+	err := tx.QueryRow(ctx, `SELECT thread_root_id, deleted_at, version, CASE WHEN $4 THEN body ELSE '' END FROM messages WHERE org_id = $1 AND chat_id = $2 AND id = $3 AND agent_may_read($5, actor_id)`,
+		user.OrgID, chatID, *replyToID, quote != nil, user.ActorID).Scan(&actualRoot, &deletedAt, &version, &body)
 	if errors.Is(err, pgx.ErrNoRows) || deletedAt != nil {
 		return fmt.Errorf("%w: reply target does not exist", ErrInvalid)
 	}
 	if err != nil {
 		return fmt.Errorf("validate reply target: %w", err)
+	}
+	if quote != nil && !quote.valid(body, version) {
+		return invalid("invalid or outdated reply_quote")
 	}
 	if threadRootID == nil && actualRoot != nil {
 		return fmt.Errorf("%w: reply target belongs to a thread", ErrInvalid)
@@ -1232,6 +1248,9 @@ func commandFingerprint(chatID string, input CreateInput) [32]byte {
 	if input.ReplyToID != nil {
 		replyTo = "+" + *input.ReplyToID
 	}
+	if q := input.ReplyQuote; q != nil {
+		replyTo += fmt.Sprintf("/%d/%d/%d", q.Version, q.Start, q.End)
+	}
 	threadRoot := "-"
 	if input.ThreadRootID != nil {
 		threadRoot = "+" + *input.ThreadRootID
@@ -1258,7 +1277,7 @@ type rowScanner interface {
 
 func scanMessage(row rowScanner, result *Message) error {
 	return row.Scan(&result.ID, &result.ChatID, &result.ActorID, &result.ClientMsgID, &result.Type,
-		&result.Body, &result.BodyFormat, &result.ReplyToID, &result.ThreadRootID, &result.Version,
+		&result.Body, &result.BodyFormat, &result.ReplyToID, &result.ReplyQuote, &result.ThreadRootID, &result.Version,
 		&result.CreatedSeq, &result.CreatedAt, &result.EditedAt, &result.DeletedAt, newJSONScanner(&result.ForwardedFrom), &result.MentionedActorIDs, newJSONScanner(&result.Blocks))
 }
 

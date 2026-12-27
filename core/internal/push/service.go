@@ -17,6 +17,7 @@ import (
 	"github.com/comamessenger/comamessenger/core/internal/identity"
 	"github.com/comamessenger/comamessenger/core/internal/lastseen"
 	"github.com/comamessenger/comamessenger/core/internal/mailtemplate"
+	"github.com/comamessenger/comamessenger/core/internal/messagetext"
 	"github.com/comamessenger/comamessenger/core/internal/scheduledreset"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -736,10 +737,11 @@ func (w *Worker) materialize(ctx context.Context) error {
 			  JOIN chat_members cm ON cm.org_id=e.org_id AND cm.chat_id=e.chat_id
 			  WHERE e.type='message.created' AND cm.actor_id<>e.actor_id AND NOT `+taskAddressee+`
 			  UNION ALL
-			  SELECT m.actor_id,'default',NULL,c.kind,'{}'::uuid[],NULL::uuid,'reaction'
+			  SELECT m.actor_id,cm.notify_level,cm.muted_until,c.kind,'{}'::uuid[],NULL::uuid,'reaction'
 			  FROM event e JOIN messages m ON m.org_id=e.org_id AND m.id=e.subject_id
 			  JOIN chats c ON c.org_id=m.org_id AND c.id=m.chat_id
-			  WHERE e.type='reaction.added' AND m.actor_id<>e.actor_id
+			  JOIN chat_members cm ON cm.org_id=m.org_id AND cm.chat_id=m.chat_id AND cm.actor_id=m.actor_id
+			  WHERE e.type='reaction.added' AND m.actor_id<>e.actor_id AND cm.notify_level NOT IN ('none','mentions') AND m.deleted_at IS NULL
 			  UNION ALL
 			  SELECT (e.data->>'actor_id')::uuid,'default',NULL,c.kind,'{}'::uuid[],NULL::uuid,
 			    CASE WHEN e.type='member.joined' THEN 'invite' ELSE 'system' END
@@ -875,7 +877,7 @@ func (w *Worker) deliver(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	rows, err := w.pool.Query(ctx, `SELECT d.org_id,d.event_seq,d.subscription_id,s.actor_id,s.endpoint,s.p256dh,s.auth,e.type,`+pushEventData+`,e.chat_id,m.thread_root_id,m.body,c.name,COALESCE(a.display_name,''),COALESCE((u.preferences->>'push_preview')::boolean,false),COALESCE(u.preferences->>'locale','ru'),(SELECT f.voice_duration_ms FROM message_files mf JOIN files f ON f.org_id=mf.org_id AND f.id=mf.file_id WHERE mf.message_id=m.id AND f.voice_duration_ms IS NOT NULL LIMIT 1),`+quietNotification+`,`+scheduledStillFailed+` AND `+reminderStillFired+` FROM notification_deliveries d JOIN web_push_subscriptions s ON s.id=d.subscription_id JOIN events e ON e.org_id=d.org_id AND e.seq=d.event_seq LEFT JOIN messages m ON m.org_id=e.org_id AND m.id=e.subject_id LEFT JOIN chats c ON c.org_id=e.org_id AND c.id=e.chat_id LEFT JOIN actors a ON a.org_id=e.org_id AND a.id=e.actor_id JOIN users u ON u.org_id=s.org_id AND u.actor_id=s.actor_id WHERE d.lease_token=$1 ORDER BY d.event_seq`, leaseToken)
+	rows, err := w.pool.Query(ctx, `SELECT d.org_id,d.event_seq,d.subscription_id,s.actor_id,s.endpoint,s.p256dh,s.auth,e.type,`+contextualEventData+`,e.chat_id,m.thread_root_id,m.body,c.name,COALESCE(a.display_name,''),COALESCE((u.preferences->>'push_preview')::boolean,false),COALESCE(u.preferences->>'locale','ru'),(SELECT f.voice_duration_ms FROM message_files mf JOIN files f ON f.org_id=mf.org_id AND f.id=mf.file_id WHERE mf.message_id=m.id AND f.voice_duration_ms IS NOT NULL LIMIT 1),`+quietNotification+`,`+scheduledStillFailed+` AND `+reminderStillFired+` FROM notification_deliveries d JOIN web_push_subscriptions s ON s.id=d.subscription_id JOIN events e ON e.org_id=d.org_id AND e.seq=d.event_seq LEFT JOIN messages m ON m.org_id=e.org_id AND m.id=e.subject_id LEFT JOIN chats c ON c.org_id=e.org_id AND c.id=e.chat_id LEFT JOIN actors a ON a.org_id=e.org_id AND a.id=e.actor_id JOIN users u ON u.org_id=s.org_id AND u.actor_id=s.actor_id WHERE d.lease_token=$1 ORDER BY d.event_seq`, leaseToken)
 	if err != nil {
 		return err
 	}
@@ -1122,6 +1124,11 @@ type notificationContent struct {
 	Kind string `json:"kind,omitempty"`
 }
 
+// Only the encrypted mobile payload and Web Push get this context. Keep relay fallbacks generic.
+const contextualEventData = "(" + pushEventData + `) || CASE WHEN e.type IN ('message.created','reaction.added')
+ THEN jsonb_build_object('source_kind',c.kind,'source_id',m.id)
+ ELSE '{}'::jsonb END`
+
 func buildNotification(eventType string, eventData []byte, author, locale string, preview bool, chatID, threadID, body, chatName *string) notificationContent {
 	if eventType == scheduledreset.EventFailed {
 		return scheduledFailureNotification(eventData, locale)
@@ -1143,7 +1150,14 @@ func buildNotification(eventType string, eventData []byte, author, locale string
 		content.Body = "New message"
 	}
 	if eventType == "message.created" && preview && body != nil {
-		content.Body = truncate(*body, 180)
+		plain := messagetext.Plain(*body)
+		if plain == "" {
+			plain = "Вложение"
+			if locale == "en" {
+				plain = "Attachment"
+			}
+		}
+		content.Body = truncate(plain, 180)
 	} else if eventType != "message.created" {
 		content.Body = categoryBody(eventType, eventData, author, locale)
 	}
@@ -1153,6 +1167,41 @@ func buildNotification(eventType string, eventData []byte, author, locale string
 		if threadID != nil {
 			content.ThreadRootID = *threadID
 			content.URL += "/thread/" + *threadID
+		}
+	}
+	if eventType == "message.created" || eventType == "reaction.added" {
+		var source struct {
+			Kind string `json:"source_kind"`
+			ID   string `json:"source_id"`
+		}
+		_ = json.Unmarshal(eventData, &source)
+		if source.ID != "" && chatID != nil && threadID == nil {
+			content.URL += "?message=" + source.ID
+		}
+		if source.Kind != "" {
+			label := func(ru, en string) string {
+				if locale == "en" {
+					return en
+				}
+				return ru
+			}
+			name := author
+			if chatName != nil && *chatName != "" {
+				name = *chatName
+			}
+			switch {
+			case threadID != nil:
+				content.Title = label("Ветка", "Thread") + " · " + name
+			case source.Kind == "direct":
+				content.Title = label("Личное", "Direct") + " · " + author
+			case source.Kind == "channel":
+				content.Title = label("Канал", "Channel") + " · " + name
+			default:
+				content.Title = label("Группа", "Group") + " · " + name
+			}
+			if eventType == "message.created" && author != "" && (source.Kind == "group" || (threadID != nil && source.Kind != "direct")) {
+				content.Body = author + ": " + content.Body
+			}
 		}
 	}
 	return content

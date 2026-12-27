@@ -51,7 +51,7 @@ import {
   grantsPermission,
   insertMention,
   messagePlainText,
-  quotePreview,
+  quotePreview, isReplyTarget,
   savedKeys,
   typingScope,
   type ActionViewer,
@@ -106,6 +106,7 @@ import { MessageMenu } from "./MessageMenu";
 import { AgentStatus, MessageBubble, MessageRow } from "./MessageRow";
 import { messageMenu, type MessageMenuAction } from "./menuItems";
 import { reactionsKey, toggleReaction } from "./reactions";
+import { QuoteSheet } from "./QuoteSheet";
 import { ThreadRoot } from "./ThreadRoot";
 import { useConversation } from "./useConversation";
 import { useUploadActivity } from "./useChatActivity";
@@ -123,10 +124,6 @@ import { useAwayNow, useWorkspacePeople } from "@/status/useAway";
 import { useOpenDirect } from "@/people/openDirect";
 import { VoiceOutboxStrip } from "@/voice/VoiceOutbox";
 import { dismissKeyboardOnDrag } from "@/lib/keyboard";
-
-type Context =
-  | { kind: "reply"; message: ClientMessage }
-  | { kind: "edit"; message: ClientMessage };
 
 const bottomTolerance = 64;
 const noticeMs = 2200;
@@ -160,6 +157,7 @@ export function ConversationView({
   const { blocked, toggle, report } = useSafetyActions();
   const queryClient = useQueryClient();
   const conversation = useConversation(chatID, threadRootID, focusMessageID);
+  const [quoteJump, setQuoteJump] = useState<string | null>(null);
   const [highlighted, setHighlighted] = useState(focusMessageID);
   const { chat, members, rows, markRead } = conversation;
   const progress = useQuery(
@@ -178,8 +176,11 @@ export function ConversationView({
     i18n.language,
   );
   useVoiceFeed(conversation.messages);
-  const [context, setContext] = useState<Context | null>(null);
+  const [editing,setEditing]=useState<ClientMessage | null>(null);
+  const context = editing ? {kind:"edit" as const,message:editing} : conversation.reply ? {kind:"reply" as const,message:conversation.reply} : null;
+  const {chooseReply}=conversation;
   const [editBody, setEditBody] = useState("");
+  const [quoting, setQuoting] = useState<ClientMessage | null>(null);
   const [menuFor, setMenuFor] = useState<ClientMessage | null>(null);
   const [forwarding, setForwarding] = useState<ClientMessage | null>(null);
   const [detailsFor, setDetailsFor] = useState<ClientMessage | null>(null);
@@ -324,8 +325,8 @@ export function ConversationView({
     [myRole, user.id, user.permissions, user.role],
   );
   const reply = useCallback(
-    (message: ClientMessage) => setContext({ kind: "reply", message }),
-    [],
+    (message: ClientMessage) => {setEditing(null);chooseReply(message)},
+    [chooseReply],
   );
   const openThread = useCallback(
     (message: ClientMessage) =>
@@ -398,6 +399,19 @@ export function ConversationView({
     [chatID, feed, goToMessage],
   );
 
+  useEffect(() => {
+    if (!quoteJump) return;
+    if (feed.some((row) => row.message.id === quoteJump)) {
+      goToMessage(quoteJump);
+      setQuoteJump(null);
+    } else if (conversation.hasOlder && !conversation.olderFailed) {
+      void conversation.loadOlder();
+    } else {
+      setNotice(t("quoteUnavailable"));
+      setQuoteJump(null);
+    }
+  }, [quoteJump, feed, goToMessage, conversation.hasOlder, conversation.olderFailed, conversation.loadOlder, t]);
+
   function jumpToBottom() {
     if (conversation.hasLater) {
       // The search window ends before the latest messages: load them first.
@@ -448,13 +462,18 @@ export function ConversationView({
   async function sendOrSave(options: { silent?: boolean } = {}) {
     if (context?.kind === "edit") {
       const message = context.message;
-      setContext(null);
+      setEditing(null);
       await conversation
         .edit(message, decodeMentions(editBody).text)
         .catch(() => Alert.alert(t("actionFailed")));
       return;
     }
     const replyTo = context?.kind === "reply" ? context.message : null;
+    if (isReplyTarget(replyTo) && replyTo.selection &&
+        (replyTo.deleted_at || replyTo.version !== replyTo.selection.version)) {
+      Alert.alert(t("quoteReselect"));
+      return;
+    }
     if (saving.current) return;
     saving.current = true;
     const taken = attachments.items;
@@ -481,7 +500,7 @@ export function ConversationView({
       }
       attachments.detach();
       draft.clear();
-      setContext((current) => (current === context ? null : current));
+
       if (options.silent) setNotice(t("scheduledSilentSent"));
     } catch {
       Alert.alert(t("queueFailed"));
@@ -502,13 +521,13 @@ export function ConversationView({
     members,
     draft: () => ({
       body: conversation.body,
+      replyQuote: context?.kind === "reply" ? context.message.selection : undefined,
       replyToID: context?.kind === "reply" ? context.message.id : undefined,
       fileIDs: attachments.ready.map((file) => file.id),
       uploading: attachments.items.some((item) => item.status === "uploading"),
     }),
     onScheduled: (text) => {
-      conversation.changeBody("");
-      setContext(null);
+      conversation.clearDraft();
       attachments.reset();
       setNotice(text);
     },
@@ -661,8 +680,10 @@ export function ConversationView({
       case "block":
       case "unblock":
         return afterSheetCloses(() => toggle(message.actor_id));
+      case "quote":
+        return afterSheetCloses(() => setQuoting(message));
       case "reply":
-        setContext({ kind: "reply", message });
+        reply(message);
         setFocusRequest((value) => value + 1);
         return;
       case "thread":
@@ -715,7 +736,7 @@ export function ConversationView({
           return;
         }
         setEditBody(message.body);
-        setContext({ kind: "edit", message });
+        setEditing(message);
         setFocusRequest((value) => value + 1);
         return;
       case "delete":
@@ -804,6 +825,8 @@ export function ConversationView({
         pollClosed: menuFor.poll ? menuFor.poll.status === "closed" : undefined,
       })
     : [];
+  if (menuFor && menuPersisted && menuFor.type === "text" && !menuFor.deleted_at && messagePlainText(menuFor.body))
+    menuSections[0]?.push("quote");
   if (menuFor && menuPersisted && menuFor.actor_id !== user.id) {
     menuSections.push([
       "report",
@@ -827,12 +850,12 @@ export function ConversationView({
     context?.kind === "reply"
       ? {
           kind: "reply",
-          author: authorName(context.message.actor_id),
-          text: quotePreview(context.message, {
+          author: isReplyTarget(context.message) ? authorName(context.message.actor_id) : t("reply"),
+          text: isReplyTarget(context.message) ? quotePreview(context.message, {
             deleted: t("previewDeleted"),
             attachment: t("previewAttachment"),
             voice: t("voiceMessage"),
-          }),
+          }, context.message.selection, t("quoteEdited")) : t("quoteUnavailable"),
         }
       : context?.kind === "edit"
         ? { kind: "edit", text: messagePlainText(context.message.body) }
@@ -1166,6 +1189,7 @@ export function ConversationView({
                           reminded={reminders.reminded.has(message.id)}
                           onNotice={setNotice}
                           highlighted={message.id === highlighted}
+                          onJump={(id) => inThread && id !== threadRootID ? setQuoteJump(id) : jumpTo(id)}
                           onReply={reply}
                           onThread={openThread}
                           onActions={setMenuFor}
@@ -1285,7 +1309,7 @@ export function ConversationView({
                   (safety.ai_allowed || member.type !== "agent"),
               )}
               context={composerContext}
-              onCancelContext={() => setContext(null)}
+              onCancelContext={() => editing ? setEditing(null) : chooseReply()}
               readonly={conversation.readonly}
               placeholder={inThread ? t("threadPlaceholder") : undefined}
               attachments={attachments.items}
@@ -1303,10 +1327,11 @@ export function ConversationView({
               voice={{
                 chatID,
                 threadRootID,
+                replyQuote: context?.kind === "reply" ? context.message.selection : undefined,
                 replyToID:
                   context?.kind === "reply" ? context.message.id : null,
                 onQueued: () => {
-                  setContext(null);
+                  chooseReply();
                   list.current?.scrollToEnd({ animated: true });
                 },
               }}
@@ -1428,9 +1453,9 @@ export function ConversationView({
           }
           sections={menuSections}
           canReact={menuPersisted && !menuFor?.deleted_at}
-          ownReactions={(menuReactions.data ?? [])
-            .filter((reaction) => reaction.actor_id === user.id)
-            .map((reaction) => reaction.emoji)}
+          ownReactions={menuReactions.data
+            ? menuReactions.data.filter((reaction) => reaction.actor_id === user.id).map((reaction) => reaction.emoji)
+            : (menuFor?.reaction_summary ?? []).filter((group) => group.own).map((group) => group.emoji)}
           onReact={(emoji) => {
             const message = menuFor;
             setMenuFor(null);
@@ -1453,6 +1478,11 @@ export function ConversationView({
             ...(menuFor?.poll ? { edit: "pollEditTitle" } : {}),
           }}
         />
+        {quoting && <QuoteSheet message={quoting} onClose={() => setQuoting(null)} onQuote={(selection) => {
+          setEditing(null);chooseReply({ ...quoting, selection });
+          setQuoting(null);
+          afterSheetCloses(() => setFocusRequest((value) => value + 1));
+        }} />}
         <ForwardSheet
           message={forwarding}
           authorName={forwarding ? authorName(forwarding.actor_id) : ""}

@@ -58,6 +58,7 @@ export type VoiceTarget = {
   threadRootID: string | null;
   /** Message the voice answers, when the composer is replying. */
   replyToID: string | null;
+  replyQuote?: import("@comamessenger/core").QuoteRange;
   /** Called once the take is queued, e.g. to drop the reply bar. */
   onQueued?(): void;
 };

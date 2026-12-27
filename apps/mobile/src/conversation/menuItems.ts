@@ -1,5 +1,5 @@
 import type { MessageMenuAction as BaseAction } from "@comamessenger/core";
-export type MessageMenuAction = BaseAction | "report" | "block" | "unblock";
+export type MessageMenuAction = BaseAction | "quote" | "report" | "block" | "unblock";
 // The menu order and rights live in @comamessenger/core, shared with the web.
 export { messageMenu, type MessageMenuFacts } from "@comamessenger/core";
 
@@ -9,6 +9,7 @@ export function mobileMessageActions(sections: MessageMenuAction[][]) {
   const available = new Set(sections.flat());
   const shortcuts: MessageMenuAction[] = [
     "reply",
+    "quote",
     available.has("copyText")
       ? "copyText"
       : available.has("unsave")

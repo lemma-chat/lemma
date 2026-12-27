@@ -1,4 +1,8 @@
-import { agentProgressQuery, agentProgressView } from "@comamessenger/core";
+import {
+  isReplyTarget,
+  agentProgressQuery,
+  agentProgressView,
+} from "@comamessenger/core";
 import { Fragment, useEffect, useMemo, useState } from "react";
 import { chatAvatarSource } from "@comamessenger/core";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -11,12 +15,7 @@ import {
 } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { useStore } from "zustand";
-import type {
-  Chat,
-  ChatMember,
-  ClientMessage,
-  Message,
-} from "@comamessenger/core";
+import type { Chat, ChatMember, ClientMessage } from "@comamessenger/core";
 import { hasPermission } from "../settings";
 import {
   Avatar,
@@ -34,6 +33,7 @@ import { noteDepartmentSend, useMentionStructure } from "../org/mentions";
 import { canManageChat, isChatAdmin, isReadOnly } from "../lib/chats";
 import { useIsMobile } from "../lib/useMediaQuery";
 import { useMessenger } from "../shell/MessengerContext";
+import { useToast } from "../shell/ToastProvider";
 import { Composer } from "../composer/Composer";
 import {
   AwayMentionNote,
@@ -67,6 +67,7 @@ export function ThreadPanel({
   variant?: "panel" | "page";
 }) {
   const { t, i18n } = useTranslation();
+  const { toast } = useToast();
   const isMobile = useIsMobile();
   const { api, user, store, coordinator, outbox, navigate } = useMessenger();
   const isPage = variant === "page";
@@ -86,6 +87,35 @@ export function ThreadPanel({
     queryKey: ["thread", rootID],
     queryFn: () => api.thread(rootID),
   });
+  const [loadingOlder, setLoadingOlder] = useState(false);
+  const [olderFailed, setOlderFailed] = useState(false);
+  const [jumpID, setJumpID] = useState<string | null>(null);
+  const rootQuery = useQuery({
+    queryKey: ["message-context", rootID],
+    queryFn: () => api.messageContext(rootID, 3),
+    enabled:
+      query.isSuccess &&
+      !storedMessages.some((item) => item.id === rootID) &&
+      !query.data.messages.some((item) => item.id === rootID),
+  });
+  async function loadEarlier() {
+    const cursor = query.data?.next_before_seq;
+    if (!cursor || loadingOlder) return;
+    setLoadingOlder(true);
+    setOlderFailed(false);
+    try {
+      const page = await api.thread(rootID, cursor);
+      queryClient.setQueryData<typeof page>(["thread", rootID], (current) =>
+        current?.next_before_seq === cursor
+          ? { ...page, messages: [...page.messages, ...current.messages] }
+          : current,
+      );
+    } catch {
+      setOlderFailed(true);
+    } finally {
+      setLoadingOlder(false);
+    }
+  }
   const followed = useQuery({
     queryKey: ["threads"],
     queryFn: () => api.threads(),
@@ -93,6 +123,8 @@ export function ThreadPanel({
   const [followOverride, setFollowOverride] = useState<boolean | null>(null);
   const {
     body,
+    reply,
+    setReply,
     updateText,
     clearText,
     submit,
@@ -103,13 +135,13 @@ export function ThreadPanel({
   const awayHints = useAwayMentionHints(body, members);
   const mentionAwayNote = useMentionAwayNote();
   const [scheduling, setScheduling] = useState<ScheduleDraft | null>(null);
-  const [reply, setReply] = useState<Message | null>(null);
 
   const following =
     followOverride ??
     Boolean(followed.data?.threads.some((item) => item.root.id === rootID));
   const messages = useMemo(() => {
     const values = [
+      ...(rootQuery.data?.messages.filter((m) => m.id === rootID) ?? []),
       ...(query.data?.messages ?? []),
       ...storedMessages.filter(
         (message) => message.id === rootID || message.thread_root_id === rootID,
@@ -118,7 +150,7 @@ export function ThreadPanel({
     return [
       ...new Map(values.map((message) => [message.id, message])).values(),
     ].sort((left, right) => left.created_seq - right.created_seq);
-  }, [query.data?.messages, rootID, storedMessages]);
+  }, [query.data?.messages, rootQuery.data, rootID, storedMessages]);
   const progress = useQuery(
     agentProgressQuery(api, user.id, chat.id, messages, members, rootID),
   );
@@ -131,6 +163,24 @@ export function ThreadPanel({
   const replies = messages.filter(
     (message) => message.thread_root_id === rootID,
   );
+  const replyCount = Math.max(root?.thread_reply_count ?? 0, replies.length);
+  useEffect(() => {
+    if (!jumpID) return;
+    const target = document.getElementById(`thread-message-${jumpID}`);
+    if (!target) {
+      if (query.data?.next_before_seq && !olderFailed && !loadingOlder)
+        void loadEarlier();
+      else if (!loadingOlder) setJumpID(null);
+      return;
+    }
+    target.scrollIntoView({ block: "center" });
+    target.classList.add("message--highlight");
+    window.setTimeout(
+      () => target.classList.remove("message--highlight"),
+      2400,
+    );
+    setJumpID(null);
+  }, [jumpID, query.data, olderFailed, loadingOlder, messages]);
   const participantCount = new Set(replies.map((message) => message.actor_id))
     .size;
   const lastReply = replies[replies.length - 1];
@@ -209,12 +259,21 @@ export function ThreadPanel({
   }
   // The thread composer takes no files, so a scheduled reply is text only.
   function composed(): ScheduleDraft | null {
+    if (
+      isReplyTarget(reply) &&
+      reply.selection &&
+      (reply.deleted_at || reply.version !== reply.selection.version)
+    ) {
+      toast({ message: t("quoteReselect"), tone: "danger" });
+      return null;
+    }
     const content = body.trim();
     if (!content) return null;
     return {
       body: content,
       body_format: "markdown",
       reply_to_id: reply?.id,
+      reply_quote: reply?.selection,
       thread_root_id: rootID,
       ...messageMentionFields(content, {
         members,
@@ -225,27 +284,21 @@ export function ThreadPanel({
   }
   function clearComposer() {
     clearText();
-    setReply(null);
   }
 
   async function send(silent = false) {
     const draft = composed();
     if (!draft) return;
-    await submit(
-      async () => {
-        const clientMsgID = crypto.randomUUID();
-        noteDepartmentSend(clientMsgID, draft.mentioned_department_ids);
-        noteAwaySend(chat.id, clientMsgID, awayHints);
-        await outbox.queue(chat.id, {
-          client_msg_id: clientMsgID,
-          ...draft,
-          ...(silent ? { silent: true } : {}),
-        });
-      },
-      () => {
-        setReply((current) => (current === reply ? null : current));
-      },
-    );
+    await submit(async () => {
+      const clientMsgID = crypto.randomUUID();
+      noteDepartmentSend(clientMsgID, draft.mentioned_department_ids);
+      noteAwaySend(chat.id, clientMsgID, awayHints);
+      await outbox.queue(chat.id, {
+        client_msg_id: clientMsgID,
+        ...draft,
+        ...(silent ? { silent: true } : {}),
+      });
+    });
   }
   const refresh = () => void query.refetch();
 
@@ -280,8 +333,9 @@ export function ThreadPanel({
           <span className="truncate">
             {isPage
               ? [
-                  t("threadReplies", { count: replies.length }),
-                  t("threadParticipants", { count: participantCount }),
+                  t("threadReplies", { count: replyCount }),
+                  !query.data?.next_before_seq &&
+                    t("threadParticipants", { count: participantCount }),
                   lastReply &&
                     t("threadLastAgo", {
                       age: formatAgePhrase(lastReply.created_at),
@@ -290,7 +344,7 @@ export function ThreadPanel({
                   .filter(Boolean)
                   .join(" · ")
               : t("threadMeta", {
-                  replies: t("threadReplies", { count: replies.length }),
+                  replies: t("threadReplies", { count: replyCount }),
                   chat: chatName,
                 })}
           </span>
@@ -366,8 +420,8 @@ export function ThreadPanel({
                   canPin={canManageChat(chat, user.role)}
                   grouped={false}
                   chatName={chatName}
-                  onReply={() => setReply(root)}
-                  onJump={() => undefined}
+                  onReply={(selection) => setReply({ ...root, selection })}
+                  onJump={(id) => navigate(`/chat/${chat.id}?message=${id}`)}
                   onRetry={(id) =>
                     void outbox.retry(id).catch(() => setSendError(true))
                   }
@@ -395,7 +449,7 @@ export function ThreadPanel({
             ) : null}
             {replies.length > 0 ? (
               <div className="thread-panel__separator">
-                <span>{t("threadReplies", { count: replies.length })}</span>
+                <span>{t("threadReplies", { count: replyCount })}</span>
                 <i aria-hidden="true" />
               </div>
             ) : (
@@ -406,6 +460,20 @@ export function ThreadPanel({
                   hint={t("threadEmptyHint")}
                 />
               )
+            )}
+            {query.data?.next_before_seq && (
+              <button
+                type="button"
+                className="ui-button ui-button--ghost"
+                disabled={loadingOlder}
+                onClick={() => void loadEarlier()}
+              >
+                {olderFailed
+                  ? t("retry")
+                  : loadingOlder
+                    ? t("loading")
+                    : t("olderReplies")}
+              </button>
             )}
             {replies.map((message, index) => {
               const previous = replies[index - 1];
@@ -430,12 +498,8 @@ export function ThreadPanel({
                     }
                     chatName={chatName}
                     compact
-                    onReply={() => setReply(message)}
-                    onJump={(id) =>
-                      document
-                        .getElementById(`thread-message-${id}`)
-                        ?.scrollIntoView({ block: "center" })
-                    }
+                    onReply={(selection) => setReply({ ...message, selection })}
+                    onJump={setJumpID}
                     onRetry={(id) =>
                       void outbox.retry(id).catch(() => setSendError(true))
                     }
@@ -500,8 +564,11 @@ export function ThreadPanel({
         onSchedule={() => setScheduling(composed())}
         reply={reply}
         replyAuthor={
-          members.find((item) => item.actor_id === reply?.actor_id)
-            ?.display_name
+          members.find(
+            (item) =>
+              item.actor_id ===
+              (isReplyTarget(reply) ? reply.actor_id : undefined),
+          )?.display_name
         }
         onCancelReply={() => setReply(null)}
         readonly={isReadOnly(chat)}

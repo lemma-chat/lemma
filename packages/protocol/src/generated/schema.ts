@@ -2290,6 +2290,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/push/devices/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["testMobilePushNotification"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/push/test": {
         parameters: {
             query?: never;
@@ -6302,6 +6318,7 @@ export interface components {
             body_format: "plain" | "markdown";
             /** Format: uuid */
             reply_to_id?: string | null;
+            reply_quote?: components["schemas"]["ReplyQuote"];
             /** Format: uuid */
             thread_root_id?: string | null;
             version: number;
@@ -6467,6 +6484,12 @@ export interface components {
             has_earlier: boolean;
             has_later: boolean;
         };
+        /** @description Half-open UTF-16 range in the original messagePlainText at the specified version. No quoted text is stored. */
+        ReplyQuote: {
+            version: number;
+            start: number;
+            end: number;
+        };
         CreateMessageRequest: {
             /** Format: uuid */
             client_msg_id: string;
@@ -6478,6 +6501,7 @@ export interface components {
             body_format: "plain" | "markdown";
             /** Format: uuid */
             reply_to_id?: string;
+            reply_quote?: components["schemas"]["ReplyQuote"];
             /** Format: uuid */
             thread_root_id?: string;
             /**
@@ -6689,7 +6713,13 @@ export interface components {
             /** Format: date-time */
             last_read_at: string;
         };
+        DraftReply: {
+            /** Format: uuid */
+            id: string;
+            selection?: components["schemas"]["ReplyQuote"];
+        };
         Draft: {
+            reply?: components["schemas"]["DraftReply"];
             /** Format: uuid */
             chat_id: string;
             /** Format: uuid */
@@ -6702,6 +6732,7 @@ export interface components {
             updated_at: string;
         };
         PutDraftRequest: {
+            reply?: components["schemas"]["DraftReply"];
             /** Format: uuid */
             thread_root_id?: string | null;
             body: string;
@@ -6725,6 +6756,7 @@ export interface components {
             thread_root_id: string | null;
             /** Format: uuid */
             reply_to_id: string | null;
+            reply_quote?: components["schemas"]["ReplyQuote"];
             /**
              * Format: uuid
              * @description The idempotency key of the scheduling request. The sent message gets its own client_msg_id, derived by the server and reserved for it.
@@ -6771,6 +6803,7 @@ export interface components {
             body_format: "plain" | "markdown";
             /** Format: uuid */
             reply_to_id?: string;
+            reply_quote?: components["schemas"]["ReplyQuote"];
             /** Format: uuid */
             thread_root_id?: string;
             mentioned_actor_ids?: string[];
@@ -12720,6 +12753,28 @@ export interface operations {
                     "application/json": components["schemas"]["PushConfig"];
                 };
             };
+        };
+    };
+    testMobilePushNotification: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Result of sending a test notification to the mobile device of the current session family. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PushTestResult"];
+                };
+            };
+            422: components["responses"]["Error"];
+            503: components["responses"]["Error"];
         };
     };
     testPushNotification: {

@@ -430,6 +430,7 @@ func (h *identityHandlers) routes(router chi.Router) {
 		if h.push != nil {
 			protected.Get("/push/config", h.pushConfig)
 			protected.Post("/push/test", h.testPush)
+			protected.Post("/push/devices/test", h.testMobilePush)
 			protected.Get("/push/subscriptions", h.listPushSubscriptions)
 			protected.Put("/push/subscriptions", h.putPushSubscription)
 			protected.Delete("/push/subscriptions/{subscriptionID}", h.deletePushSubscription)

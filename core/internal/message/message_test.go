@@ -289,6 +289,30 @@ func TestMessageCoreIntegration(t *testing.T) {
 		}
 	})
 
+	t.Run("quoted range survives history and retry", func(t *testing.T) {
+		root, _, err := service.Create(ctx, fixture.member, fixture.groupID, CreateInput{ClientMsgID: mustID(t), Body: "one **two**", BodyFormat: "markdown"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		q := ReplyQuote{Version: root.Version, Start: 4, End: 7}
+		input := CreateInput{ClientMsgID: mustID(t), Body: "yes", ReplyToID: &root.ID, ReplyQuote: &q}
+		reply, _, err := service.Create(ctx, fixture.owner, fixture.groupID, input)
+		if err != nil || reply.ReplyQuote == nil || *reply.ReplyQuote != q {
+			t.Fatalf("reply=%+v err=%v", reply, err)
+		}
+		if retry, created, err := service.Create(ctx, fixture.owner, fixture.groupID, input); err != nil || created || retry.ReplyQuote == nil || *retry.ReplyQuote != q {
+			t.Fatalf("retry=%+v err=%v", retry, err)
+		}
+		page, err := service.List(ctx, fixture.member, fixture.groupID, ListOptions{Limit: 1})
+		if err != nil || len(page.Messages) != 1 || page.Messages[0].ReplyQuote == nil || *page.Messages[0].ReplyQuote != q {
+			t.Fatalf("page=%+v err=%v", page, err)
+		}
+		input.ClientMsgID = mustID(t)
+		q.Version++
+		if _, _, err := service.Create(ctx, fixture.owner, fixture.groupID, input); !errors.Is(err, ErrInvalid) {
+			t.Fatalf("wrong version: %v", err)
+		}
+	})
 	t.Run("main feed and thread pagination are separate", func(t *testing.T) {
 		root, _, err := service.Create(ctx, fixture.member, fixture.groupID, CreateInput{
 			ClientMsgID: mustID(t), Body: "root", BodyFormat: "plain",

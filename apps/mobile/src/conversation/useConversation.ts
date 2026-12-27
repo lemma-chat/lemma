@@ -15,6 +15,8 @@ import {
   typingScope,
   updateMentionText,
   type ClientMessage,
+  type DraftReply,
+  type ReplyTarget,
   type FileMetadata,
   type Message,
   type MessagePage,
@@ -81,6 +83,16 @@ export function useConversation(
     enabled: threadRootID !== null,
   });
 
+  const rootQuery = useQuery({
+    queryKey: ["message-context", threadRootID],
+    queryFn: () => api.messageContext(threadRootID!, 3),
+    enabled: Boolean(
+      threadRootID &&
+        threadQuery.isSuccess &&
+        !stored.some((item) => item.id === threadRootID) &&
+        !threadQuery.data.messages.some((item) => item.id === threadRootID),
+    ),
+  });
   const [loading, setLoading] = useState(threadRootID === null);
   const [loadError, setLoadError] = useState(false);
   const [hasOlder, setHasOlder] = useState(false);
@@ -97,6 +109,8 @@ export function useConversation(
     if (threadRootID === null)
       return stored.filter((message) => !message.thread_root_id);
     return sortedUnique([
+      ...(rootQuery.data?.messages.filter((item) => item.id === threadRootID) ??
+        []),
       ...(threadQuery.data?.messages ?? []),
       ...stored.filter(
         (message) =>
@@ -104,7 +118,7 @@ export function useConversation(
           message.thread_root_id === threadRootID,
       ),
     ]);
-  }, [stored, threadQuery.data, threadRootID]);
+  }, [stored, rootQuery.data, threadQuery.data, threadRootID]);
   const rows = useMemo(
     () => feedRows(messages, unreadAnchor),
     [messages, unreadAnchor],
@@ -194,7 +208,9 @@ export function useConversation(
         store.getState().prependMessages(chatID, page.messages);
         setHasOlder(page.next_before_seq != null);
       } else {
-        const page = await api.thread(threadRootID, first.created_seq);
+        const cursor = threadQuery.data?.next_before_seq;
+        if (!cursor) return;
+        const page = await api.thread(threadRootID, cursor);
         queryClient.setQueryData<MessagePage>(threadKey, (current) => ({
           messages: sortedUnique([
             ...page.messages,
@@ -211,7 +227,16 @@ export function useConversation(
     }
     // threadKey is derived from threadRootID.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [api, chatID, hasOlder, messages, queryClient, store, threadRootID]);
+  }, [
+    api,
+    chatID,
+    hasOlder,
+    messages,
+    queryClient,
+    store,
+    threadRootID,
+    threadQuery.data?.next_before_seq,
+  ]);
 
   /** Marks everything shown as read; called while the reader is at the bottom. */
   const markRead = useCallback(() => {
@@ -261,6 +286,25 @@ export function useConversation(
   }, [api, chatID, messages, store, threadRootID]);
 
   // Drafts: local copy at once, server mirror after a pause in typing.
+  const [replyTarget, setReplyTarget] = useState<DraftReply | ReplyTarget>();
+  const original = messages.find((item) => item.id === replyTarget?.id);
+  const replyQuery = useQuery({
+    queryKey: ["message-context", replyTarget?.id],
+    queryFn: () => api.messageContext(replyTarget!.id, 3),
+    enabled: Boolean(replyTarget && !("body" in replyTarget) && !original),
+  });
+  const replySource =
+    original ??
+    replyQuery.data?.messages.find(
+      (item) => item.chat_id === chatID && item.id === replyTarget?.id,
+    );
+  const reply = useMemo(
+    () =>
+      replyTarget && replySource
+        ? { ...replySource, selection: replyTarget.selection }
+        : replyTarget,
+    [replyTarget, replySource],
+  );
   const [body, setBody] = useState("");
   const revision = useRef(0);
   const [draftError, setDraftError] = useState(false);
@@ -274,8 +318,10 @@ export function useConversation(
       void draftStorage
         .get(chatID, threadRootID)
         .then((draft) => {
-          if (active && ticket === read && !revision.current)
+          if (active && ticket === read && !revision.current) {
+            setReplyTarget(draft.reply);
             setBody(draft.body);
+          }
         })
         .catch(() => {
           if (active) setDraftError(true);
@@ -305,13 +351,25 @@ export function useConversation(
   useEffect(() => {
     const timer = setTimeout(flushDraft, 600);
     return () => clearTimeout(timer);
-  }, [flushDraft, body]);
+  }, [flushDraft, body, replyTarget]);
+
+  const chooseReply = useCallback(
+    (target?: ReplyTarget) => {
+      revision.current++;
+      setReplyTarget(target);
+      if (body)
+        pendingWrite.current = saveDraft(chatID, threadRootID, body, target)
+          .then(() => setDraftError(false))
+          .catch(() => setDraftError(true));
+    },
+    [chatID, threadRootID, body],
+  );
 
   const changeBody = useCallback(
     (next: string) => {
       revision.current++;
       setBody(next);
-      pendingWrite.current = saveDraft(chatID, threadRootID, next)
+      pendingWrite.current = saveDraft(chatID, threadRootID, next, replyTarget)
         .then(() => setDraftError(false))
         .catch(() => setDraftError(true));
       const now = Date.now();
@@ -323,7 +381,7 @@ export function useConversation(
         coordinator.typing(chatID, false, threadRootID);
       }
     },
-    [chatID, coordinator, threadRootID],
+    [chatID, coordinator, threadRootID, replyTarget],
   );
 
   /**
@@ -332,7 +390,7 @@ export function useConversation(
    * later: their bubble waits in the feed until the files are up.
    */
   const takeDraft = useCallback(
-    (replyTo: ClientMessage | null, options: { silent?: boolean } = {}) => {
+    (replyTo: DraftReply | null, options: { silent?: boolean } = {}) => {
       const content = body.trim();
       const submitted = revision.current;
       const mentioned = messageMentionFields(content, {
@@ -347,6 +405,7 @@ export function useConversation(
         clientMsgID,
         clear: () => {
           if (submitted === revision.current) {
+            setReplyTarget(undefined);
             changeBody("");
             flushDraft();
           }
@@ -363,6 +422,7 @@ export function useConversation(
               body: content,
               body_format: "markdown",
               reply_to_id: replyTo?.id,
+              reply_quote: replyTo?.selection,
               thread_root_id: threadRootID ?? undefined,
               ...mentioned,
               file_ids: files.length ? files.map((file) => file.id) : undefined,
@@ -491,6 +551,12 @@ export function useConversation(
     markRead,
     body,
     changeBody,
+    reply,
+    chooseReply,
+    clearDraft: () => {
+      setReplyTarget(undefined);
+      changeBody("");
+    },
     setBody,
     send,
     takeDraft,
