@@ -4,7 +4,6 @@ import * as TaskManager from "expo-task-manager";
 import { appName } from "@/lib/branding";
 import { openNotification } from "./keys";
 import { reminderCategory } from "@/reminders/actionQueue";
-import { handleReminderResponse } from "@/reminders/pushActions";
 import {
   ensureMessageChannels,
   messagesChannel,
@@ -39,7 +38,12 @@ if (Platform.OS === "android")
   TaskManager.defineTask<TaskData>(task, async ({ data, error }) => {
     if (error) return;
     // A button of a reminder push pressed with the app in the background.
+    // Loaded only here: it opens the local database, which showing a push
+    // to a closed app does not need.
     if (data && typeof data.actionIdentifier === "string") {
+      const { handleReminderResponse } = await import(
+        "@/reminders/pushActions"
+      );
       handleReminderResponse(
         data as unknown as Parameters<typeof handleReminderResponse>[0],
       );

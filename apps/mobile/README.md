@@ -33,7 +33,7 @@ A local Core is reachable at `http://localhost:8080` from the iOS Simulator and 
 The app registers its APNs/FCM token with the relay, gets an opaque handle and passes it with a locally generated AES-256 key to the instance (`PUT /api/v1/push/devices`). Instances encrypt every notification with that key; the relay only forwards ciphertext and a neutral fallback text.
 
 - iOS decrypts in the Notification Service Extension (`targets/notification-service`, added by `@bacons/apple-targets`). The key is shared through the `group.<bundle id>` keychain access group.
-- Android receives data-only messages; `src/push/background.ts` decrypts them in a background task and shows the notification.
+- Android receives data-only messages; `src/push/background.ts` decrypts them in a background task and shows the notification. `index.ts` loads it before `expo-router/entry`: when a push starts a closed app there is no screen, and modules imported only by routes never run.
 - Registration runs only when the instance reports the same relay in `GET /api/v1/push/config`; otherwise the More tab says the server does not support push for this app.
 - Push needs a physical iPhone; the iOS Simulator skips registration. An Android emulator with a Google Play system image gets a real FCM token and registers like a phone.
 
