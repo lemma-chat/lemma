@@ -118,6 +118,7 @@ export const ru = {
   pin: "Закрепить",
   forward: "Переслать",
   forwardedMessage: "Пересылаемое сообщение",
+  forwardFiles: "Вложений — {count}",
   forwardComment: "Комментарий",
   forwardCommentPlaceholder: "Добавить комментарий…",
   forwardSelected:

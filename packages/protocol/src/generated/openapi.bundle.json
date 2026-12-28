@@ -21370,6 +21370,10 @@
             "type": "string",
             "format": "uuid"
           },
+          "actor_display_name": {
+            "type": "string",
+            "description": "Sender name provided in realtime frames for notifications before the chat roster loads."
+          },
           "client_msg_id": {
             "type": "string",
             "format": "uuid"

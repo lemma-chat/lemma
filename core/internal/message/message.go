@@ -52,6 +52,7 @@ type Message struct {
 	ID                string              `json:"id"`
 	ChatID            string              `json:"chat_id"`
 	ActorID           string              `json:"actor_id"`
+	ActorDisplayName  string              `json:"actor_display_name,omitempty"` // Realtime frames can arrive before the roster.
 	ClientMsgID       string              `json:"client_msg_id"`
 	Type              string              `json:"type"`
 	Body              string              `json:"body"`
@@ -1427,7 +1428,7 @@ func attachFiles(ctx context.Context, tx pgx.Tx, orgID, messageID string, fileID
 	return nil
 }
 
-func hydrateFiles(ctx context.Context, tx pgx.Tx, orgID string, messages []Message) error {
+func loadAttachments(ctx context.Context, tx pgx.Tx, orgID string, messages []Message) error {
 	if len(messages) == 0 {
 		return nil
 	}
@@ -1466,7 +1467,16 @@ func hydrateFiles(ctx context.Context, tx pgx.Tx, orgID string, messages []Messa
 	if err := rows.Err(); err != nil {
 		return fmt.Errorf("iterate message files: %w", err)
 	}
-	rows.Close()
+	return nil
+}
+
+func hydrateFiles(ctx context.Context, tx pgx.Tx, orgID string, messages []Message) error {
+	if len(messages) == 0 {
+		return nil
+	}
+	if err := loadAttachments(ctx, tx, orgID, messages); err != nil {
+		return err
+	}
 	// Every reader that loads files also shows why an agent wrote a message,
 	// the shared part of a request and the mentioned departments.
 	if err := hydrateDepartmentMentions(ctx, tx, orgID, messages); err != nil {

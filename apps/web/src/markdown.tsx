@@ -1,3 +1,4 @@
+import { ProfileLink } from "./conversation/ProfileLink";
 import type { ReactNode } from "react";
 import { parseMarkdown, type MarkdownNode } from "@comamessenger/core";
 
@@ -10,11 +11,17 @@ function node(value: MarkdownNode, index: number): ReactNode {
         <code>{value.value}</code>
       </pre>
     );
-  if (value.type === "mention")
+  if (value.type === "mention" && value.department)
     return (
       <span className="mention" key={index}>
         @{value.label}
       </span>
+    );
+  if (value.type === "mention")
+    return (
+      <ProfileLink actorID={value.actorID} className="mention" key={index}>
+        @{value.label}
+      </ProfileLink>
     );
   if (value.type === "contextMention")
     return (
@@ -54,6 +61,12 @@ function node(value: MarkdownNode, index: number): ReactNode {
     return <s key={index}>{value.children.map(node)}</s>;
   return <code key={index}>{value.children.map(node)}</code>;
 }
-export function Markdown({ source }: { source: string }) {
-  return <>{parseMarkdown(source).map(node)}</>;
+export function Markdown({
+  source,
+  departments,
+}: {
+  source: string;
+  departments?: string[];
+}) {
+  return <>{parseMarkdown(source, departments).map(node)}</>;
 }

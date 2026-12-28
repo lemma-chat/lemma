@@ -436,7 +436,7 @@ func TestMessagePushSource(t *testing.T) {
 	}{
 		{"direct", "ru", true, nil, "Личное · Анна", "В пятницу", "/chat/chat?message=m"},
 		{"group", "ru", false, nil, "Группа · Запуск", "Анна: Новое сообщение", "/chat/chat?message=m"},
-		{"channel", "en", true, nil, "Channel · Запуск", "В пятницу", "/chat/chat?message=m"},
+		{"channel", "en", true, nil, "Channel · Запуск", "Анна: В пятницу", "/chat/chat?message=m"},
 		{"group", "en", true, &thread, "Thread · Запуск", "Анна: В пятницу", "/chat/chat/thread/root"},
 	} {
 		data := []byte(fmt.Sprintf(`{"source_kind":%q,"source_id":"m"}`, tt.kind))

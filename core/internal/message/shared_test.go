@@ -189,13 +189,18 @@ func TestSharedMediaAccess(t *testing.T) {
 	if _, err := pool.Exec(ctx, `INSERT INTO chat_members(chat_id,actor_id,org_id,role) VALUES($1,$2,$3,'member')`, fixture.groupID, agent.ActorID, agent.OrgID); err != nil {
 		t.Fatal(err)
 	}
-	post := func(user identity.User, body string, fileIDs ...string) {
+	post := func(user identity.User, body string, fileIDs ...string) string {
 		t.Helper()
-		if _, _, err := service.Create(ctx, user, fixture.groupID, CreateInput{ClientMsgID: mustID(t), Body: body, BodyFormat: "plain", FileIDs: fileIDs}); err != nil {
+		created, _, err := service.Create(ctx, user, fixture.groupID, CreateInput{ClientMsgID: mustID(t), Body: body, BodyFormat: "plain", FileIDs: fileIDs})
+		if err != nil {
 			t.Fatal(err)
 		}
+		return created.ID
 	}
-	post(fixture.owner, "people https://people.example.com", insertReadyFile(t, pool, fixture.owner, "p.png", "image/png", 0))
+	personMessage := post(fixture.owner, "people https://people.example.com", insertReadyFile(t, pool, fixture.owner, "p.png", "image/png", 0))
+	if _, _, err := service.Forward(ctx, agent, personMessage, ForwardInput{ChatID: fixture.groupID, ClientMsgID: mustID(t)}); !errors.Is(err, ErrForbidden) {
+		t.Fatalf("forward by write-only agent: %v", err)
+	}
 	post(agent, "agent https://agent.example.com", insertReadyFile(t, pool, agent, "a.png", "image/png", 0))
 
 	// A write-only agent sees its own messages only, as in Get.

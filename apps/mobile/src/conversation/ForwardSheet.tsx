@@ -178,6 +178,11 @@ export function ForwardSheet({
               voice: t("voiceMessage"),
             })}
           </Text>
+          {!message.deleted_at && message.files.length > 0 && (message.body.trim() || message.files.length > 1) && (
+            <Text tone="muted" size={13}>
+              {t("forwardFiles", { count: message.files.length })}
+            </Text>
+          )}
         </View>
       )}
       <View style={styles.fields}>

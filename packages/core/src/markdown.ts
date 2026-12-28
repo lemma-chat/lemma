@@ -8,12 +8,15 @@ export type MarkdownNode =
     }
   | { type: "codeblock"; value: string }
   | { type: "link"; href: string; children: MarkdownNode[] }
-  | { type: "mention"; actorID: string; label: string }
+  | { type: "mention"; actorID: string; label: string; department?: boolean }
   | { type: "contextMention"; value: "all" | "here" }
   | { type: "heading"; level: 1 | 2 | 3; children: MarkdownNode[] }
   | { type: "list"; ordered: boolean; items: MarkdownNode[][] }
   | { type: "break" };
-export function parseMarkdown(source: string): MarkdownNode[] {
+export function parseMarkdown(
+  source: string,
+  departments?: readonly string[],
+): MarkdownNode[] {
   const lines = source.replace(/\r\n?/g, "\n").split("\n");
   const result: MarkdownNode[] = [];
   let fence: string[] | null = null;
@@ -35,7 +38,7 @@ export function parseMarkdown(source: string): MarkdownNode[] {
       result.push({
         type: "heading",
         level: heading[1]!.length as 1 | 2 | 3,
-        children: parseInline(heading[2]!),
+        children: parseInline(heading[2]!, true, departments),
       });
       continue;
     }
@@ -43,7 +46,7 @@ export function parseMarkdown(source: string): MarkdownNode[] {
     if (listItem) {
       const ordered = Boolean(listItem[2]);
       const previous = result.at(-1);
-      const children = parseInline(listItem[3]!);
+      const children = parseInline(listItem[3]!, true, departments);
       if (previous?.type === "list" && previous.ordered === ordered)
         previous.items.push(children);
       else {
@@ -53,7 +56,7 @@ export function parseMarkdown(source: string): MarkdownNode[] {
       continue;
     }
     if (result.length) result.push({ type: "break" });
-    result.push(...parseInline(line));
+    result.push(...parseInline(line, true, departments));
   }
   if (fence) result.push({ type: "codeblock", value: fence.join("\n") });
   return result;
@@ -83,7 +86,11 @@ function autoLinks(source: string) {
   );
 }
 
-function parseInline(source: string, formatting = true): MarkdownNode[] {
+function parseInline(
+  source: string,
+  formatting: boolean,
+  departments?: readonly string[],
+): MarkdownNode[] {
   const nodes: MarkdownNode[] = [];
   const pattern =
     /(\*\*[^*]+\*\*|~~[^~]+~~|\+\+[^+]+\+\+|_[^_]+_|`[^`]+`|\[[^\]]+\]\(https?:\/\/[^\s)]+\)|@\[([^\]]+)\]\(([0-9a-f-]{36})\)|@(all|here)\b)/gi;
@@ -146,7 +153,12 @@ function parseInline(source: string, formatting = true): MarkdownNode[] {
         children: [{ type: "text", value: value.slice(1, -1) }],
       });
     else if (value.startsWith("@["))
-      nodes.push({ type: "mention", label: match[2]!, actorID: match[3]! });
+      nodes.push({
+        type: "mention",
+        label: match[2]!,
+        actorID: match[3]!,
+        ...(departments?.includes(match[3]!) ? { department: true } : {}),
+      });
     else if (/^@(all|here)$/i.test(value))
       nodes.push({
         type: "contextMention",

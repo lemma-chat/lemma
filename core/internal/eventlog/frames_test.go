@@ -83,7 +83,7 @@ func TestMessageFramesCarryTheFeedShape(t *testing.T) {
 		if err := json.Unmarshal(frame.Data, &fields); err != nil {
 			t.Fatal(err)
 		}
-		for _, key := range []string{"files", "thread_reply_count", "mentioned_actor_ids"} {
+		for _, key := range []string{"files", "thread_reply_count", "mentioned_actor_ids", "actor_display_name"} {
 			if _, ok := fields[key]; !ok {
 				t.Fatalf("frame %s lacks %q", frame.Data, key)
 			}

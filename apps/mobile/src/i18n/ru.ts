@@ -314,6 +314,7 @@ export const ru = {
   forwardMessage: "Переслать",
   forwardTitle: "Переслать сообщение",
   forwardSearch: "Найти чат",
+  forwardFiles: "Вложений — {count}",
   forwardComment: "Комментарий, необязательно",
   forwardSelected:
     "{count, plural, =0 {Выберите чаты} one {Переслать в # чат} few {Переслать в # чата} many {Переслать в # чатов} other {Переслать в # чата}}",
@@ -938,6 +939,10 @@ export const ru = {
   fromName: "Имя отправителя",
   hexColor: "HEX-значение",
   host: "Хост",
+  noticeThread: "Ветка · {chat}",
+  noticeDirect: "Личное · {chat}",
+  noticeChannel: "Канал · {chat}",
+  noticeGroup: "Группа · {chat}",
   inAppNotifications: "Уведомления внутри Lemma",
   inAppNotificationsEnabled: "Показывать уведомления в приложении",
   inAppNotificationsHint:

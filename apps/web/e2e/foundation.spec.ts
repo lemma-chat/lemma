@@ -1272,11 +1272,11 @@ test("visible inactive chats produce an in-app notification", async ({
     actor_id: lev.actor_id,
     chat_id: chat.id,
     subject_id: "00000000-0000-4000-8000-000000000050",
-    data: { ...message, body: "Проверьте новый макет", created_seq: 4 },
+    data: { ...message, actor_display_name: "Лев", body: "Проверьте новый макет", created_seq: 4 },
   });
   const notification = page.locator(".in-app-notification");
   await expect(notification).toContainText("Канал · Объявления");
-  await expect(notification).toContainText("Проверьте новый макет");
+  await expect(notification).toContainText("Лев: Проверьте новый макет");
   await notification.locator(".in-app-notification__content").click();
   await expect(page).toHaveURL(new RegExp(`/chat/${chat.id}[?]message=00000000-0000-4000-8000-000000000050$`));
 });
@@ -1739,6 +1739,33 @@ test("chat folders are persisted in preferences and become filters", async ({
   await expect(page.getByRole("button", { name: "Работа" })).toBeVisible();
   await expect(page).toHaveURL(/folder=/);
   await expect(chatRow(page, /Объявления/)).toBeVisible();
+});
+
+test("group author, avatar and personal mention open the right profiles", async ({ page }) => {
+  await mockMessenger(page, {
+    chatPatch: { kind: "group", role: "owner" },
+    history: [{
+      ...message,
+      body: `@[${lev.display_name}](${user.id}) @all @[Отдел](${chat.id})`,
+      mentioned_actor_ids: [user.id],
+      mentioned_department_ids: [chat.id],
+    }],
+  });
+  for (const [selector, actor] of [
+    [".message__meta a.message__profile", lev.actor_id],
+    [".message__gutter a.message__profile", lev.actor_id],
+    ["a.mention", user.id],
+  ] as const) {
+    await page.goto(`/chat/${chat.id}`);
+    await expect(page.locator(".message__body .mention--context")).toHaveText("@all");
+    await page.locator(selector).click();
+    await expect(page).toHaveURL(new RegExp(`/members/${actor}$`));
+    await expect(page.locator(".member-profile")).toBeVisible();
+  }
+  await page.goto(`/chat/${chat.id}`);
+  await page.locator(".conversation-head__title").click();
+  await page.locator(".chat-info__profile").filter({ hasText: lev.display_name }).click();
+  await expect(page).toHaveURL(new RegExp(`/members/${lev.actor_id}$`));
 });
 
 test("mentions and reply previews never expose actor or message IDs", async ({
@@ -3859,9 +3886,17 @@ test("partial reply keeps the chosen occurrence and sends a versioned range", as
   await page.getByRole("menuitem", { name: "Цитировать", exact: true }).click();
   const text = page.getByRole("textbox", { name: "Выделите нужный текст" });
   await text.focus();
-  await text.press("End");
-  await text.press("ArrowLeft");
-  for (let i = 0; i < 7; i++) await text.press("Shift+ArrowLeft");
+  if (test.info().project.name === "phone") {
+    // iOS selection handles change the native range without a hardware End key.
+    await text.evaluate((element: HTMLTextAreaElement) => {
+      const start = element.value.lastIndexOf("пятницы");
+      element.setSelectionRange(start, start + "пятницы".length);
+    });
+  } else {
+    await text.press("End");
+    await text.press("ArrowLeft");
+    for (let i = 0; i < 7; i++) await text.press("Shift+ArrowLeft");
+  }
   await page.getByRole("button", { name: "Цитировать", exact: true }).click();
   await expect(page.locator(".composer__reply .truncate")).toHaveText(
     "пятницы",

@@ -83,3 +83,50 @@ func TestVoiceMessageIsAloneAndNamedInChatPreview(t *testing.T) {
 		t.Fatalf("text preview after voice = %+v, err = %v", got.LastMessage, err)
 	}
 }
+
+func TestForwardPreservesAttachments(t *testing.T) {
+	pool := testdb.New(t)
+	f := seedFixture(t, pool)
+	service := NewService(pool, 64*1024, 100, nil)
+	ctx := context.Background()
+	voice := insertReadyFile(t, pool, f.member, "voice.m4a", "audio/mp4", 14200)
+	first := insertReadyFile(t, pool, f.member, "photo.jpg", "image/jpeg", 0)
+	second := insertReadyFile(t, pool, f.member, "notes.txt", "text/plain", 0)
+	for _, tc := range []struct {
+		body string
+		ids  []string
+	}{{"", []string{voice}}, {"caption", []string{second, first}}} {
+		source, _, err := service.Create(ctx, f.member, f.groupID, CreateInput{
+			ClientMsgID: mustID(t), BodyFormat: "plain", Body: tc.body, FileIDs: tc.ids,
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		input := ForwardInput{ChatID: f.channelID, ClientMsgID: mustID(t)}
+		copy, created, err := service.Forward(ctx, f.owner, source.ID, input)
+		if err != nil || !created || copy.Body != tc.body || len(copy.Files) != len(tc.ids) {
+			t.Fatalf("forward = %+v, created = %v, err = %v", copy, created, err)
+		}
+		if _, err := service.Delete(ctx, f.member, source.ID); err != nil {
+			t.Fatal(err)
+		}
+		replay, created, err := service.Forward(ctx, f.owner, source.ID, input)
+		if err != nil || created || replay.ID != copy.ID || len(replay.Files) != len(tc.ids) {
+			t.Fatalf("replay = %+v, created = %v, err = %v", replay, created, err)
+		}
+		for i, id := range tc.ids {
+			if copy.Files[i].ID != id || replay.Files[i].ID != id {
+				t.Fatal("attachment order changed")
+			}
+		}
+		if tc.ids[0] == voice {
+			if v := copy.Files[0].Voice; v == nil || v.DurationMs != 14200 || v.Waveform[0] != 255 {
+				t.Fatalf("voice = %+v", v)
+			}
+			list, err := service.SharedAttachments(ctx, f.member, f.channelID, SharedVoice, SharedListOptions{})
+			if err != nil || len(list.Items) != 1 || list.Items[0].MessageID != copy.ID || list.Items[0].File.Voice == nil {
+				t.Fatalf("shared voice = %+v, err = %v", list, err)
+			}
+		}
+	}
+}

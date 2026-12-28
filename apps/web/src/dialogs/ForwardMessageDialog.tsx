@@ -96,6 +96,9 @@ export function ForwardMessageDialog({
           {chatName ? ` · ${chatName}` : ""}
         </strong>
         <span className="clamp-2">{quotePreview(message, {deleted: t("previewDeleted"), attachment: t("previewAttachment"), voice: t("previewVoice")})}</span>
+        {!message.deleted_at && message.files.length > 0 && (message.body.trim() || message.files.length > 1) && (
+          <span>{t("forwardFiles", { count: message.files.length })}</span>
+        )}
       </blockquote>
       <SearchField value={query} onChange={setQuery} placeholder={t("forwardWhere")} clearLabel={t("clearSearch")} />
       <div className="forward-dialog__list" role="listbox" aria-multiselectable aria-label={t("forwardWhere")}>

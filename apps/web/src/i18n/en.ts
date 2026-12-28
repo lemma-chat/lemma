@@ -120,6 +120,7 @@ export const en: Record<keyof typeof ru, string> = {
   pin: "Pin",
   forward: "Forward",
   forwardedMessage: "Forwarded message",
+  forwardFiles: "Attachments · {count}",
   forwardComment: "Comment",
   forwardCommentPlaceholder: "Add a comment…",
   forwardSelected:

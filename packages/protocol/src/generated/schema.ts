@@ -6306,6 +6306,8 @@ export interface components {
             chat_id: string;
             /** Format: uuid */
             actor_id: string;
+            /** @description Sender name provided in realtime frames for notifications before the chat roster loads. */
+            actor_display_name?: string;
             /** Format: uuid */
             client_msg_id: string;
             /**

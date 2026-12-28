@@ -205,15 +205,15 @@ export function useMessengerSession({
           : event.type === "reaction.added"
             ? i18n.t("inAppNewReaction", { chat: contextName })
             : i18n.t("inAppChatEvent", { chat: contextName });
-      const author = chat?.kind !== "direct"
-        ? queryClient.getQueryData<ChatMember[]>(["chat-members", event.chat_id])?.find((member) => member.actor_id === event.actor_id)?.display_name
-        : undefined;
+      const author = chat?.kind === "direct" ? undefined
+        : typeof event.data.actor_display_name === "string" ? event.data.actor_display_name
+        : queryClient.getQueryData<ChatMember[]>(["chat-members", event.chat_id])?.find((member) => member.actor_id === event.actor_id)?.display_name;
       const body =
         event.type === "member.joined" && event.data.admin_entry === true
           ? i18n.t("registryEntryNotice", {name: event.data.admin_name})
           : event.type === "reaction.added" && typeof event.data.emoji === "string"
           ? i18n.t("reactionToYourMessage", { emoji: event.data.emoji })
-          : messageBody && author ? `${author}: ${messageBody}` : messageBody || i18n.t("inAppOpenChat");
+          : author ? `${author}: ${messageBody || i18n.t("inAppOpenChat")}` : messageBody || i18n.t("inAppOpenChat");
       const threadRoot =
         typeof event.data.thread_root_id === "string"
           ? event.data.thread_root_id
