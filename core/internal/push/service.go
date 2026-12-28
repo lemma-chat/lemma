@@ -1199,7 +1199,7 @@ func buildNotification(eventType string, eventData []byte, author, locale string
 			default:
 				content.Title = label("Группа", "Group") + " · " + name
 			}
-			if eventType == "message.created" && author != "" && (source.Kind == "group" || (threadID != nil && source.Kind != "direct")) {
+			if eventType == "message.created" && author != "" && (source.Kind == "group" || source.Kind == "channel") {
 				content.Body = author + ": " + content.Body
 			}
 		}

@@ -605,11 +605,23 @@ func (s *Service) Forward(ctx context.Context, user identity.User, sourceMessage
 	if err := allowDirect(ctx, tx, user.OrgID, user.ActorID, input.ChatID, kind); err != nil {
 		return Message{}, false, err
 	}
+	if readOnly, _, err := agentChatRole(ctx, tx, user.OrgID, user.ActorID, input.ChatID); err != nil {
+		return Message{}, false, err
+	} else if readOnly {
+		return Message{}, false, ErrForbidden
+	}
 	fingerprint := forwardFingerprint(input.ChatID, sourceMessageID)
 	existing, existingFingerprint, err := findByClientID(ctx, tx, user.ActorID, input.ClientMsgID)
 	if err == nil {
 		if existingFingerprint == fingerprint {
-			return existing, false, nil
+			if existing.DeletedAt != nil {
+				return existing, false, nil
+			}
+			items := []Message{existing}
+			if err := loadAttachments(ctx, tx, user.OrgID, items); err != nil {
+				return Message{}, false, err
+			}
+			return items[0], false, nil
 		}
 		return Message{}, false, ErrIdempotencyConflict
 	}
@@ -622,6 +634,11 @@ func (s *Service) Forward(ctx context.Context, user identity.User, sourceMessage
 	}
 	if source.DeletedAt != nil {
 		return Message{}, false, ErrNotFound
+	}
+	if _, writeOnly, err := agentChatRole(ctx, tx, user.OrgID, user.ActorID, source.ChatID); err != nil {
+		return Message{}, false, err
+	} else if writeOnly && source.ActorID != user.ActorID {
+		return Message{}, false, ErrForbidden
 	}
 	attribution := source.ForwardedFrom
 	if attribution == nil {
@@ -653,6 +670,35 @@ func (s *Service) Forward(ctx context.Context, user identity.User, sourceMessage
 		source.BodyFormat, seq, string(attributionJSON)), &result)
 	if err != nil {
 		return Message{}, false, fmt.Errorf("insert forwarded message: %w", err)
+	}
+	// Only reuse attachments of the locked, readable source. Each copy has
+	// its own links so deleting the original leaves the forwarded files intact.
+	links, err := tx.Exec(ctx, `
+		INSERT INTO message_files (message_id, file_id, org_id, ordinal)
+		SELECT $3, file_id, org_id, ordinal FROM message_files
+		WHERE org_id = $1 AND message_id = $2`, user.OrgID, source.ID, result.ID)
+	if err != nil {
+		return Message{}, false, fmt.Errorf("forward attachments: %w", err)
+	}
+	if links.RowsAffected() > 0 {
+		items := []Message{result}
+		if err := loadAttachments(ctx, tx, user.OrgID, items); err != nil {
+			return Message{}, false, err
+		}
+		result = items[0]
+		if int64(len(result.Files)) != links.RowsAffected() {
+			return Message{}, false, ErrInvalid
+		}
+		for _, file := range result.Files {
+			if file.Status != "ready" {
+				return Message{}, false, ErrInvalid
+			}
+		}
+		if err := indexAttachments(ctx, tx, []string{result.ID}); err != nil {
+			return Message{}, false, err
+		}
+	} else if strings.TrimSpace(result.Body) == "" {
+		return Message{}, false, ErrInvalid
 	}
 	// The same text as the source: copy its links, extract nothing here.
 	if err := copyMessageLinks(ctx, tx, source.ID, result); err != nil {

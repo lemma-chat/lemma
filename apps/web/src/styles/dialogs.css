@@ -964,8 +964,22 @@
   --coma-avatar-size: 28px;
   font-size: 10px;
 }
-.chat-info__member > .truncate {
+.chat-info__profile {
+  display: flex;
+  align-items: center;
+  gap: 8px;
   flex: 1;
+  min-width: 0;
+  min-height: 44px;
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+.chat-info__profile:hover .truncate {
+  text-decoration: underline;
 }
 .chat-info__actions {
   appearance: none;

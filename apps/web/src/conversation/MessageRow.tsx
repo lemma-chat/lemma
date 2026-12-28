@@ -152,6 +152,22 @@ export function MessageRow({
   const [forwarding, setForwarding] = useState(false);
   const [quoting, setQuoting] = useState(false);
   const [selection, setSelection] = useState<Message["reply_quote"]>();
+  const quoteField = useRef<HTMLTextAreaElement>(null);
+  // WebKit selection handles can change the range without a key or mouse event.
+  useEffect(() => {
+    const field = quoteField.current;
+    if (!quoting || !field) return;
+    const sync = () => {
+      if (document.activeElement === field)
+        setSelection(selectedQuote(message, field.selectionStart, field.selectionEnd));
+    };
+    field.addEventListener("select", sync);
+    document.addEventListener("selectionchange", sync);
+    return () => {
+      field.removeEventListener("select", sync);
+      document.removeEventListener("selectionchange", sync);
+    };
+  }, [quoting, message]);
   function selectPassage({currentTarget}: SyntheticEvent<HTMLTextAreaElement>) {
     setSelection(selectedQuote(message, currentTarget.selectionStart, currentTarget.selectionEnd));
   }
@@ -508,7 +524,7 @@ export function MessageRow({
               {message.deleted_at ? (
                 <em>{t("messageDeleted")}</em>
               ) : (
-                <Markdown source={message.body} />
+                <Markdown source={message.body} departments={message.mentioned_department_ids} />
               )}
             </div>
           )
@@ -875,11 +891,12 @@ export function MessageRow({
           footer={<Button variant="primary" disabled={!selection || selection.version !== message.version} onClick={() => {
             onReply(selection); setQuoting(false); setSelection(undefined);
           }}>{t("quotePart")}</Button>}>
-          <textarea readOnly autoFocus rows={7} aria-label={t("selectQuote")}
+          <textarea ref={quoteField} readOnly autoFocus rows={7} aria-label={t("selectQuote")}
             style={{width:"100%",font:"inherit",lineHeight:1.6,background:"transparent",color:"inherit",border:0}}
             value={messagePlainText(message.body)}
             onSelect={selectPassage}
             onKeyUp={selectPassage}
+            onTouchEnd={selectPassage}
             onMouseUp={selectPassage} />
         </Dialog>
       )}

@@ -1,3 +1,4 @@
+import { router } from "expo-router";
 import type { AgentProgressRow } from "@comamessenger/core";
 import { useQuery } from "@tanstack/react-query";
 import { useStore } from "zustand";
@@ -214,6 +215,7 @@ export function MessageBubble({
   const ownColors = own && !request && !task && !poll && !autoReply;
   const name =
     author?.display_name ?? (own ? t("previewYou") : t("participant"));
+  const openAuthor = preview ? undefined : () => router.push(`/people/${message.actor_id}`);
   const agent = author?.type === "agent";
   const deleted = Boolean(message.deleted_at);
   const hasReactions = !deleted && reactions.groups.length > 0;
@@ -386,7 +388,7 @@ export function MessageBubble({
       />
     );
   else if (!blocks?.card && !poll && message.body.trim())
-    body = <Markdown source={message.body} own={ownColors} />;
+    body = <Markdown source={message.body} departments={message.mentioned_department_ids} own={ownColors} />;
 
   const bubble = (
     <View
@@ -415,6 +417,10 @@ export function MessageBubble({
             weight="semibold"
             size={12.5}
             numberOfLines={1}
+            accessibilityRole="link"
+            accessibilityHint={t("openProfileHint")}
+            onPress={openAuthor}
+            onLongPress={preview ? undefined : openActions}
             style={[styles.shrink, { color: nameColor }]}
           >
             {name}
@@ -629,14 +635,23 @@ export function MessageBubble({
         {placement.avatarColumn && (
           <View style={styles.gutter}>
             {placement.showAvatar && (
-              <Avatar
-                name={name}
-                seed={message.actor_id}
-                size={avatarSize}
-                agent={agent}
-                actorID={message.actor_id}
-                avatarVersion={author?.avatar_version}
-              />
+              <Pressable
+                disabled={preview}
+                onPress={openAuthor}
+                accessibilityRole="link"
+                accessibilityLabel={name}
+                accessibilityHint={t("openProfileHint")}
+                hitSlop={4}
+              >
+                <Avatar
+                  name={name}
+                  seed={message.actor_id}
+                  size={avatarSize}
+                  agent={agent}
+                  actorID={message.actor_id}
+                  avatarVersion={author?.avatar_version}
+                />
+              </Pressable>
             )}
           </View>
         )}

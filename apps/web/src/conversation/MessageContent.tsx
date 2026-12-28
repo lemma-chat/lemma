@@ -1,3 +1,4 @@
+import { ProfileLink } from "./ProfileLink";
 import type { ReactNode } from "react";
 import { Forward } from "lucide-react";
 import { useTranslation } from "react-i18next";
@@ -41,14 +42,16 @@ export function MessageContent({
     <>
       <div className="message__gutter">
         {!grouped && (
-          <Avatar
-            name={name}
-            seed={message.actor_id}
-            actorID={author?.actor_id}
-            avatarVersion={author?.avatar_version}
-            agent={isAgent}
-            size={compact ? "sm" : "md"}
-          />
+          <ProfileLink actorID={message.actor_id} className="message__profile" label={t("openProfile", { name })}>
+            <Avatar
+              name={name}
+              seed={message.actor_id}
+              actorID={author?.actor_id}
+              avatarVersion={author?.avatar_version}
+              agent={isAgent}
+              size={compact ? "sm" : "md"}
+            />
+          </ProfileLink>
         )}
         {grouped && marks ? (
           <span className="message__marks message__marks--gutter">{marks}</span>
@@ -61,7 +64,9 @@ export function MessageContent({
       <div className="message__content">
         {!grouped && (
           <header className="message__meta">
-            <strong>{name}</strong>
+            <strong>
+              <ProfileLink actorID={message.actor_id} className="message__profile">{name}</ProfileLink>
+            </strong>
             {isAgent && <Tag tone="agent">{t("agentTag")}</Tag>}
             {message.auto_reply && !message.deleted_at && <AutoReplyTag />}
             {marks && <span className="message__marks">{marks}</span>}

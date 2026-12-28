@@ -7945,7 +7945,9 @@ type MentionedDepartmentIds = []openapi_types.UUID
 
 // Message defines model for Message.
 type Message struct {
-	ActorId openapi_types.UUID `json:"actor_id"`
+	// ActorDisplayName Sender name provided in realtime frames for notifications before the chat roster loads.
+	ActorDisplayName *string            `json:"actor_display_name,omitempty"`
+	ActorId          openapi_types.UUID `json:"actor_id"`
 
 	// AgentProvenance Why an agent wrote the message. Visible to every reader of the message: it never carries a webhook payload, a follow-up note or text from another chat.
 	AgentProvenance *MessageAgentProvenance `json:"agent_provenance,omitempty"`

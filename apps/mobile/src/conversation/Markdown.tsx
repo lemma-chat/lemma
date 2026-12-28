@@ -1,3 +1,4 @@
+import { router } from "expo-router";
 import { Fragment, useMemo, type ReactNode } from "react";
 import { Alert, Linking, Platform, StyleSheet, View } from "react-native";
 import { parseMarkdown, type MarkdownNode } from "@comamessenger/core";
@@ -103,8 +104,21 @@ function inline(
         </Text>
       );
     case "mention":
+      if (node.department)
+        return (
+          <Text key={key} weight="semibold" style={{ color: palette.accent }}>
+            @{node.label}
+          </Text>
+        );
       return (
-        <Text key={key} weight="semibold" style={{ color: palette.accent }}>
+        <Text
+          key={key}
+          weight="semibold"
+          accessibilityRole="link"
+          accessibilityHint={i18n.t("openProfileHint")}
+          onPress={() => router.push(`/people/${node.actorID}`)}
+          style={[styles.underline, { color: palette.accent }]}
+        >
           @{node.label}
         </Text>
       );
@@ -122,10 +136,12 @@ function inline(
 /** Renders the shared Markdown AST with native text; never through HTML. */
 export function Markdown({
   source,
+  departments,
   own = false,
   size = 16,
 }: {
   source: string;
+  departments?: string[];
   /** Drawn on the reader's own bubble. */
   own?: boolean;
   size?: number;
@@ -133,7 +149,10 @@ export function Markdown({
   const theme = useTheme();
   const palette = markdownPalette(theme, own);
   const color = { color: palette.text };
-  const nodes = useMemo(() => parseMarkdown(source), [source]);
+  const nodes = useMemo(
+    () => parseMarkdown(source, departments),
+    [source, departments],
+  );
 
   // Consecutive inline nodes share one Text so they wrap as a paragraph.
   const blocks: ReactNode[] = [];

@@ -120,7 +120,7 @@ appId: com.comamessenger.app
 - assertVisible:
     id: chat-info-add-members
 - tapOn:
-    id: chat-member-0
+    id: chat-member-actions-0
 - extendedWaitUntil:
     visible:
       id: member-actions

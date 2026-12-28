@@ -301,6 +301,7 @@ export const en: Record<keyof typeof ru, string> = {
   forwardMessage: "Forward",
   forwardTitle: "Forward message",
   forwardSearch: "Find a chat",
+  forwardFiles: "Attachments · {count}",
   forwardComment: "Comment, optional",
   forwardSelected:
     "{count, plural, =0 {Choose chats} one {Forward to # chat} other {Forward to # chats}}",
@@ -915,6 +916,10 @@ export const en: Record<keyof typeof ru, string> = {
   fromName: "From name",
   hexColor: "HEX value",
   host: "Host",
+  noticeThread: "Thread · {chat}",
+  noticeDirect: "Direct · {chat}",
+  noticeChannel: "Channel · {chat}",
+  noticeGroup: "Group · {chat}",
   inAppNotifications: "In-app notifications",
   inAppNotificationsEnabled: "Show in-app notifications",
   inAppNotificationsHint:

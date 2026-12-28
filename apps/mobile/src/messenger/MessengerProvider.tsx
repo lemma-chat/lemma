@@ -8,7 +8,9 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import { AppState, View } from "react-native";
+import { AppState, Pressable } from "react-native";
+import { router } from "expo-router";
+import { messageNotice, type NoticeEntry } from "./messageNotice";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Notice } from "@/ui/Notice";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -35,6 +37,7 @@ import {
   type AgentStatusState,
   shouldShowInAppNotification,
   type UserPreferences,
+  type ChatMember,
   type ChatFolder,
   type OrgStructure,
 } from "@comamessenger/core";
@@ -109,9 +112,7 @@ export function MessengerProvider({ children }: { children: ReactNode }) {
     [],
   );
   const { top } = useSafeAreaInsets();
-  const [entry, setEntry] = useState<{ chat: string; body: string } | null>(
-    null,
-  );
+  const [entry, setEntry] = useState<NoticeEntry | null>(null);
   useEffect(() => {
     if (!entry) return;
     const timer = setTimeout(() => setEntry(null), 6000);
@@ -221,8 +222,8 @@ export function MessengerProvider({ children }: { children: ReactNode }) {
             const applied = store.getState().apply(event);
             if (
               applied &&
-              event.type === "member.joined" &&
-              event.data.admin_entry === true &&
+              ((event.type === "member.joined" && event.data.admin_entry === true) ||
+                (event.type === "message.created" && store.getState().realtime === "live")) &&
               event.chat_id &&
               AppState.currentState === "active"
             ) {
@@ -230,7 +231,16 @@ export function MessengerProvider({ children }: { children: ReactNode }) {
               const prefs = queryClient.getQueryData<UserPreferences>([
                 "preferences",
               ]);
-              if (
+              if (chat && event.type === "message.created") {
+                const sender = queryClient
+                  .getQueryData<ChatMember[]>(["members", chat.id])
+                  ?.find((member) => member.actor_id === event.actor_id);
+                const notice = messageNotice(
+                  event, chat, user, prefs, store.getState().activeChatID,
+                  sender?.display_name, (key, params) => i18n.t(key, params),
+                );
+                if (notice) setEntry(notice);
+              } else if (
                 chat &&
                 shouldShowInAppNotification(event, user, prefs ?? null, chat)
               ) {
@@ -575,6 +585,7 @@ export function MessengerProvider({ children }: { children: ReactNode }) {
     const subscription = AppState.addEventListener("change", (state) => {
       if (state === "background" && !backgrounded) {
         backgrounded = true;
+        setEntry(null);
         coordinator.stop();
       } else if (state === "active" && backgrounded) {
         backgrounded = false;
@@ -658,13 +669,17 @@ export function MessengerProvider({ children }: { children: ReactNode }) {
       <MessengerContext.Provider value={value}>
         {children}
         {entry && (
-          <View
-            pointerEvents="none"
-            accessibilityRole="alert"
+          <Pressable
+            accessibilityRole={entry.url ? "button" : "alert"}
+            accessibilityLiveRegion="polite"
+            onPress={() => {
+              setEntry(null);
+              if (entry.url) router.push(entry.url as never);
+            }}
             style={{ position: "absolute", top: top + 8, left: 12, right: 12 }}
           >
             <Notice tone="neutral" title={entry.chat} hint={entry.body} />
-          </View>
+          </Pressable>
         )}
       </MessengerContext.Provider>
     </QueryClientProvider>

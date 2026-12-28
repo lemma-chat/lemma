@@ -126,6 +126,7 @@ func (s *Store) Replay(ctx context.Context, user identity.User, sessionID string
 						'id', m.id,
 						'chat_id', m.chat_id,
 						'actor_id', m.actor_id,
+						'actor_display_name', sender.display_name,
 						'client_msg_id', m.client_msg_id,
 						'type', m.type,
 						'body', m.body,
@@ -147,6 +148,7 @@ func (s *Store) Replay(ctx context.Context, user identity.User, sessionID string
 			e.type IN ('message.created', 'message.updated', 'message.deleted') AND m.id IS NOT NULL
 		FROM events e
 		LEFT JOIN messages m ON m.org_id = e.org_id AND m.id = e.subject_id
+		LEFT JOIN actors sender ON sender.org_id = m.org_id AND sender.id = m.actor_id
 		WHERE e.org_id = $1 AND e.seq > $2 AND e.seq <= $3
 		  AND agent_may_read($4,coalesce(m.actor_id,e.actor_id)) AND (e.audience_actor_id IS NULL OR e.audience_actor_id = $4)
 		  AND (e.exclude_session_id IS NULL OR NULLIF($5, '') IS NULL OR e.exclude_session_id <> NULLIF($5, '')::uuid)
@@ -263,6 +265,7 @@ func (s *Store) Live(ctx context.Context, orgID string, afterSeq, throughSeq int
 						'id', m.id,
 						'chat_id', m.chat_id,
 						'actor_id', m.actor_id,
+						'actor_display_name', sender.display_name,
 						'client_msg_id', m.client_msg_id,
 						'type', m.type,
 						'body', m.body,
@@ -286,6 +289,7 @@ func (s *Store) Live(ctx context.Context, orgID string, afterSeq, throughSeq int
 			COALESCE(recipients.actor_ids, '{}'::uuid[])
 		FROM events e
 		LEFT JOIN messages m ON m.org_id = e.org_id AND m.id = e.subject_id
+		LEFT JOIN actors sender ON sender.org_id = m.org_id AND sender.id = m.actor_id
 		LEFT JOIN LATERAL (
 			SELECT array_agg(recipient.id ORDER BY recipient.id) AS actor_ids
 			FROM actors recipient

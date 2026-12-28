@@ -383,15 +383,25 @@ export function ChatInfoDialog({
               const rights = memberRights(chat, viewer, member, members);
               return (
                 <div key={member.actor_id} className="chat-info__member">
-                  <Avatar
-                    name={member.display_name}
-                    seed={member.actor_id}
-                    actorID={member.actor_id}
-                    avatarVersion={member.avatar_version}
-                    square={member.type === "agent"}
-                    size="sm"
-                  />
-                  <span className="truncate">{member.display_name}</span>
+                  <button
+                    type="button"
+                    className="chat-info__profile"
+                    aria-label={t("openProfile", { name: member.display_name })}
+                    onClick={() => {
+                      onClose();
+                      navigate(`/members/${member.actor_id}`);
+                    }}
+                  >
+                    <Avatar
+                      name={member.display_name}
+                      seed={member.actor_id}
+                      actorID={member.actor_id}
+                      avatarVersion={member.avatar_version}
+                      square={member.type === "agent"}
+                      size="sm"
+                    />
+                    <span className="truncate">{member.display_name}</span>
+                  </button>
                   {member.type === "agent" ? (
                     <Tag tone="agent">{t("agent")}</Tag>
                   ) : member.role !== "member" ? (

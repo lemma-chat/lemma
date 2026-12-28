@@ -22,6 +22,7 @@ import {
   Link2,
   LogOut,
   Mic,
+  Ellipsis,
   Pencil,
   Pin,
   PinOff,
@@ -725,21 +726,34 @@ export function ChatInfoScreen({ chatID }: { chatID: string }) {
               </View>
             ) : (
               shownMembers.map((member, index) => (
-                <PersonRow
-                  key={member.actor_id}
-                  testID={`chat-member-${index}`}
-                  person={member}
-                  presence={presence[member.actor_id]}
-                  meta={
-                    member.type === "agent"
-                      ? member.title || `@${member.handle}`
-                      : member.role !== "member"
-                        ? t(roleKeys[member.role as ChatRole])
-                        : member.title || `@${member.handle}`
-                  }
-                  hint={t("memberActionsHint")}
-                  onPress={() => setMemberFor(member)}
-                />
+                <View key={member.actor_id} style={styles.member}>
+                  <View style={styles.grow}>
+                    <PersonRow
+                      testID={`chat-member-${index}`}
+                      person={member}
+                      presence={presence[member.actor_id]}
+                      meta={
+                        member.type === "agent"
+                          ? member.title || `@${member.handle}`
+                          : member.role !== "member"
+                            ? t(roleKeys[member.role as ChatRole])
+                            : member.title || `@${member.handle}`
+                      }
+                      hint={t("openProfileHint")}
+                      onPress={() => router.push(`/people/${member.actor_id}`)}
+                      onLongPress={() => setMemberFor(member)}
+                    />
+                  </View>
+                  <Pressable
+                    testID={`chat-member-actions-${index}`}
+                    accessibilityRole="button"
+                    accessibilityLabel={`${t("memberActionsHint")} ${member.display_name}`}
+                    style={styles.memberActions}
+                    onPress={() => setMemberFor(member)}
+                  >
+                    <Ellipsis size={20} color={theme.muted} />
+                  </Pressable>
+                </View>
               ))
             )}
             {sorted.length > visibleMembers ? (
@@ -849,6 +863,8 @@ const styles = StyleSheet.create({
     borderRadius: radius.lg,
     borderWidth: 1,
   },
+  member: { flexDirection: "row", alignItems: "center" },
+  memberActions: { width: 48, height: 48, alignItems: "center", justifyContent: "center" },
   groupWrap: { gap: spacing[2] },
   groupHead: {
     flexDirection: "row",
