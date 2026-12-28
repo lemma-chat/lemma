@@ -1,6 +1,5 @@
 import "@/lib/polyfills";
 import "@/i18n";
-import "@/push/background";
 import { useCallback, useState } from "react";
 import { Stack } from "expo-router";
 import * as SplashScreen from "expo-splash-screen";
