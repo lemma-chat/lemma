@@ -976,7 +976,8 @@ main {
 .download-links { display:flex; gap:10px; flex-wrap:wrap; }
 .download-links .pill { min-height:50px; padding-inline:20px; }
 .download-links .outline { background:var(--sheet); box-shadow:0 1px 4px #17315710; }
-.download-links .blue svg { rotate:-45deg; }
+.download-links svg { rotate:-45deg; }
+.download-apk { display:inline-block; padding-block:14px; font-size:15px; text-decoration:underline; text-underline-offset:3px; }
 .phone-preview { position:relative; align-self:stretch; }
 .phone-preview img {
   position:absolute;
@@ -1230,11 +1231,12 @@ footer .back { margin:0; font-size:15px; gap:6px; color:var(--ink); background:v
 <section id="download" aria-labelledby="download-heading">
   <div class="download-copy">
     <h2 id="download-heading" tabindex="-1">Lemma на телефоне</h2>
-    <p>На iPhone скачайте Lemma из App Store. На Android скачайте APK или установите приложение через Google Play. Для входа откройте приглашение команды.</p>
+    <p>Скачайте приложение для iPhone или Android. Для входа откройте приглашение от команды.</p>
     <div class="download-links">
-      <a class="pill blue" href="https://apps.apple.com/app/id6818282256" rel="noreferrer">Скачать на iPhone <svg aria-hidden="true" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><use href="#arrow"/></svg></a>
-      <a class="pill outline" href="/beta/">Скачать для Android <svg aria-hidden="true" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><use href="#arrow"/></svg></a>
+      <a class="pill blue" href="https://apps.apple.com/app/id6818282256" rel="noreferrer">Скачать в App Store <svg aria-hidden="true" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><use href="#arrow"/></svg></a>
+      <a class="pill outline" href="https://play.google.com/store/apps/details?id=com.comamessenger.app" rel="noreferrer">Скачать в Google Play <svg aria-hidden="true" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><use href="#arrow"/></svg></a>
     </div>
+    <a class="download-apk" href="/beta/#apk">APK для Android без Google Play</a>
   </div>
   <div class="phone-preview" aria-hidden="true">
     <img src="/beta/chats.png" width="1080" height="1920" loading="lazy" alt="">

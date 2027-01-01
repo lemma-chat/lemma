@@ -1,4 +1,10 @@
-import { devices, expect, test, type Page } from "@playwright/test";
+import {
+  devices,
+  expect,
+  test,
+  type Locator,
+  type Page,
+} from "@playwright/test";
 import { readFile } from "node:fs/promises";
 import { resolve } from "node:path";
 
@@ -37,7 +43,24 @@ async function openLanding(page: Page) {
   return errors;
 }
 
-test("download card opens the iPhone listing and Android downloads", async ({
+const googlePlay =
+  "https://play.google.com/store/apps/details?id=com.comamessenger.app";
+
+async function expectStoreLinks(container: Locator) {
+  for (const [store, href] of [
+    ["App Store", "https://apps.apple.com/app/id6818282256"],
+    ["Google Play", googlePlay],
+  ]) {
+    const link = container.getByRole("link", {
+      name: "Скачать в " + store,
+      exact: true,
+    });
+    await expect(link).toBeVisible();
+    await expect(link).toHaveAttribute("href", href);
+  }
+}
+
+test("download card links directly to both stores and keeps the APK option", async ({
   page,
 }) => {
   const errors = await openLanding(page);
@@ -46,13 +69,11 @@ test("download card opens the iPhone listing and Android downloads", async ({
   await expect(download).toBeInViewport();
   await download.click();
   await expect(card.getByRole("heading")).toBeInViewport();
-  const apple = card.getByRole("link", { name: "Скачать на iPhone" });
-  const android = card.getByRole("link", { name: "Скачать для Android" });
-  await expect(apple).toHaveAttribute(
+  await expectStoreLinks(card);
+  await expect(card.getByRole("link", { name: /APK/ })).toHaveAttribute(
     "href",
-    "https://apps.apple.com/app/id6818282256",
+    "/beta/#apk",
   );
-  await expect(android).toHaveAttribute("href", "/beta/");
   await expect(card.locator("img")).toHaveJSProperty("naturalWidth", 1080);
   for (const width of [1440, 1024, 820, 768, 390, 320]) {
     await page.setViewportSize({ width, height: 850 });
@@ -140,7 +161,7 @@ test("landing demo uses local conversations and the web composer", async ({
   expect(errors).toEqual([]);
 });
 
-async function openBeta(page: Page) {
+async function openDownloads(page: Page) {
   const root = resolve("../../design/prototypes/lemma/beta");
   const config = await readFile(
     "../../deploy/nginx/lemma-landing.conf",
@@ -175,46 +196,18 @@ async function openBeta(page: Page) {
   return errors;
 }
 
-test("Android beta separates group access, enrollment, installation and login", async ({
+test("existing download links and QR codes lead to the public stores", async ({
   page,
 }) => {
-  const errors = await openBeta(page);
-  await page.getByText("Установить через Google Play", { exact: true }).click();
-  const steps = page
-    .getByRole("list", { name: "Как начать тестирование" })
-    .getByRole("listitem");
-  await expect(steps).toHaveCount(4);
-  const links = [
-    // The group root opens the private conversation list for non-members.
-    [
-      "Вступить в группу",
-      "https://groups.google.com/g/lemma-chat-android/about",
-    ],
-    [
-      "Перейти к тесту",
-      "https://play.google.com/apps/testing/com.comamessenger.app",
-    ],
-    [
-      "Скачать в Google Play",
-      "https://play.google.com/store/apps/details?id=com.comamessenger.app",
-    ],
-  ];
-  for (const [index, [name, href]] of links.entries()) {
-    const link = steps.nth(index).getByRole("link", { name, exact: true });
-    await expect(link).toBeVisible();
-    await expect(link).toHaveAttribute("href", href);
-    await expect(link).toHaveAttribute("target", "_blank");
-  }
-  await expect(steps.nth(1)).toContainText("Стать тестировщиком");
-  await expect(steps.nth(2)).toContainText("«Установить»");
-  await expect(steps.nth(3)).toContainText("Войдите по приглашению");
-  await expect(steps.nth(3)).toContainText("«Принять приглашение»");
-  await expect(steps.nth(3)).toContainText("«Адрес сервера»");
+  const errors = await openDownloads(page);
+  const main = page.getByRole("main");
+  await expectStoreLinks(main);
+  await expect(main).toContainText("«Принять приглашение»");
+  await expect(main).toContainText("«Адрес сервера»");
   await expect(
-    page.getByText("Группа Google не даёт доступа к чатам"),
-  ).toBeVisible();
-  await expect(
-    page.locator('a[href*="invite"],a[href*="internaltest"]'),
+    page.locator(
+      'a[href*="groups.google.com"],a[href*="/apps/testing/"],a[href*="internaltest"],a[href*="invite"]',
+    ),
   ).toHaveCount(0);
   await expect
     .poll(() =>
@@ -246,7 +239,7 @@ test("Android beta separates group access, enrollment, installation and login", 
   expect(errors).toEqual([]);
 });
 
-test.describe("Beta on Android", () => {
+test.describe("Downloads on Android", () => {
   test.use({
     userAgent: devices["Pixel 7"].userAgent,
     viewport: { width: 360, height: 800 },
@@ -256,11 +249,13 @@ test.describe("Beta on Android", () => {
     browserName,
     page,
   }) => {
-    const errors = await openBeta(page);
+    const errors = await openDownloads(page);
     const apk = page.getByRole("link", { name: "Скачать APK", exact: true });
     await expect(apk).toBeInViewport();
-    await expect(page.getByText("Вступите в группу Google")).toBeHidden();
-    await expect(page.locator("main")).not.toContainText("14 дней");
+    await expectStoreLinks(page.getByRole("main"));
+    await expect(page.locator("main")).not.toContainText(
+      /тестировщик|Бета-версия/i,
+    );
     const name = await apk.getAttribute("download");
     expect(name).toMatch(/^lemma-\d+\.\d+\.\d+-\d+\.apk$/);
     await expect(apk).toHaveAttribute("href", `/beta/${name}`);
@@ -291,37 +286,6 @@ test.describe("Beta on Android", () => {
         () => document.documentElement.scrollWidth <= innerWidth,
       ),
     ).toBe(true);
-    expect(errors).toEqual([]);
-  });
-
-  test("opens Play Store with a fallback to tester enrollment", async ({
-    page,
-  }) => {
-    const errors = await openBeta(page);
-    await page
-      .getByText("Установить через Google Play", { exact: true })
-      .click();
-    const install = page.getByRole("link", { name: "Скачать в Google Play" });
-    const enrollment =
-      "https://play.google.com/apps/testing/com.comamessenger.app";
-    await expect(install).toHaveAttribute(
-      "href",
-      "intent://play.google.com/store/apps/details?id=com.comamessenger.app" +
-        "#Intent;scheme=https;package=com.android.vending;S.browser_fallback_url=" +
-        encodeURIComponent(enrollment) +
-        ";end",
-    );
-    await expect(install).not.toHaveAttribute("target", "_blank");
-    const help = page.locator(".install-help");
-    await help.locator("summary").click();
-    await expect(help.getByRole("link")).toBeVisible();
-    await expect(help.getByRole("link")).toHaveAttribute("href", enrollment);
-    await expect(help).toContainText("You are a tester");
-    expect(
-      await page.evaluate(
-        () => document.documentElement.scrollWidth <= innerWidth,
-      ),
-    ).toBeTruthy();
     expect(errors).toEqual([]);
   });
 });

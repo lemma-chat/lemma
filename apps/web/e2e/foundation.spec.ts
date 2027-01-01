@@ -3700,6 +3700,24 @@ async function acceptBrowserInvite(page: import("@playwright/test").Page) {
   return page.getByRole("dialog", { name: "Аккаунт создан" });
 }
 
+test("invitation handoff links Android users directly to Google Play", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 840 });
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, "userAgent", {
+      value: "Mozilla/5.0 (Linux; Android 14)",
+    });
+  });
+  const handoff = await acceptBrowserInvite(page);
+  await expect(
+    handoff.getByRole("link", { name: "Скачать Lemma в Google Play" }),
+  ).toHaveAttribute(
+    "href",
+    "https://play.google.com/store/apps/details?id=com.comamessenger.app",
+  );
+});
+
 test("invitation handoff fits large text at 320 px", async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 568 });
   const handoff = await acceptBrowserInvite(page);
