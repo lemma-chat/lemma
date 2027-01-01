@@ -68,7 +68,7 @@ export function InviteHandoff({
         <a
           href={
             android
-              ? "https://lemma.chat/beta/"
+              ? "https://play.google.com/store/apps/details?id=com.comamessenger.app"
               : "https://apps.apple.com/app/id6818282256"
           }
           target="_blank"

@@ -3,10 +3,10 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
-    <title>Lemma для Android — скачать APK</title>
+    <title>Скачать Lemma для iPhone и Android</title>
     <meta
       name="description"
-      content="Установите Lemma с сайта или через Google Play. Для входа нужно приглашение от вашей команды."
+      content="Скачайте Lemma в App Store или Google Play. Для входа нужно приглашение от вашей команды."
     />
     <meta name="robots" content="noindex" />
     <meta name="theme-color" content="#ffffff" />
@@ -19,10 +19,10 @@
       href="onest-cyr.woff2"
       crossorigin
     />
-    <meta property="og:title" content="Lemma для Android — скачать APK" />
+    <meta property="og:title" content="Скачать Lemma для iPhone и Android" />
     <meta
       property="og:description"
-      content="Установите Lemma прямо с сайта или через Google Play. Для входа нужно приглашение от вашей команды."
+      content="Скачайте Lemma в App Store или Google Play. Для входа нужно приглашение от вашей команды."
     />
     <meta property="og:url" content="https://lemma.chat/beta/" />
     <meta property="og:type" content="website" />
@@ -206,7 +206,6 @@
         margin-top: 6px;
       }
       .apk .action {
-        margin: 0;
         max-width: 100%;
       }
       .apk summary {
@@ -227,64 +226,15 @@
         margin-top: 4px;
         font-size: 13px;
       }
-      .play > summary {
-        width: fit-content;
-        cursor: pointer;
-        min-height: 48px;
-        padding: 12px 0;
-        font-size: 18px;
-        font-weight: 570;
-        letter-spacing: -0.035em;
+      .stores {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 10px;
+        margin: 24px 0 16px;
       }
-      .play > summary::marker {
-        color: var(--blue);
-      }
-      .play ol {
-        margin-top: 16px;
-      }
-      @media (max-width: 480px) {
-        .apk .action {
-          width: 100%;
-          justify-content: center;
-        }
-      }
-      ol {
-        padding: 0;
-        list-style: none;
-        counter-reset: steps;
-        margin: 0;
-      }
-      li {
-        position: relative;
-        padding-left: 49px;
-        counter-increment: steps;
-      }
-      li:before {
-        content: counter(steps);
-        position: absolute;
-        left: 0;
-        top: -2px;
-        border-radius: 50%;
-        display: grid;
-        place-content: center;
-        width: 33px;
-        height: 33px;
-        background: #edf2ff;
-        font-size: 16px;
-        font-weight: 600;
-        color: var(--blue);
-      }
-      li + li {
-        margin-top: 23px;
-      }
-      li:not(:last-child):after {
-        content: "";
-        position: absolute;
-        top: 40px;
-        bottom: -16px;
-        left: 16px;
-        width: 1px;
-        background: var(--rule);
+      .login {
+        color: var(--quiet);
+        text-wrap: pretty;
       }
       h2 {
         font-size: 21px;
@@ -292,18 +242,11 @@
         font-weight: 610;
         letter-spacing: -0.045em;
       }
-      li p {
-        max-width: 395px;
-        color: var(--quiet);
-        margin: 6px 0 0;
-        text-wrap: pretty;
-      }
       .action {
         gap: 10px;
         width: fit-content;
         min-height: 48px;
         padding: 12px 22px;
-        margin-top: 14px;
         color: white;
         font-weight: 540;
         background: var(--blue);
@@ -323,20 +266,11 @@
         width: 17px;
         height: 17px;
       }
-      .install-help {
-        max-width: 395px;
-        margin-top: 4px;
-        font-size: 15px;
-      }
-      .install-help summary {
-        cursor: pointer;
-        padding-block: 11px;
-        color: #1542cf;
-        font-weight: 550;
-      }
-      .install-help p {
-        margin-top: 0;
-        margin-bottom: 8px;
+      @media (max-width: 480px) {
+        .action {
+          width: 100%;
+          justify-content: center;
+        }
       }
       .scene {
         isolation: isolate;
@@ -472,8 +406,7 @@
       footer p {
         max-width: 560px;
       }
-      footer p a,
-      li p a {
+      footer p a {
         color: #1044d9;
         text-decoration: underline;
         text-underline-offset: 3px;
@@ -544,14 +477,8 @@
           width: 73%;
           border-radius: 30px;
         }
-        li {
-          padding-left: 43px;
-        }
         h2 {
           font-size: 19px;
-        }
-        li p {
-          font-size: 15px;
         }
       }
       @media (max-width: 760px) {
@@ -602,9 +529,6 @@
         footer div {
           gap: 14px;
           row-gap: 0;
-        }
-        li + li {
-          margin-top: 24px;
         }
         .action {
           font-size: 15px;
@@ -681,16 +605,43 @@
     <main class="wrap">
       <section class="hero" data-enter aria-labelledby="title">
         <div class="copy">
-          <p class="kicker">Бета-версия · Android 8.0 и новее</p>
-          <h1 id="title">Lemma для <span>Android</span></h1>
+          <p class="kicker">iPhone и Android</p>
+          <h1 id="title">Скачать <span>Lemma</span></h1>
+          <div class="stores">
+            <a
+              id="google-play"
+              class="action"
+              href="https://play.google.com/store/apps/details?id=com.comamessenger.app"
+              rel="noreferrer"
+            >
+              Скачать в Google Play
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <use href="#arrow" />
+              </svg>
+            </a>
+            <a
+              class="action secondary"
+              href="https://apps.apple.com/app/id6818282256"
+              rel="noreferrer"
+            >
+              Скачать в App Store
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <use href="#arrow" />
+              </svg>
+            </a>
+          </div>
+          <p class="login">
+            Для входа скопируйте ссылку «Принять приглашение» из письма команды
+            и вставьте её в поле «Адрес сервера» в Lemma.
+          </p>
           <section class="apk" id="apk" aria-labelledby="apk-title">
             <div class="apk-row">
               <div>
-                <h2 id="apk-title">Прямая установка</h2>
+                <h2 id="apk-title">Android 8.0 и новее</h2>
                 <p id="apk-version">Версия 1.0.2 (16) · 129 МБ</p>
               </div>
               <a
-                class="action"
+                class="action secondary"
                 href="/beta/lemma-1.0.2-16.apk"
                 download="lemma-1.0.2-16.apk"
                 aria-describedby="apk-version"
@@ -710,12 +661,9 @@
                 разрешение можно отключить.
               </p>
               <p>
-                Откройте Lemma и вставьте ссылку из письма с приглашением в поле
-                «Адрес сервера». За обновлениями возвращайтесь на эту страницу.
-              </p>
-              <p>
-                Если Lemma уже установлена, скачайте новый файл и установите его
-                поверх. Удалять приложение не нужно.
+                За обновлениями APK возвращайтесь на эту страницу. Если Lemma
+                уже установлена, скачайте новый файл и установите его поверх.
+                Удалять приложение не нужно.
               </p>
               <p>
                 SHA-256 файла
@@ -725,93 +673,6 @@
               </p>
             </details>
           </section>
-          <details class="play" id="google-play">
-            <summary>Установить через Google Play</summary>
-            <ol aria-label="Как начать тестирование">
-              <li>
-                <h2>Вступите в группу Google</h2>
-                <p>
-                  Войдите с аккаунтом Google Play на телефоне и нажмите
-                  «Присоединиться к группе». Если вы уже в группе, переходите к
-                  шагу 2.
-                </p>
-                <a
-                  class="action secondary"
-                  href="https://groups.google.com/g/lemma-chat-android/about"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  >Вступить в группу
-                  <svg viewBox="0 0 24 24" aria-hidden="true">
-                    <use href="#arrow" /></svg
-                ></a>
-              </li>
-              <li>
-                <h2>Подтвердите участие в тесте</h2>
-                <p>
-                  Нажмите «Стать тестировщиком» (Become a tester). Когда Google
-                  подтвердит участие, вернитесь сюда.
-                </p>
-                <a
-                  id="join-test"
-                  class="action secondary"
-                  href="https://play.google.com/apps/testing/com.comamessenger.app"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  >Перейти к тесту
-                  <svg viewBox="0 0 24 24" aria-hidden="true">
-                    <use href="#arrow" /></svg
-                ></a>
-              </li>
-              <li>
-                <h2>Установите Lemma</h2>
-                <p>
-                  Выберите в Play Маркете тот же аккаунт, с которым вступили в
-                  тест. Нажмите «Установить».
-                </p>
-                <a
-                  id="install"
-                  class="action"
-                  href="https://play.google.com/store/apps/details?id=com.comamessenger.app"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  >Скачать в Google Play
-                  <svg viewBox="0 0 24 24" aria-hidden="true">
-                    <path
-                      d="M12 3v12m-5-5 5 5 5-5M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"
-                    /></svg
-                ></a>
-                <details class="install-help">
-                  <summary>Не открывается Google Play?</summary>
-                  <p>
-                    Если кнопка не работает или вы видите «Страница не найдена»,
-                    откройте эту страницу в Chrome через меню «⋮» в Telegram.
-                    Выберите тот же аккаунт, что и в Play Маркете.
-                  </p>
-                  <p>
-                    <a
-                      href="https://play.google.com/apps/testing/com.comamessenger.app"
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      >Проверьте участие в тесте</a
-                    >. Если видите «You are a tester», нажмите «Download it on
-                    Google Play». Если Google предлагает вступить, сначала
-                    подтвердите участие.
-                  </p>
-                </details>
-              </li>
-              <li>
-                <h2>Войдите по приглашению из письма</h2>
-                <p>
-                  Скопируйте ссылку «Принять приглашение» из письма Lemma и
-                  вставьте её в поле «Адрес сервера» в приложении.
-                </p>
-                <p>
-                  Если письма нет, попросите администратора пригласить вас по
-                  email. Группа Google не даёт доступа к чатам.
-                </p>
-              </li>
-            </ol>
-          </details>
         </div>
         <div class="scene">
           <svg class="star" viewBox="0 0 24 24" aria-hidden="true">
@@ -863,7 +724,7 @@
     <dialog id="qr" aria-labelledby="qr-title" aria-describedby="qr-hint">
       <h2 id="qr-title">Откройте камеру</h2>
       <p id="qr-hint">
-        Наведите телефон на QR-код, чтобы открыть страницу теста.
+        Наведите телефон на QR-код, чтобы открыть страницу загрузки Lemma.
       </p>
       <img
         src="qr.svg"
@@ -874,19 +735,6 @@
       <form method="dialog"><button class="close">Закрыть</button></form>
     </dialog>
     <script>
-      // In-app browsers may open the private listing without the tester's cookies.
-      // Keep the HTTPS link for desktop and when JavaScript is unavailable.
-      if (/Android/i.test(navigator.userAgent)) {
-        const install = document.getElementById("install");
-        const enrollment = document.getElementById("join-test");
-        install.href =
-          install.href.replace(/^https:/, "intent:") +
-          "#Intent;scheme=https;package=com.android.vending;" +
-          "S.browser_fallback_url=" +
-          encodeURIComponent(enrollment.href) +
-          ";end";
-        install.removeAttribute("target");
-      }
       const qr = document.getElementById("qr");
       document
         .querySelector(".qr-button")
